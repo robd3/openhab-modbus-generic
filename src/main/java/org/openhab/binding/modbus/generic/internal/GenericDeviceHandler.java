@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -840,7 +841,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             Function<AsyncModbusReadResult, @Nullable ModbusWriteRequestBlueprint> decide,
             @Nullable ModbusWriteRequestBlueprint ifUnreadable) {
         return submitOneTimePoll(readRequest(ci), r -> {
-            ModbusWriteRequestBlueprint write = decide.apply(r);
+            ModbusWriteRequestBlueprint write;
+            try {
+                write = decide.apply(r);
+            } catch (IllegalArgumentException | NoSuchElementException | IndexOutOfBoundsException e) {
+                writeErrors.incrementAndGet();
+                logger.debug("{}: not written, unexpected answer: {}", ci.uid(), e.getMessage());
+                queue.next();
+                return;
+            }
             if (write != null) {
                 queue.proceed(() -> submitWrite(p, ci, queue, write));
                 return;
