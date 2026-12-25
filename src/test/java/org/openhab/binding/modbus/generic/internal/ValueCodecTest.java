@@ -15,9 +15,11 @@ package org.openhab.binding.modbus.generic.internal;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
+import org.openhab.binding.modbus.generic.internal.ValueCodec.BitField;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.DataType;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.Swap;
 
@@ -41,8 +43,8 @@ class ValueCodecTest {
     void int16ScaledWithNan() {
         assertEquals(new BigDecimal("22.5"), ValueCodec.scale(ValueCodec.decodeRaw(regs(0x00E1), DataType.INT16),
                 new BigDecimal("0.1"), BigDecimal.ZERO, null));
-        assertEquals(ValueCodec.parseNan("0x8000", 2), ValueCodec.rawUnsigned(regs(0x8000)));
-        assertEquals(ValueCodec.parseNan("-32768", 2), ValueCodec.rawUnsigned(regs(0x8000)));
+        assertEquals(ValueCodec.parseNan("0x8000", 16), ValueCodec.rawUnsigned(regs(0x8000)));
+        assertEquals(ValueCodec.parseNan("-32768", 16), ValueCodec.rawUnsigned(regs(0x8000)));
         assertEquals(new BigDecimal("-1"), ValueCodec.decodeRaw(regs(0xFFFF), DataType.INT16));
         assertEquals(new BigDecimal("65535"), ValueCodec.decodeRaw(regs(0xFFFF), DataType.UINT16));
     }
@@ -76,6 +78,22 @@ class ValueCodecTest {
         assertArrayEquals(new int[] { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF },
                 ValueCodec.toRegisters(ValueCodec.encodeRaw(new BigDecimal("18446744073709551615"), DataType.UINT64)));
         assertThrows(IllegalArgumentException.class, () -> ValueCodec.encodeRaw(new BigDecimal("-1"), DataType.UINT64));
+    }
+
+    @Test
+    void bitFields() {
+        BitField top = new BitField(60, 4);
+        byte[] value = regs(0xF123, 0x4567, 0x89AB, 0xCDEF);
+        assertEquals(BigInteger.valueOf(15), ValueCodec.decodeBits(value, top));
+        assertArrayEquals(regs(0x5123, 0x4567, 0x89AB, 0xCDEF),
+                ValueCodec.replaceBits(value, top, BigInteger.valueOf(5)));
+        assertArrayEquals(regs(0xF123, 0x4567, 0x0000, 0xCDEF),
+                ValueCodec.replaceBits(value, new BitField(16, 16), BigInteger.ZERO));
+        assertArrayEquals(regs(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF), ValueCodec.replaceBits(value, new BitField(0, 64),
+                ValueCodec.encodeBits(new BigDecimal("18446744073709551615"), new BitField(0, 64))));
+
+        assertThrows(IllegalArgumentException.class, () -> ValueCodec.encodeBits(new BigDecimal(16), top));
+        assertThrows(IllegalArgumentException.class, () -> ValueCodec.encodeBits(new BigDecimal(-1), top));
     }
 
     @Test

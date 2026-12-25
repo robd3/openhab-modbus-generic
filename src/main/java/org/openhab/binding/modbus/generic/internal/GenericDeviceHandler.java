@@ -30,6 +30,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.measure.Unit;
@@ -62,6 +63,7 @@ import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -139,21 +141,13 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
         /** The part of the registers that belongs to this channel, or null if it fills them. */
         @Nullable
-        BitField writtenBits() {
+        BitField ownBits() {
             BitField configured = bits;
             if (configured == null && (type == DataType.INT8 || type == DataType.UINT8)) {
                 return new BitField(0, 8);
             }
             return configured;
         }
-    }
-
-    /**
-     * @param words register values that will be on the device after the write, null for coils
-     * @param coil coil value after the write, null for registers
-     */
-    record WriteRequest(ModbusWriteRequestBlueprint request, int start, int @Nullable [] words,
-            @Nullable Boolean coil) {
     }
 
     /** Poll statistics of a block; updated from Modbus callback threads. */
@@ -244,9 +238,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private final Set<String> splitPoints = ConcurrentHashMap.newKeySet();
     private final Map<String, State> lastState = new ConcurrentHashMap<>();
     private final Map<String, Long> lastStateTime = new ConcurrentHashMap<>();
-    /** Last known content of holding registers and coils by address, used by {@code write: on-change}. */
-    private final Map<Integer, Integer> holdingWords = new ConcurrentHashMap<>();
-    private final Map<Integer, Boolean> coilBits = new ConcurrentHashMap<>();
 
     private final AtomicLong reads = new AtomicLong();
     private final AtomicLong readErrors = new AtomicLong();
@@ -274,6 +265,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             Swap.parse(cfg.swap);
         } catch (IllegalArgumentException e) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+            return;
+        }
+        Bridge bridge = getBridge();
+        if (bridge != null && bridge.getStatus() != ThingStatus.ONLINE) {
+            // there is no connection to register the polls with; bridgeStatusChanged initializes again
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
         splitPoints.clear();
@@ -390,8 +387,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         writeQueue.close();
         lastState.clear();
         lastStateTime.clear();
-        holdingWords.clear();
-        coilBits.clear();
         try {
             // unregisters all polls registered through this handler
             super.dispose();
@@ -540,6 +535,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private static @Nullable BitField bitField(RegisterConfig rc, DataType type) {
         Integer bit = rc.bit;
         if (bit == null) {
+            if (rc.bitLength != 1) {
+                throw new IllegalArgumentException("bitLength needs bit");
+            }
             return null;
         }
         if (type.addressableBits() == 0) {
@@ -578,7 +576,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (bs != null) {
             bs.success();
         }
-        remember(b.inputType(), b.start(), b.length(), result);
         for (Spec s : b.specs()) {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
@@ -586,33 +583,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         updateOverallStatus(p);
-    }
-
-    /** Keeps the register and coil contents for {@code write: on-change}. */
-    private void remember(String inputType, int start, int length, AsyncModbusReadResult result) {
-        if ("holding".equals(inputType)) {
-            result.getRegisters().ifPresent(regs -> {
-                for (int i = 0; i < regs.size(); i++) {
-                    holdingWords.put(start + i, regs.getRegister(i));
-                }
-            });
-        } else if ("coil".equals(inputType)) {
-            result.getBits().ifPresent(bits -> {
-                for (int i = 0; i < Math.min(length, bits.size()); i++) {
-                    coilBits.put(start + i, bits.getBit(i));
-                }
-            });
-        }
-    }
-
-    private void forget(String inputType, int start, int length) {
-        for (int address = start; address < start + length; address++) {
-            if ("holding".equals(inputType)) {
-                holdingWords.remove(address);
-            } else if ("coil".equals(inputType)) {
-                coilBits.remove(address);
-            }
-        }
     }
 
     private State decodeOrUndef(ChannelInfo ci, int blockStart, AsyncModbusReadResult result) {
@@ -635,13 +605,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (coils != null) {
             return boolState(ci.kind(), coils.getBit(off));
         }
-        ModbusRegisterArray regs = result.getRegisters()
-                .orElseThrow(() -> new IllegalArgumentException("result without registers"));
-        byte[] raw = Arrays.copyOfRange(regs.getBytes(), off * 2, (off + ci.length()) * 2);
-        byte[] b = ValueCodec.applySwap(raw, ci.swap());
+        byte[] b = valueBytes(ci, blockStart, result);
         RegisterConfig rc = ci.cfg();
         String nan = rc.nanValue;
-        if (nan != null && !nan.isBlank() && ValueCodec.rawUnsigned(b).equals(ValueCodec.parseNan(nan, b.length))) {
+        BitField part = Objects.requireNonNullElse(ci.ownBits(), new BitField(0, b.length * 8));
+        if (nan != null && !nan.isBlank()
+                && ValueCodec.decodeBits(b, part).equals(ValueCodec.parseNan(nan, part.length()))) {
             return UnDefType.UNDEF;
         }
         if (ci.type() == DataType.STRING) {
@@ -659,6 +628,14 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         Unit<?> unit = ci.unit();
         return unit != null ? new QuantityType<>(value, unit) : new DecimalType(value);
+    }
+
+    /** Cuts the registers of a channel out of a read result, in big-endian order. */
+    private static byte[] valueBytes(ChannelInfo ci, int resultStart, AsyncModbusReadResult result) {
+        ModbusRegisterArray regs = result.getRegisters()
+                .orElseThrow(() -> new IllegalArgumentException("result without registers"));
+        int off = ci.start() - resultStart;
+        return ValueCodec.applySwap(Arrays.copyOfRange(regs.getBytes(), off * 2, (off + ci.length()) * 2), ci.swap());
     }
 
     private static State boolState(Kind kind, boolean value) {
@@ -703,8 +680,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 ? bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(), reads.get())
                 : 0;
         logger.debug("{}: reading {} failed: {}", thing.getUID(), b, cause.getMessage());
-        // the device may have been restarted, so on-change must not trust the old content
-        forget(b.inputType(), b.start(), b.length());
         boolean failing = illegalAddress || consecutive >= FAILURES_BEFORE_SPLIT;
         boolean deviceAnswers = errorResponse || (bs != null && bs.othersAnswered(reads.get()));
         if (failing && deviceAnswers && config.adaptive) {
@@ -742,12 +717,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         ThingStatus status = ThingStatus.ONLINE;
         ThingStatusDetail detail = ThingStatusDetail.NONE;
         String description;
-        if (p.blocks.isEmpty() && configText != null) {
+        if (p.channels.isEmpty() && configText != null) {
             status = ThingStatus.OFFLINE;
             detail = ThingStatusDetail.CONFIGURATION_ERROR;
             description = configText;
         } else if (p.blocks.isEmpty()) {
-            description = "@text/status.no-linked-channels";
+            description = configText != null ? configText : "@text/status.no-linked-channels";
         } else if (failing == 0) {
             if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
                 if (current.getStatus() == ThingStatus.OFFLINE) {
@@ -810,14 +785,38 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             return;
         }
         WriteQueue queue = writeQueue;
+        boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
-            BitField bits = "holding".equals(ci.inputType()) ? ci.writtenBits() : null;
-            if (bits != null) {
-                BigInteger content = encodeBits(ci, command);
-                queue.add(() -> readForUpdate(p, ci, bits, content, queue));
+            if ("coil".equals(ci.inputType())) {
+                boolean value = toBool(command);
+                ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.start(), value,
+                        false, config.maxTries);
+                queue.add(onChange
+                        ? () -> readThenWrite(p, ci, queue,
+                                r -> r.getBits().orElseThrow().getBit(0) == value ? null : write, write)
+                        : () -> submitWrite(p, ci, queue, write));
+                return;
+            }
+            if (!"holding".equals(ci.inputType())) {
+                throw new IllegalArgumentException("only holding registers and coils are writable");
+            }
+            BigDecimal raw = toRaw(ci, command);
+            BitField part = ci.ownBits();
+            if (part != null) {
+                BigInteger content = ci.bits() != null ? ValueCodec.encodeBits(raw, part)
+                        : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
+                queue.add(() -> readThenWrite(p, ci, queue, r -> {
+                    byte[] current = valueBytes(ci, ci.start(), r);
+                    byte[] updated = ValueCodec.replaceBits(current, part, content);
+                    return onChange && Arrays.equals(current, updated) ? null : registerWrite(ci, updated);
+                }, null));
             } else {
-                WriteRequest wr = buildWrite(ci, command);
-                queue.add(() -> submitWrite(p, ci, wr, queue));
+                byte[] value = ValueCodec.encodeRaw(raw, ci.type());
+                ModbusWriteRequestBlueprint write = registerWrite(ci, value);
+                queue.add(onChange
+                        ? () -> readThenWrite(p, ci, queue,
+                                r -> Arrays.equals(valueBytes(ci, ci.start(), r), value) ? null : write, write)
+                        : () -> submitWrite(p, ci, queue, write));
             }
         } catch (IllegalArgumentException | ArithmeticException e) {
             writeErrors.incrementAndGet();
@@ -825,35 +824,46 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
     }
 
-    /** Reads the registers of a channel and writes them back with only the bits of the channel changed. */
-    private Future<?> readForUpdate(Plan p, ChannelInfo ci, BitField bits, BigInteger content, WriteQueue queue) {
+    /**
+     * Reads the current content of a channel and decides what to write.
+     *
+     * @param decide returns the write for the content that was read, or null if the device already holds the value
+     * @param ifUnreadable the write if the content cannot be read, or null if it is needed for the write
+     */
+    private Future<?> readThenWrite(Plan p, ChannelInfo ci, WriteQueue queue,
+            Function<AsyncModbusReadResult, @Nullable ModbusWriteRequestBlueprint> decide,
+            @Nullable ModbusWriteRequestBlueprint ifUnreadable) {
         return submitOneTimePoll(readRequest(ci), r -> {
-            remember(ci.inputType(), ci.start(), ci.length(), r);
-            ModbusRegisterArray current = r.getRegisters().orElseThrow();
-            byte[] updated = ValueCodec.replaceBits(ValueCodec.applySwap(current.getBytes(), ci.swap()), bits, content);
-            WriteRequest wr = registerWrite(ci, updated);
-            queue.proceed(() -> submitWrite(p, ci, wr, queue));
+            ModbusWriteRequestBlueprint write = decide.apply(r);
+            if (write != null) {
+                queue.proceed(() -> submitWrite(p, ci, queue, write));
+                return;
+            }
+            writesSkipped.incrementAndGet();
+            logger.debug("{}: device already holds the value, write skipped", ci.uid());
+            queue.next();
         }, f -> {
+            if (ifUnreadable != null) {
+                queue.proceed(() -> submitWrite(p, ci, queue, ifUnreadable));
+                return;
+            }
             writeErrors.incrementAndGet();
             logger.debug("{}: not written, reading the other bits failed: {}", ci.uid(), f.getCause().getMessage());
             queue.next();
         });
     }
 
-    private @Nullable Future<?> submitWrite(Plan p, ChannelInfo ci, WriteRequest wr, WriteQueue queue) {
-        if (ci.writeMode() == WriteMode.ON_CHANGE && deviceHolds(wr)) {
-            writesSkipped.incrementAndGet();
-            logger.debug("{}: device already holds the value, write skipped", ci.uid());
-            return null;
-        }
-        return submitOneTimeWrite(wr.request(), r -> {
-            onWritten(p, ci, wr);
+    private Future<?> submitWrite(Plan p, ChannelInfo ci, WriteQueue queue, ModbusWriteRequestBlueprint write) {
+        return submitOneTimeWrite(write, r -> {
             queue.next();
+            writes.incrementAndGet();
+            if (ci.cfg().verify) {
+                scheduleVerify(p, ci);
+            }
         }, f -> {
-            writeErrors.incrementAndGet();
-            forget(ci.inputType(), ci.start(), ci.length());
-            logger.debug("{}: writing failed: {}", ci.uid(), f.getCause().getMessage());
             queue.next();
+            writeErrors.incrementAndGet();
+            logger.debug("{}: writing failed: {}", ci.uid(), f.getCause().getMessage());
         });
     }
 
@@ -862,75 +872,23 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         logger.debug("{}: not written: {}", thing.getUID(), e.getMessage());
     }
 
-    private boolean deviceHolds(WriteRequest wr) {
-        Boolean coil = wr.coil();
-        if (coil != null) {
-            return coil.equals(coilBits.get(wr.start()));
-        }
-        int[] words = Objects.requireNonNull(wr.words());
-        for (int i = 0; i < words.length; i++) {
-            Integer known = holdingWords.get(wr.start() + i);
-            if (known == null || known != words[i]) {
-                return false;
+    private void scheduleVerify(Plan p, ChannelInfo ci) {
+        synchronized (planLock) {
+            if (isCurrent(p)) {
+                verifyJobs.removeIf(Future::isDone);
+                verifyJobs.add(scheduler.schedule(() -> refresh(p, ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
             }
         }
-        return true;
-    }
-
-    private void onWritten(Plan p, ChannelInfo ci, WriteRequest wr) {
-        writes.incrementAndGet();
-        Boolean coil = wr.coil();
-        int[] words = wr.words();
-        if (coil != null) {
-            coilBits.put(wr.start(), coil);
-        } else if (words != null) {
-            for (int i = 0; i < words.length; i++) {
-                holdingWords.put(wr.start() + i, words[i]);
-            }
-        }
-        if (ci.cfg().verify) {
-            synchronized (planLock) {
-                if (isCurrent(p)) {
-                    verifyJobs.removeIf(Future::isDone);
-                    verifyJobs.add(scheduler.schedule(() -> refresh(p, ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
-                }
-            }
-        }
-    }
-
-    /**
-     * Converts a command into a Modbus write that replaces the whole value: unit conversion, inverse scaling, encoding
-     * and swap.
-     *
-     * @throws IllegalArgumentException if the channel or the value cannot be written
-     */
-    private WriteRequest buildWrite(ChannelInfo ci, Command command) {
-        if ("coil".equals(ci.inputType())) {
-            boolean value = toBool(command);
-            return new WriteRequest(
-                    new ModbusWriteCoilRequestBlueprint(slaveId, ci.start(), value, false, config.maxTries), ci.start(),
-                    null, value);
-        }
-        if (!"holding".equals(ci.inputType())) {
-            throw new IllegalArgumentException("only holding registers and coils are writable");
-        }
-        return registerWrite(ci, ValueCodec.encodeRaw(toRaw(ci, command), ci.type()));
     }
 
     /** Uses function 6 for one register and 16 for several. */
-    private WriteRequest registerWrite(ChannelInfo ci, byte[] value) {
+    private ModbusWriteRequestBlueprint registerWrite(ChannelInfo ci, byte[] value) {
         int[] words = ValueCodec.toRegisters(ValueCodec.applySwap(value, ci.swap()));
-        return new WriteRequest(new ModbusWriteRegisterRequestBlueprint(slaveId, ci.start(),
-                new ModbusRegisterArray(words), words.length > 1, config.maxTries), ci.start(), words, null);
+        return new ModbusWriteRegisterRequestBlueprint(slaveId, ci.start(), new ModbusRegisterArray(words),
+                words.length > 1, config.maxTries);
     }
 
-    private static BigInteger encodeBits(ChannelInfo ci, Command command) {
-        BigDecimal raw = toRaw(ci, command);
-        BitField bits = ci.bits();
-        return bits != null ? ValueCodec.encodeBits(raw, bits)
-                : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
-    }
-
+    /** Applies unit conversion and inverse scaling. */
     private static BigDecimal toRaw(ChannelInfo ci, Command command) {
         if (command instanceof OnOffType onOff) {
             return onOff == OnOffType.ON ? BigDecimal.ONE : BigDecimal.ZERO;
@@ -977,7 +935,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             if (!isCurrent(p)) {
                 return;
             }
-            remember(ci.inputType(), ci.start(), ci.length(), r);
             lastStateTime.remove(ci.uid().getId());
             publish(ci.uid(), decodeOrUndef(ci, ci.start(), r));
         }, f -> logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage()));

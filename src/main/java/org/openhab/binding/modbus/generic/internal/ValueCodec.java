@@ -152,13 +152,15 @@ final class ValueCodec {
     /**
      * Parses {@code nanValue} into the unsigned bit pattern of a value of the given size, so that {@code 0x8000},
      * {@code 32768} and {@code -32768} denote the same 16-bit pattern.
+     *
+     * @param bits size of the value in bits
      */
-    static BigInteger parseNan(String nan, int bytes) {
+    static BigInteger parseNan(String nan, int bits) {
         String s = nan.trim().toLowerCase(Locale.ROOT);
         BigInteger v = s.startsWith("0x") || s.startsWith("-0x") ? new BigInteger(s.replace("0x", ""), 16)
                 : new BigInteger(s);
         if (v.signum() < 0) {
-            v = v.add(BigInteger.ONE.shiftLeft(bytes * 8));
+            v = v.add(BigInteger.ONE.shiftLeft(bits));
         }
         return v;
     }

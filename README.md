@@ -60,7 +60,7 @@ All channel types share these parameters:
 | `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                     |
 | `offset`            | decimal | 0       | Added after scaling.                                                                                                 |
 | `precision`         | integer |         | Number of decimals.                                                                                                  |
-| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`.                                         |
+| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`. With `bit`, the value of these bits.    |
 | `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                       |
 | `count`             | integer |         | Number of registers for `string`, at most 125.                                                                       |
 | `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.      |
@@ -85,16 +85,17 @@ Devices often pack several values into one register, for example status flags, o
 ### Writing
 
 A channel is writable if `write` is `always` or `on-change`, and `inputType` is `holding` or `coil`.
-`on-change` does not send a value that the device already holds according to the last poll.
+With `on-change`, the binding reads the channel just before writing and does not write a value that the device already holds.
 
 Modbus can only write complete registers.
-If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding reads the register just before writing and keeps all other bits.
+If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding also reads the register just before writing and keeps all other bits.
+If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
 
 ### Statistics
 
-These channels exist on every Thing and are updated once a minute.
+Every new Thing has these channels, they are updated once a minute.
 The numbers count from the start of the Thing.
 
 | Channel          | Item type | Description                                                                      |
