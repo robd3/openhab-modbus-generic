@@ -257,14 +257,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         try {
             slaveId = slave != null ? slave : getSlaveId();
         } catch (IllegalStateException e) {
-            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, e.getMessage());
+            logger.debug("{}: no unit id: {}", thing.getUID(), e.getMessage());
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
         try {
             blockMode = RegisterConfig.parseOption(BlockPlanner.Mode.class, "blocks", cfg.blocks);
             Swap.parse(cfg.swap);
         } catch (IllegalArgumentException e) {
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, text("offline.invalid-option", e.getMessage()));
             return;
         }
         Bridge bridge = getBridge();
@@ -711,7 +712,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             return;
         }
         String configText = p.configErrors.isEmpty() ? null
-                : "@text/status.invalid-channels [\"" + String.join("; ", p.configErrors).replace('"', '\'') + "\"]";
+                : text("status.invalid-channels", String.join("; ", p.configErrors));
         long failing = p.blocks.values().stream().filter(BlockState::isFailing).count();
         ThingStatusInfo current = thing.getStatusInfo();
         ThingStatus status = ThingStatus.ONLINE;
@@ -746,6 +747,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 updateStatus(detail, description);
             }
         }
+    }
+
+    /** Refers to a translated text with one argument. */
+    private static String text(String key, @Nullable String argument) {
+        return "@text/" + key + " [\"" + String.valueOf(argument).replace('"', '\'') + "\"]";
     }
 
     private void publishStatistics() {

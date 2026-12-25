@@ -60,6 +60,7 @@
 		<parameter name="maxTries" type="integer" min="1">
 			<advanced>true</advanced>
 			<label>Tries</label>
+			<description>How often a request is sent before it counts as failed, 1 means without a retry.</description>
 			<default>3</default>
 		</parameter>
 	</config-description>
