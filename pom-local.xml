@@ -14,6 +14,13 @@
     <oh.version>5.3.0.RC1</oh.version>
   </properties>
 
+  <repositories>
+    <repository>
+      <id>openhab-milestone</id>
+      <url>https://openhab.jfrog.io/openhab/libs-milestone</url>
+    </repository>
+  </repositories>
+
   <dependencies>
     <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core.thing</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>

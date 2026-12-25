@@ -18,14 +18,18 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.io.transport.modbus.AsyncModbusFailure;
@@ -43,6 +47,7 @@ import org.openhab.core.io.transport.modbus.ModbusWriteRegisterRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusWriteRequestBlueprint;
 import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
+import org.openhab.core.io.transport.modbus.exception.ModbusSlaveIOException;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.unit.SIUnits;
@@ -84,6 +89,7 @@ class GenericDeviceHandlerTest {
         final List<Poll> unregistered = new CopyOnWriteArrayList<>();
         final List<Poll> oneTimePolls = new CopyOnWriteArrayList<>();
         final List<Write> writes = new CopyOnWriteArrayList<>();
+        private final Map<PollTask, Poll> tasks = new ConcurrentHashMap<>();
 
         RecordingHandler(Thing thing) {
             super(thing);
@@ -101,16 +107,18 @@ class GenericDeviceHandlerTest {
             Poll poll = new Poll(request, resultCallback, failureCallback);
             polls.add(poll);
             PollTask task = mock(PollTask.class);
-            when(task.getRequest()).thenReturn(request);
+            tasks.put(task, poll);
             return task;
         }
 
         @Override
         public boolean unregisterRegularPoll(PollTask task) {
-            polls.stream().filter(p -> p.request() == task.getRequest()).findFirst().ifPresent(p -> {
-                polls.remove(p);
-                unregistered.add(p);
-            });
+            Poll poll = tasks.remove(task);
+            if (poll == null) {
+                return false;
+            }
+            polls.remove(poll);
+            unregistered.add(poll);
             return true;
         }
 
@@ -127,6 +135,14 @@ class GenericDeviceHandlerTest {
             writes.add(new Write(request, resultCallback));
             return CompletableFuture.completedFuture(null);
         }
+
+        @Override
+        public void dispose() {
+            super.dispose();
+            // the base class unregisters the polls at the bridge, which does not exist here
+            unregistered.addAll(polls);
+            polls.clear();
+        }
     }
 
     private final ThingHandlerCallback callback = mock(ThingHandlerCallback.class);
@@ -141,7 +157,8 @@ class GenericDeviceHandlerTest {
     }
 
     private static Channel channel(String id, String kind, Map<String, Object> config) {
-        return ChannelBuilder.create(new ChannelUID(THING_UID, id))
+        String itemType = kind.substring(0, 1).toUpperCase(Locale.ROOT) + kind.substring(1);
+        return ChannelBuilder.create(new ChannelUID(THING_UID, id), itemType)
                 .withType(new ChannelTypeUID("modbus", "generic-" + kind)).withConfiguration(new Configuration(config))
                 .build();
     }
@@ -153,7 +170,7 @@ class GenericDeviceHandlerTest {
         handler = h;
         when(callback.isChannelLinked(any())).thenReturn(true);
         doAnswer(inv -> {
-            thing.setStatusInfo(inv.getArgument(1));
+            inv.<Thing> getArgument(0).setStatusInfo(inv.getArgument(1));
             return null;
         }).when(callback).statusUpdated(any(), any());
         h.setCallback(callback);
@@ -213,6 +230,8 @@ class GenericDeviceHandlerTest {
                 channel("bad", "number", Map.of("dataType", "int16")));
 
         assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1));
         ThingStatusInfo status = h.getThing().getStatusInfo();
         assertEquals(ThingStatus.ONLINE, status.getStatus());
         assertTrue(String.valueOf(status.getDescription()).contains("bad: address missing"));
@@ -308,15 +327,105 @@ class GenericDeviceHandlerTest {
         h.modbusInitialize();
         h.channelLinked(new ChannelUID(THING_UID, "a"));
 
-        waitFor(() -> h.unregistered.size() == 1);
+        waitFor(() -> h.unregistered.size() == 2 && !h.polls.isEmpty());
         assertEquals(1, h.polls.size());
+    }
+
+    @Test
+    void replanStopsAllPollsWhenABlockNameIsUsedWithTwoIntervals() {
+        RecordingHandler h = start(Map.of(),
+                channel("fast", "number", Map.of("address", 10, "block", "x", "scanInterval", 5)),
+                channel("slow", "number", Map.of("address", 11, "block", "x", "scanInterval", 60)));
+        List<Poll> before = List.copyOf(h.polls);
+        assertEquals(2, before.size());
+
+        h.channelLinked(new ChannelUID(THING_UID, "fast"));
+
+        waitFor(() -> h.polls.size() >= 2 && !h.unregistered.isEmpty() && !h.polls.contains(before.getLast()));
+        assertTrue(h.unregistered.containsAll(before));
+        assertEquals(2, h.polls.size());
+    }
+
+    @Test
+    void staysUnknownUntilTheDeviceAnswers() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 5)));
+        assertEquals(ThingStatus.UNKNOWN, h.getThing().getStatus());
+
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 3));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void rejectedSingleChannelTakesTheThingOffline() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 5)));
+        ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
+        when(error.getExceptionCode()).thenReturn(ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS);
+        fail(h.polls.getFirst(), error);
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void unreachableDeviceGoesOfflineAndKeepsItsBlocks() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 2)), channel("c", "number", Map.of("address", 3)),
+                channel("d", "number", Map.of("address", 4)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1, 2, 3, 4));
+
+        for (int i = 0; i < 10; i++) {
+            fail(poll, new ModbusSlaveIOException());
+        }
+
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+        assertNull(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_SPLIT_POINTS));
+        assertEquals(List.of(poll), h.polls);
+    }
+
+    @Test
+    void silentBlockIsSplitWhileOtherBlocksAnswer() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 2)), channel("other", "number", Map.of("address", 100)));
+        Poll silent = h.polls.stream().filter(p -> p.request().getReference() == 1).findFirst().orElseThrow();
+        Poll other = h.polls.stream().filter(p -> p.request().getReference() == 100).findFirst().orElseThrow();
+
+        fail(silent, new ModbusSlaveIOException());
+        other.callback().handle(registers(other.request(), 1));
+        fail(silent, new ModbusSlaveIOException());
+        fail(silent, new ModbusSlaveIOException());
+
+        waitFor(() -> "holding:2"
+                .equals(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_SPLIT_POINTS)));
+    }
+
+    /**
+     * Core strips the unit of a command if the channel accepts a plain Number, so that "2.5 kW" would be written to a
+     * register in W as 2.5.
+     */
+    @Test
+    void channelWithUnitAcceptsItemsOfItsDimension() {
+        RecordingHandler h = start(Map.of(),
+                channel("power", "number", Map.of("address", 1, "unitOfMeasurement", "W", "write", "always")),
+                channel("plain", "number", Map.of("address", 2)), channel("enable", "switch", Map.of("address", 3)));
+
+        assertEquals("Number:Power", acceptedItemType(h, "power"));
+        assertEquals("Number", acceptedItemType(h, "plain"));
+        assertEquals("Switch", acceptedItemType(h, "enable"));
+    }
+
+    private static @Nullable String acceptedItemType(RecordingHandler h, String id) {
+        return Objects.requireNonNull(h.getThing().getChannel(id)).getAcceptedItemType();
+    }
+
+    private static void fail(Poll poll, Exception cause) {
+        poll.failure().handle(new AsyncModbusFailure<>(poll.request(), cause));
     }
 
     private static void waitFor(java.util.function.BooleanSupplier condition) {
         long end = System.currentTimeMillis() + TIMEOUT_MS;
         while (!condition.getAsBoolean()) {
             if (System.currentTimeMillis() > end) {
-                fail("condition not met within " + TIMEOUT_MS + " ms");
+                Assertions.fail("condition not met within " + TIMEOUT_MS + " ms");
             }
             Thread.onSpinWait();
         }

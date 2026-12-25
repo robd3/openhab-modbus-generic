@@ -51,6 +51,7 @@ import org.openhab.core.io.transport.modbus.ModbusWriteRegisterRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusWriteRequestBlueprint;
 import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
+import org.openhab.core.library.CoreItemFactory;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
@@ -62,6 +63,7 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingStatusInfo;
+import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
@@ -138,6 +140,10 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         private final Block block;
         private @Nullable PollTask task;
         private int consecutiveFailures;
+        /** The device answered the last request with "illegal data address". */
+        private boolean rejected;
+        /** Successful reads of the whole Thing when the current series of failures began. */
+        private long readsAtFirstFailure;
         private long ok;
         private long failed;
         private String lastError = "";
@@ -148,20 +154,34 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
         synchronized void success() {
             consecutiveFailures = 0;
+            rejected = false;
             ok++;
         }
 
-        synchronized int failure(boolean countsTowardsSplit, String error) {
+        synchronized int failure(boolean illegalAddress, String error, long totalReads) {
             failed++;
-            if (countsTowardsSplit) {
+            rejected = illegalAddress;
+            if (!illegalAddress) {
+                if (consecutiveFailures == 0) {
+                    readsAtFirstFailure = totalReads;
+                }
                 consecutiveFailures++;
             }
             lastError = error;
             return consecutiveFailures;
         }
 
+        /** Whether another block was read since this one started to fail, i.e. the device itself is reachable. */
+        synchronized boolean othersAnswered(long totalReads) {
+            return totalReads > readsAtFirstFailure;
+        }
+
+        synchronized boolean hasAnswered() {
+            return ok > 0;
+        }
+
         synchronized boolean isFailing() {
-            return consecutiveFailures >= FAILURES_BEFORE_SPLIT;
+            return rejected || consecutiveFailures >= FAILURES_BEFORE_SPLIT;
         }
 
         synchronized @Nullable String errorSummary() {
@@ -175,7 +195,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      */
     private static final class Plan {
         private final Map<String, ChannelInfo> channels;
-        private final Map<String, BlockState> blocks = new ConcurrentHashMap<>();
+        private final Map<Block, BlockState> blocks = new ConcurrentHashMap<>();
         private final List<String> configErrors;
 
         Plan(Map<String, ChannelInfo> channels, List<String> configErrors) {
@@ -221,7 +241,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         try {
             slaveId = slave != null ? slave : getSlaveId();
         } catch (IllegalStateException e) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE, e.getMessage());
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, e.getMessage());
             return;
         }
         splitPoints.clear();
@@ -229,12 +249,37 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (stored != null) {
             Arrays.stream(stored.split(",")).map(String::trim).filter(s -> !s.isEmpty()).forEach(splitPoints::add);
         }
+        applyItemTypes();
         updateStatus(ThingStatus.UNKNOWN);
         synchronized (planLock) {
             active = true;
             diagnosticsJob = scheduler.scheduleWithFixedDelay(this::publishDiagnostics, 1, 5, TimeUnit.MINUTES);
         }
         replan();
+    }
+
+    /**
+     * Gives number channels the item type of their unit, e.g. {@code Number:Power}. For a plain {@code Number} core
+     * strips the unit of a command, so that 2.5 kW would arrive here as 2.5.
+     */
+    private void applyItemTypes() {
+        List<Channel> channels = thing.getChannels().stream().map(GenericDeviceHandler::withItemType).toList();
+        if (!channels.equals(thing.getChannels())) {
+            updateThing(editThing().withChannels(channels).build());
+        }
+    }
+
+    private static Channel withItemType(Channel channel) {
+        ChannelTypeUID type = channel.getChannelTypeUID();
+        if (type == null || !CHANNEL_TYPE_NUMBER.equals(type.getId())) {
+            return channel;
+        }
+        String unitText = channel.getConfiguration().as(RegisterConfig.class).unitOfMeasurement;
+        Unit<?> unit = unitText != null ? UnitUtils.parseUnit(unitText.trim()) : null;
+        String dimension = unit != null ? UnitUtils.getDimensionName(unit) : null;
+        String itemType = dimension != null ? CoreItemFactory.NUMBER + ":" + dimension : CoreItemFactory.NUMBER;
+        return itemType.equals(channel.getAcceptedItemType()) ? channel
+                : ChannelBuilder.create(channel).withAcceptedItemType(itemType).build();
     }
 
     /** The polls belong to the bridge's connection, so they are registered again when the bridge returns. */
@@ -244,7 +289,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             dispose();
             initialize();
         } else {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
         }
     }
 
@@ -345,7 +390,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             long offset = 0;
             for (Block b : blocks) {
                 BlockState bs = new BlockState(b);
-                newPlan.blocks.put(b.name(), bs);
+                newPlan.blocks.put(b, bs);
                 Plan p = newPlan;
                 ModbusReadRequestBlueprint req = new ModbusReadRequestBlueprint(slaveId, functionCode(b.inputType()),
                         b.start(), b.length(), cfg.maxTries);
@@ -410,14 +455,19 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         };
     }
 
+    /** Whether the plan was not replaced since a callback captured it. */
+    private boolean isCurrent(Plan p) {
+        return p.equals(plan);
+    }
+
     // ---------------------------------------------------------------- reading
 
     private void onRead(Plan p, Block b, AsyncModbusReadResult result) {
-        if (p != plan) {
+        if (!isCurrent(p)) {
             return;
         }
         reads.incrementAndGet();
-        BlockState bs = p.blocks.get(b.name());
+        BlockState bs = p.blocks.get(b);
         if (bs != null) {
             bs.success();
         }
@@ -520,24 +570,27 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /**
      * An exception response "illegal data address" means that the block covers registers the device does not
-     * have, so it is split at once; other failures split after {@link #FAILURES_BEFORE_SPLIT} in a row. A block with
-     * a single channel cannot be split; its channel becomes UNDEF instead.
+     * have, so it is split at once. Other failures split after {@link #FAILURES_BEFORE_SPLIT} in a row, but only while
+     * the device answers: split points are kept, and a device that is switched off would otherwise end up with one
+     * request per channel. A block with a single channel cannot be split; its channel becomes UNDEF instead.
      */
     private void onFailure(Plan p, Block b, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
-        if (p != plan) {
+        if (!isCurrent(p)) {
             return;
         }
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
+        boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException;
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
-        BlockState bs = p.blocks.get(b.name());
+        BlockState bs = p.blocks.get(b);
         int consecutive = bs != null
-                ? bs.failure(!illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage())
+                ? bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(), reads.get())
                 : 0;
         logger.debug("{}: reading {} failed: {}", thing.getUID(), b, cause.getMessage());
         boolean failing = illegalAddress || consecutive >= FAILURES_BEFORE_SPLIT;
-        if (failing && config.adaptive) {
+        boolean deviceAnswers = errorResponse || (bs != null && bs.othersAnswered(reads.get()));
+        if (failing && deviceAnswers && config.adaptive) {
             String key = BlockPlanner.splitPointFor(b);
             if (key != null && splitPoints.add(key)) {
                 logger.debug("{}: splitting {} at {}", thing.getUID(), b.name(), key);
@@ -557,31 +610,44 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         updateOverallStatus(p);
     }
 
-    /** ONLINE if all blocks answer, OFFLINE if none does, ONLINE with a description if some fail. */
+    /**
+     * ONLINE if all blocks answer, OFFLINE if none does, ONLINE with a description if some fail. The status is kept
+     * until the first block of the plan has answered or failed.
+     */
     private void updateOverallStatus(Plan p) {
-        if (p != plan) {
+        if (!isCurrent(p)) {
             return;
         }
         String configText = p.configErrors.isEmpty() ? null : "invalid channels: " + String.join("; ", p.configErrors);
         long failing = p.blocks.values().stream().filter(BlockState::isFailing).count();
+        ThingStatusInfo current = thing.getStatusInfo();
         ThingStatus status = ThingStatus.ONLINE;
         ThingStatusDetail detail = ThingStatusDetail.NONE;
         String description;
         if (p.blocks.isEmpty()) {
             description = configText != null ? configText : "no linked channels";
         } else if (failing == 0) {
+            if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
+                if (current.getStatus() == ThingStatus.OFFLINE) {
+                    return;
+                }
+                status = current.getStatus();
+            }
             description = configText;
         } else if (failing == p.blocks.size()) {
             status = ThingStatus.OFFLINE;
             detail = ThingStatusDetail.COMMUNICATION_ERROR;
-            description = "no response";
+            description = "no block can be read";
         } else {
-            description = failing + " of " + p.blocks.size() + " blocks do not respond";
+            description = failing + " of " + p.blocks.size() + " blocks cannot be read";
         }
-        ThingStatusInfo current = thing.getStatusInfo();
         if (current.getStatus() != status || current.getStatusDetail() != detail
                 || !Objects.equals(current.getDescription(), description)) {
-            updateStatus(status, detail, description);
+            if (detail == ThingStatusDetail.NONE) {
+                updateStatus(status, description);
+            } else {
+                updateStatus(detail, description);
+            }
         }
     }
 
@@ -598,7 +664,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         properties.put(PROPERTY_WRITE_ERRORS, Long.toString(writeErrors.get()));
         properties.put(PROPERTY_BLOCK_ERRORS, p.blocks.values().stream().map(BlockState::errorSummary)
                 .filter(Objects::nonNull).collect(Collectors.joining("; ")));
-        properties.forEach(this::updateProperty);
+        updateProperties(properties);
     }
 
     // ---------------------------------------------------------------- writing
@@ -665,7 +731,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         if (ci.cfg().verify) {
             synchronized (planLock) {
-                if (p == plan) {
+                if (isCurrent(p)) {
                     verifyJobs.removeIf(Future::isDone);
                     verifyJobs.add(scheduler.schedule(() -> refresh(p, ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
                 }
@@ -724,7 +790,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         throw new IllegalArgumentException("unsupported command type " + command.getClass().getSimpleName());
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
+    @SuppressWarnings("rawtypes")
     private static QuantityType<?> toUnit(QuantityType<?> quantity, Unit<?> unit) {
         QuantityType<?> converted = quantity.toUnit((Unit) unit);
         if (converted == null) {
@@ -738,7 +804,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         ModbusReadRequestBlueprint req = new ModbusReadRequestBlueprint(slaveId, functionCode(ci.inputType()),
                 ci.start(), ci.length(), config.maxTries);
         submitOneTimePoll(req, r -> {
-            if (p != plan) {
+            if (!isCurrent(p)) {
                 return;
             }
             remember(ci.inputType(), ci.start(), ci.length(), r);
