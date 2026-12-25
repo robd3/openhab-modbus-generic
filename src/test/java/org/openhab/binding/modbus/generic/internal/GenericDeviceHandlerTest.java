@@ -461,6 +461,21 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void unexpectedAnswerWritesNothingAndLetsTheNextWritePass() {
+        RecordingHandler h = start(Map.of(),
+                channel("bit", "switch", Map.of("address", 10, "bit", 0, "write", "always")),
+                channel("other", "number", Map.of("address", 11, "write", "always")));
+        command(h, "bit", "ON");
+        command(h, "other", "7");
+
+        Poll read = h.oneTimePolls.getFirst();
+        read.callback().handle(new AsyncModbusReadResult(read.request(), new BitArray(true)));
+
+        assertEquals(1, h.writes.size());
+        assertEquals(11, h.writes.getFirst().address());
+    }
+
+    @Test
     void onChangeComparesBitsWithTheRegisterReadJustBefore() {
         RecordingHandler h = start(Map.of(),
                 channel("bit", "switch", Map.of("address", 10, "bit", 2, "write", "on-change")));

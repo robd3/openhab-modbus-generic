@@ -36,6 +36,7 @@
     <dependency><groupId>tech.units</groupId><artifactId>indriya</artifactId><version>2.2</version><scope>test</scope></dependency>
     <dependency><groupId>si.uom</groupId><artifactId>si-units</artifactId><version>2.1</version><scope>test</scope></dependency>
     <dependency><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId><version>5.14.2</version><scope>test</scope></dependency>
+    <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core.semantics</artifactId><version>${oh.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId><version>2.0.16</version><scope>test</scope></dependency>
   </dependencies>
 

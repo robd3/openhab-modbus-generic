@@ -51,7 +51,7 @@ final class WriteQueue {
     synchronized void add(Step step) {
         waiting.addLast(step);
         Future<?> request = running;
-        // a cancelled request is done without having called back
+        // the Future is done after the callback, so this is only true for a request that ended without one
         if (request == null || request.isDone()) {
             next();
         }
