@@ -46,6 +46,8 @@ Channels are added by the user. The channel type defines the item type:
 | `generic-contact` | Contact   | Non-zero value or set bit is `OPEN`.                         |
 | `generic-string`  | String    | Text from `count` registers (ASCII).                         |
 
+In a file, a channel can also be declared with one of these item types instead of the channel type, see the [YAML example](#yaml-file).
+
 All channel types share these parameters:
 
 | Parameter           | Type    | Default | Description                                                                                                          |
@@ -106,6 +108,41 @@ Bridge modbus:tcp:battery "Battery" [ host="192.168.1.50", port=502, id=1 ] {
             Type generic-string : device-name "Device Name" [ address=31000, dataType="string", count=10 ]
     }
 }
+```
+
+### YAML File
+
+The same device, with the standard `itemType` and `itemDimension` of openHAB instead of a channel type.
+`itemDimension` must fit `unitOfMeasurement`.
+
+```yaml
+version: 1
+things:
+  modbus:tcp:battery:
+    isBridge: true
+    label: Battery
+    config:
+      host: 192.168.1.50
+      port: 502
+      id: 1
+  modbus:generic:battery:device:
+    bridge: modbus:tcp:battery
+    label: Battery Registers
+    config:
+      scanInterval: 30
+      maxGap: 4
+    channels:
+      soc:
+        itemType: Number
+        itemDimension: Dimensionless
+        config: { address: 32104, dataType: uint16, unitOfMeasurement: "%" }
+      power:
+        itemType: Number
+        itemDimension: Power
+        config: { address: 32202, dataType: int32, unitOfMeasurement: W, scanInterval: 10 }
+      schedule-enable:
+        itemType: Switch
+        config: { address: 43104, dataType: uint16, write: on-change }
 ```
 
 ### Item File

@@ -131,7 +131,8 @@
 		</parameter>
 		<parameter name="bit" type="integer" min="0" max="63">
 			<label>Bit</label>
-			<description>Lowest bit of the value that the channel uses, 0 is the least significant bit. Empty means the whole value.</description>
+			<description>Lowest bit of the value that the channel uses, 0 is the least significant bit. Empty means the whole
+				value.</description>
 		</parameter>
 		<parameter name="bitLength" type="integer" min="1" max="64">
 			<label>Number of Bits</label>

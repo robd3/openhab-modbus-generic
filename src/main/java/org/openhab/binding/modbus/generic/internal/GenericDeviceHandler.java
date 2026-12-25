@@ -42,6 +42,8 @@ import org.openhab.binding.modbus.generic.internal.ValueCodec.BitField;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.DataType;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.Swap;
 import org.openhab.binding.modbus.handler.BaseModbusThingHandler;
+import org.openhab.core.config.core.Configuration;
+import org.openhab.core.config.core.validation.ConfigValidationException;
 import org.openhab.core.io.transport.modbus.AsyncModbusFailure;
 import org.openhab.core.io.transport.modbus.AsyncModbusReadResult;
 import org.openhab.core.io.transport.modbus.BitArray;
@@ -53,6 +55,7 @@ import org.openhab.core.io.transport.modbus.ModbusWriteRegisterRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusWriteRequestBlueprint;
 import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
+import org.openhab.core.items.ItemUtil;
 import org.openhab.core.library.CoreItemFactory;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
@@ -65,6 +68,7 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingStatusInfo;
+import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.Command;
@@ -94,6 +98,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private static final long VERIFY_DELAY_MS = 500;
     /** Spreads the first requests of the blocks a little. */
     private static final long POLL_OFFSET_MS = 50;
+
+    private static final Set<String> ITEM_TYPES = Set.of(CoreItemFactory.NUMBER, CoreItemFactory.SWITCH,
+            CoreItemFactory.CONTACT, CoreItemFactory.STRING);
 
     enum Kind {
         NUMBER,
@@ -231,6 +238,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private final Set<ScheduledFuture<?>> verifyJobs = ConcurrentHashMap.newKeySet();
     private volatile WriteQueue writeQueue = new WriteQueue(this::onWriteRejected);
 
+    /** Why channels without channel type cannot be used, by channel id. */
+    private final Map<String, String> declarationErrors = new ConcurrentHashMap<>();
     private final Set<String> splitPoints = ConcurrentHashMap.newKeySet();
     private final Map<String, State> lastState = new ConcurrentHashMap<>();
     private final Map<String, Long> lastStateTime = new ConcurrentHashMap<>();
@@ -276,13 +285,58 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /**
      * Gives number channels the item type of their unit, e.g. {@code Number:Power}. For a plain {@code Number} core
-     * strips the unit of a command, so that 2.5 kW would arrive here as 2.5.
+     * strips the unit of a command, so that 2.5 kW would arrive here as 2.5. Channels that a file declares with an item
+     * type instead of a channel type get the matching channel type, so that the UI knows their parameters.
      */
     private void applyItemTypes() {
-        List<Channel> channels = thing.getChannels().stream().map(GenericDeviceHandler::withItemType).toList();
+        declarationErrors.clear();
+        List<Channel> channels = new ArrayList<>();
+        for (Channel channel : thing.getChannels()) {
+            try {
+                channels.add(withItemType(channel.getChannelTypeUID() == null ? withChannelType(channel) : channel));
+            } catch (IllegalArgumentException e) {
+                declarationErrors.put(channel.getUID().getId(), String.valueOf(e.getMessage()));
+                channels.add(channel);
+            }
+        }
         if (!channels.equals(thing.getChannels())) {
             updateThing(editThing().withChannels(channels).build());
         }
+    }
+
+    /**
+     * Core has not checked the parameters of a channel without channel type, and it rejects an update of the Thing if
+     * one of its channels is invalid. So this is done here for each channel.
+     *
+     * @throws IllegalArgumentException if the item type or a parameter is invalid
+     */
+    private Channel withChannelType(Channel channel) {
+        String itemType = channel.getAcceptedItemType();
+        String mainType = itemType != null ? ItemUtil.getMainItemType(itemType) : null;
+        if (itemType == null || mainType == null || !ITEM_TYPES.contains(mainType)) {
+            throw new IllegalArgumentException("unsupported item type " + itemType);
+        }
+        Configuration parameters = new Configuration(channel.getConfiguration());
+        for (String text : List.of("nanValue", "block")) {
+            if (parameters.get(text) instanceof BigDecimal number) {
+                parameters.put(text, number.toPlainString());
+            }
+        }
+        Channel typed = ChannelBuilder.create(channel).withConfiguration(parameters)
+                .withType(new ChannelTypeUID(BINDING_ID, CHANNEL_TYPE_PREFIX + mainType.toLowerCase(Locale.ROOT)))
+                .build();
+        ThingHandlerCallback callback = getCallback();
+        if (callback != null) {
+            try {
+                callback.validateConfigurationParameters(typed, parameters.getProperties());
+            } catch (ConfigValidationException e) {
+                throw new IllegalArgumentException(e.getValidationMessages().toString(), e);
+            }
+        }
+        if (itemType.contains(":") && !itemType.equals(numberItemType(typed))) {
+            throw new IllegalArgumentException("unitOfMeasurement does not match item type " + itemType);
+        }
+        return typed;
     }
 
     private static Channel withItemType(Channel channel) {
@@ -290,12 +344,16 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (type == null || !CHANNEL_TYPE_NUMBER.equals(type.getId())) {
             return channel;
         }
+        String itemType = numberItemType(channel);
+        return itemType.equals(channel.getAcceptedItemType()) ? channel
+                : ChannelBuilder.create(channel).withAcceptedItemType(itemType).build();
+    }
+
+    private static String numberItemType(Channel channel) {
         String unitText = channel.getConfiguration().as(RegisterConfig.class).unitOfMeasurement;
         Unit<?> unit = unitText != null ? UnitUtils.parseUnit(unitText.trim()) : null;
         String dimension = unit != null ? UnitUtils.getDimensionName(unit) : null;
-        String itemType = dimension != null ? CoreItemFactory.NUMBER + ":" + dimension : CoreItemFactory.NUMBER;
-        return itemType.equals(channel.getAcceptedItemType()) ? channel
-                : ChannelBuilder.create(channel).withAcceptedItemType(itemType).build();
+        return dimension != null ? CoreItemFactory.NUMBER + ":" + dimension : CoreItemFactory.NUMBER;
     }
 
     /** The polls belong to the bridge's connection, so they are registered again when the bridge returns. */
@@ -388,6 +446,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             List<Spec> specs = new ArrayList<>();
             for (Channel ch : thing.getChannels()) {
                 String id = ch.getUID().getId();
+                String declarationError = declarationErrors.get(id);
+                if (declarationError != null) {
+                    errors.add(id + ": " + declarationError);
+                    continue;
+                }
                 try {
                     ChannelInfo ci = resolve(ch, cfg);
                     channels.put(id, ci);

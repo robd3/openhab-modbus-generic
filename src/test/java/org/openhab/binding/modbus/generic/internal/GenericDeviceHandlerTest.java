@@ -32,6 +32,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.openhab.core.config.core.Configuration;
+import org.openhab.core.config.core.validation.ConfigValidationException;
 import org.openhab.core.io.transport.modbus.AsyncModbusFailure;
 import org.openhab.core.io.transport.modbus.AsyncModbusReadResult;
 import org.openhab.core.io.transport.modbus.AsyncModbusWriteResult;
@@ -65,6 +66,7 @@ import org.openhab.core.thing.binding.builder.ThingBuilder;
 import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
+import org.openhab.core.types.UnDefType;
 
 /**
  * Tests the handler against a recorded Modbus interface: planning, decoding, adaptive splitting, write modes and
@@ -598,6 +600,60 @@ class GenericDeviceHandlerTest {
         assertEquals("Number:Power", acceptedItemType(h, "power"));
         assertEquals("Number", acceptedItemType(h, "plain"));
         assertEquals("Switch", acceptedItemType(h, "enable"));
+    }
+
+    /** This is how a channel arrives that a file declares with itemType and itemDimension. */
+    private static Channel untyped(String id, String itemType, Map<String, Object> config) {
+        return ChannelBuilder.create(new ChannelUID(THING_UID, id), itemType)
+                .withConfiguration(new Configuration(config)).build();
+    }
+
+    @Test
+    void channelsDeclaredByItemTypeGetTheirChannelType() {
+        RecordingHandler h = start(Map.of(),
+                untyped("power", "Number:Power", Map.of("address", 1, "unitOfMeasurement", "kW")),
+                untyped("count", "Number", Map.of("address", 2)), untyped("pump", "Switch", Map.of("address", 3)),
+                untyped("energy", "Number:Energy", Map.of("address", 4, "unitOfMeasurement", "kW")),
+                untyped("temperature", "Number:Temperature", Map.of("address", 5)),
+                untyped("dimmer", "Dimmer", Map.of("address", 6)));
+
+        assertEquals("modbus:generic-number", channelType(h, "power"));
+        assertEquals("Number:Power", acceptedItemType(h, "power"));
+        assertEquals("modbus:generic-number", channelType(h, "count"));
+        assertEquals("modbus:generic-switch", channelType(h, "pump"));
+
+        assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 1, 2, 3));
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("energy: unitOfMeasurement does not match item type Number:Energy"),
+                description);
+        assertTrue(description.contains("temperature: unitOfMeasurement does not match item type Number:Temperature"),
+                description);
+        assertTrue(description.contains("dimmer: unsupported item type Dimmer"), description);
+    }
+
+    /** Core rejects the whole update of a Thing if a parameter of one channel is invalid. */
+    @Test
+    void invalidParameterSkipsOnlyItsChannel() {
+        ConfigValidationException error = mock(ConfigValidationException.class);
+        when(error.getValidationMessages()).thenReturn(Map.of("address", "too large"));
+        doThrow(error).when(callback).validateConfigurationParameters(
+                argThat((Channel c) -> "bad".equals(c.getUID().getId()) && c.getChannelTypeUID() != null), any());
+        RecordingHandler h = start(Map.of(), untyped("bad", "Number", Map.of("address", 99999)),
+                untyped("good", "Number", Map.of("address", 1, "nanValue", 32768)));
+
+        assertEquals("modbus:generic-number", channelType(h, "good"));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x8000));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "good")), eq(UnDefType.UNDEF));
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("bad: {address=too large}"), description);
+    }
+
+    private static String channelType(RecordingHandler h, String id) {
+        return String.valueOf(Objects.requireNonNull(h.getThing().getChannel(id)).getChannelTypeUID());
     }
 
     private static @Nullable String acceptedItemType(RecordingHandler h, String id) {
