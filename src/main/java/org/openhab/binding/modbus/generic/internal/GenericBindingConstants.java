@@ -30,6 +30,7 @@ public class GenericBindingConstants {
 
     /** Channel type ids are prefixed because the binding id is shared with the core Modbus binding. */
     public static final String CHANNEL_TYPE_PREFIX = "generic-";
+    public static final String CHANNEL_TYPE_NUMBER = CHANNEL_TYPE_PREFIX + "number";
 
     public static final String PROPERTY_SPLIT_POINTS = "splitPoints";
     public static final String PROPERTY_BLOCKS = "blocks";

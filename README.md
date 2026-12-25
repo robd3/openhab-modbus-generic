@@ -32,19 +32,19 @@ The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds th
 | `blocks`            | text    | auto    | `auto`, `manual` (only channels with the same `block` are merged), `off`.             |
 | `maxBlockRegisters` | integer | 120     | Maximum number of registers in one read request.                                      |
 | `maxGap`            | integer | 0       | Maximum number of unused registers that may be read to join two channels.             |
-| `adaptive`          | boolean | true    | Split a block when the device answers with an illegal data address.                   |
+| `adaptive`          | boolean | true    | Split a block that the device rejects, or that times out while other blocks answer.   |
 | `maxTries`          | integer | 3       | Tries per request.                                                                    |
 
 ## Channels
 
 Channels are added by the user. The channel type defines the item type:
 
-| Channel type      | Item type | Description                                |
-|-------------------|-----------|--------------------------------------------|
-| `generic-number`  | Number    | Numeric value, with unit if configured.    |
-| `generic-switch`  | Switch    | Non-zero value or set bit is `ON`.         |
-| `generic-contact` | Contact   | Non-zero value or set bit is `CLOSED`.     |
-| `generic-string`  | String    | Text from `count` registers (ASCII/UTF-8). |
+| Channel type      | Item type | Description                                                  |
+|-------------------|-----------|--------------------------------------------------------------|
+| `generic-number`  | Number    | Numeric value; `Number:<dimension>` if a unit is configured. |
+| `generic-switch`  | Switch    | Non-zero value or set bit is `ON`.                           |
+| `generic-contact` | Contact   | Non-zero value or set bit is `OPEN`.                         |
+| `generic-string`  | String    | Text from `count` registers (ASCII).                         |
 
 All channel types share these parameters:
 
