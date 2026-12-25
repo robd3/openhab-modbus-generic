@@ -19,7 +19,8 @@ import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * Configuration of one channel, i.e. one value of the device. Parameter names follow the Home Assistant Modbus
- * integration in camelCase; {@code bit}, {@code write}, {@code verify} and {@code block} are additions.
+ * integration in camelCase; {@code bit}, {@code bitLength}, {@code write}, {@code verify} and {@code block} are
+ * additions.
  *
  * @author Robert Danzmayr - Initial contribution
  */
@@ -39,8 +40,10 @@ public class RegisterConfig {
     public @Nullable String unitOfMeasurement;
     /** Register count of a string. */
     public @Nullable Integer count;
-    /** Bit of the value used by switch and contact channels, 0 = least significant. */
+    /** Lowest bit of the value that the channel uses, 0 = least significant; null means the whole value. */
     public @Nullable Integer bit;
+    /** Number of bits starting at {@link #bit}, an unsigned number. */
+    public int bitLength = 1;
     /** Poll interval in seconds; null means the Thing default. */
     public @Nullable Integer scanInterval;
     /** never, always or on-change. */

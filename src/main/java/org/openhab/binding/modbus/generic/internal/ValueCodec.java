@@ -56,6 +56,26 @@ final class ValueCodec {
         static DataType parse(String text) {
             return DataType.valueOf(text.trim().toUpperCase(Locale.ROOT));
         }
+
+        /** Number of bits that can be addressed one by one, 0 for floating point numbers and strings. */
+        int addressableBits() {
+            return switch (this) {
+                case INT8, UINT8 -> 8;
+                case INT16, UINT16, INT32, UINT32, INT64, UINT64 -> registers * 16;
+                case FLOAT16, FLOAT32, FLOAT64, STRING -> 0;
+            };
+        }
+    }
+
+    /**
+     * Neighbouring bits of a value.
+     *
+     * @param offset lowest bit, 0 = least significant
+     */
+    record BitField(int offset, int length) {
+        BigInteger mask() {
+            return BigInteger.ONE.shiftLeft(length).subtract(BigInteger.ONE);
+        }
     }
 
     /**
@@ -228,6 +248,31 @@ final class ValueCodec {
             case STRING -> throw new IllegalArgumentException("writing strings is not supported");
         }
         return bb.array();
+    }
+
+    /** Extracts a bit field as an unsigned number from big-endian bytes. */
+    static BigInteger decodeBits(byte[] b, BitField bits) {
+        return rawUnsigned(b).shiftRight(bits.offset()).and(bits.mask());
+    }
+
+    /**
+     * Converts a raw value into the content of a bit field.
+     *
+     * @throws IllegalArgumentException if the value does not fit
+     */
+    static BigInteger encodeBits(BigDecimal raw, BitField bits) {
+        return checkRange(raw, BigInteger.ZERO, bits.mask());
+    }
+
+    /** Replaces a bit field in big-endian bytes and keeps all other bits. */
+    static byte[] replaceBits(byte[] b, BitField bits, BigInteger content) {
+        BigInteger mask = bits.mask().shiftLeft(bits.offset());
+        BigInteger updated = rawUnsigned(b).andNot(mask).or(content.shiftLeft(bits.offset()).and(mask));
+        byte[] result = new byte[b.length];
+        for (int i = 0; i < b.length; i++) {
+            result[i] = updated.shiftRight(8 * (b.length - 1 - i)).byteValue();
+        }
+        return result;
     }
 
     private static BigInteger checkRange(BigDecimal raw, long min, long max) {

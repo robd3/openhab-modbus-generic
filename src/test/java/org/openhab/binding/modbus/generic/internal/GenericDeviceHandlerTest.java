@@ -49,6 +49,8 @@ import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveIOException;
 import org.openhab.core.library.types.DecimalType;
+import org.openhab.core.library.types.OnOffType;
+import org.openhab.core.library.types.OpenClosedType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.unit.SIUnits;
 import org.openhab.core.thing.Channel;
@@ -80,7 +82,19 @@ class GenericDeviceHandlerTest {
             ModbusFailureCallback<ModbusReadRequestBlueprint> failure) {
     }
 
-    record Write(ModbusWriteRequestBlueprint request, ModbusWriteCallback callback) {
+    record Write(ModbusWriteRequestBlueprint request, ModbusWriteCallback callback,
+            ModbusFailureCallback<ModbusWriteRequestBlueprint> failure) {
+        int address() {
+            return request.getReference();
+        }
+
+        int register(int index) {
+            return ((ModbusWriteRegisterRequestBlueprint) request).getRegisters().getRegister(index);
+        }
+
+        void succeed() {
+            callback.handle(new AsyncModbusWriteResult(request, mock(ModbusResponse.class)));
+        }
     }
 
     /** Handler that records the Modbus requests instead of sending them to a bridge. */
@@ -126,14 +140,14 @@ class GenericDeviceHandlerTest {
         public Future<?> submitOneTimePoll(ModbusReadRequestBlueprint request, ModbusReadCallback resultCallback,
                 ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
             oneTimePolls.add(new Poll(request, resultCallback, failureCallback));
-            return CompletableFuture.completedFuture(null);
+            return new CompletableFuture<>();
         }
 
         @Override
         public Future<?> submitOneTimeWrite(ModbusWriteRequestBlueprint request, ModbusWriteCallback resultCallback,
                 ModbusFailureCallback<ModbusWriteRequestBlueprint> failureCallback) {
-            writes.add(new Write(request, resultCallback));
-            return CompletableFuture.completedFuture(null);
+            writes.add(new Write(request, resultCallback, failureCallback));
+            return new CompletableFuture<>();
         }
 
         @Override
@@ -180,10 +194,6 @@ class GenericDeviceHandlerTest {
 
     private static AsyncModbusReadResult registers(ModbusReadRequestBlueprint request, int... values) {
         return new AsyncModbusReadResult(request, new ModbusRegisterArray(values));
-    }
-
-    private static AsyncModbusWriteResult written(ModbusWriteRequestBlueprint request) {
-        return new AsyncModbusWriteResult(request, mock(ModbusResponse.class));
     }
 
     @Test
@@ -271,7 +281,7 @@ class GenericDeviceHandlerTest {
         assertEquals(ModbusWriteFunctionCode.WRITE_SINGLE_REGISTER, request.getFunctionCode());
         assertEquals(200, request.getReference());
         assertEquals(7, request.getRegisters().getRegister(0));
-        write.callback().handle(written(request));
+        write.succeed();
 
         // the other channel on the same register knows the new content
         h.handleCommand(new ChannelUID(THING_UID, "b"), new DecimalType(7));
@@ -290,9 +300,186 @@ class GenericDeviceHandlerTest {
         assertEquals(0xFFFF, request.getRegisters().getRegister(0));
         assertEquals(0xFC18, request.getRegisters().getRegister(1));
 
-        write.callback().handle(written(request));
+        write.succeed();
         waitFor(() -> h.oneTimePolls.size() == 1);
         assertEquals(300, h.oneTimePolls.getFirst().request().getReference());
+    }
+
+    private static void command(RecordingHandler h, String channel, String command) {
+        h.handleCommand(new ChannelUID(THING_UID, channel), "ON".equals(command) || "OFF".equals(command) //
+                ? OnOffType.valueOf(command)
+                : new DecimalType(command));
+    }
+
+    /** Answers the read that precedes the write of a few bits. */
+    private static void answerRead(RecordingHandler h, int index, int... values) {
+        Poll read = h.oneTimePolls.get(index);
+        read.callback().handle(registers(read.request(), values));
+    }
+
+    @Test
+    void readsBitRanges() {
+        RecordingHandler h = start(Map.of(),
+                channel("mode", "number", Map.of("address", 10, "bit", 12, "bitLength", 4)),
+                channel("minute", "number", Map.of("address", 10, "bit", 0, "bitLength", 8)),
+                channel("alarm", "contact", Map.of("address", 10, "bit", 11)),
+                channel("top", "switch", Map.of("address", 10, "bit", 15)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0xA83B));
+
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "mode")), eq(new DecimalType(10)));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "minute")), eq(new DecimalType(59)));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "alarm")), eq(OpenClosedType.OPEN));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "top")), eq(OnOffType.ON));
+    }
+
+    @Test
+    void writingBitsKeepsTheOthers() {
+        RecordingHandler h = start(Map.of(),
+                channel("reset", "switch", Map.of("address", 10, "bit", 0, "write", "always")),
+                channel("mode", "number", Map.of("address", 10, "bit", 12, "bitLength", 4, "write", "always")));
+
+        command(h, "reset", "ON");
+        assertTrue(h.writes.isEmpty());
+        assertEquals(10, h.oneTimePolls.getFirst().request().getReference());
+        answerRead(h, 0, 0x3AB0);
+        assertEquals(ModbusWriteFunctionCode.WRITE_SINGLE_REGISTER, h.writes.getFirst().request().getFunctionCode());
+        assertEquals(0x3AB1, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+
+        command(h, "mode", "5");
+        answerRead(h, 1, 0x3AB1);
+        assertEquals(0x5AB1, h.writes.get(1).register(0));
+        h.writes.get(1).succeed();
+
+        command(h, "mode", "16");
+        assertEquals(2, h.oneTimePolls.size());
+        assertEquals(2, h.writes.size());
+    }
+
+    @Test
+    void writesOfOneRegisterDoNotOvertakeEachOther() {
+        RecordingHandler h = start(Map.of(),
+                channel("bit0", "switch", Map.of("address", 10, "bit", 0, "write", "always")),
+                channel("bit1", "switch", Map.of("address", 10, "bit", 1, "write", "always")),
+                channel("whole", "number", Map.of("address", 10, "dataType", "uint16", "write", "always")));
+        command(h, "bit0", "ON");
+        command(h, "bit1", "ON");
+        command(h, "whole", "8");
+
+        assertEquals(1, h.oneTimePolls.size());
+        answerRead(h, 0, 0);
+        assertEquals(1, h.oneTimePolls.size());
+        assertEquals(1, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+
+        assertEquals(1, h.writes.size());
+        answerRead(h, 1, 1);
+        assertEquals(3, h.writes.get(1).register(0));
+        h.writes.get(1).succeed();
+
+        assertEquals(8, h.writes.get(2).register(0));
+    }
+
+    @Test
+    void failedReadWritesNothingAndLetsTheNextWritePass() {
+        RecordingHandler h = start(Map.of(),
+                channel("bit", "switch", Map.of("address", 10, "bit", 0, "write", "always")),
+                channel("other", "number", Map.of("address", 11, "write", "always")));
+        command(h, "bit", "ON");
+        command(h, "other", "7");
+        assertTrue(h.writes.isEmpty());
+
+        fail(h.oneTimePolls.getFirst(), new ModbusSlaveIOException());
+
+        assertEquals(1, h.writes.size());
+        assertEquals(11, h.writes.getFirst().address());
+    }
+
+    @Test
+    void onChangeComparesBitsWithTheRegisterReadJustBefore() {
+        RecordingHandler h = start(Map.of(),
+                channel("bit", "switch", Map.of("address", 10, "bit", 2, "write", "on-change")));
+        command(h, "bit", "ON");
+        answerRead(h, 0, 0x0004);
+        assertTrue(h.writes.isEmpty());
+
+        command(h, "bit", "ON");
+        answerRead(h, 1, 0x0000);
+        assertEquals(4, h.writes.getFirst().register(0));
+    }
+
+    @Test
+    void eightBitValuesKeepTheOtherHalfOfTheRegister() {
+        RecordingHandler h = start(Map.of(),
+                channel("low", "number", Map.of("address", 10, "dataType", "int8", "write", "always")), channel("high",
+                        "number", Map.of("address", 10, "dataType", "uint8", "swap", "byte", "write", "always")));
+        command(h, "low", "-2");
+        answerRead(h, 0, 0x1234);
+        assertEquals(0x12FE, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+
+        command(h, "high", "200");
+        answerRead(h, 1, 0x12FE);
+        assertEquals(0xC8FE, h.writes.get(1).register(0));
+    }
+
+    @Test
+    void bitsOfSwappedDoubleRegister() {
+        RecordingHandler h = start(Map.of(), channel("bit17", "switch",
+                Map.of("address", 10, "dataType", "uint32", "swap", "word", "bit", 17, "write", "always")));
+        command(h, "bit17", "ON");
+        answerRead(h, 0, 0x1111, 0x8000);
+
+        Write write = h.writes.getFirst();
+        assertEquals(ModbusWriteFunctionCode.WRITE_MULTIPLE_REGISTERS, write.request().getFunctionCode());
+        assertEquals(0x1111, write.register(0));
+        assertEquals(0x8002, write.register(1));
+    }
+
+    @Test
+    void bitsOutsideOfTheValueAreReported() {
+        RecordingHandler h = start(Map.of(), channel("good", "number", Map.of("address", 1)),
+                channel("wide", "number", Map.of("address", 2, "bit", 12, "bitLength", 5)),
+                channel("float", "switch", Map.of("address", 3, "dataType", "float32", "bit", 1)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1));
+
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("wide: bit 12 with bitLength 5 is outside of int16"), description);
+        assertTrue(description.contains("float: bit needs an integer dataType"), description);
+    }
+
+    /** The second command equals the content that was known before the first one. */
+    @Test
+    void onChangeWaitsForTheWriteBefore() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "write", "on-change")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0));
+
+        command(h, "a", "1");
+        command(h, "a", "0");
+        assertEquals(1, h.writes.size());
+        h.writes.getFirst().succeed();
+
+        assertEquals(2, h.writes.size());
+        assertEquals(0, h.writes.get(1).register(0));
+    }
+
+    @Test
+    void onChangeWritesAgainAfterAFailure() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "write", "on-change")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 5));
+        fail(poll, new ModbusSlaveIOException());
+
+        command(h, "a", "5");
+        assertEquals(1, h.writes.size());
+        Write write = h.writes.getFirst();
+        write.failure().handle(new AsyncModbusFailure<>(write.request(), new ModbusSlaveIOException()));
+
+        command(h, "a", "5");
+        assertEquals(2, h.writes.size());
     }
 
     @Test

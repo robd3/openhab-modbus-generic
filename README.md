@@ -60,11 +60,34 @@ All channel types share these parameters:
 | `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`.                                         |
 | `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                       |
 | `count`             | integer |         | Number of registers for `string`.                                                                                    |
-| `bit`               | integer |         | Read a single bit of the register (switch and contact).                                                              |
+| `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.      |
+| `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                |
 | `scanInterval`      | integer |         | Poll interval in seconds; overrides the Thing's value.                                                               |
 | `write`             | text    | never   | `never`, `always`, `on-change`.                                                                                      |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                               |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together.                                                 |
+
+### Parts of a Register
+
+Devices often pack several values into one register, for example status flags, or a year and a month.
+`bit` and `bitLength` select one of them, on every channel type and with any integer `dataType`:
+
+| Content                         | `bit` | `bitLength` |
+|---------------------------------|-------|-------------|
+| a flag in bit 3                 | 3     |             |
+| an operating mode in bits 12-15 | 12    | 4           |
+| the high byte                   | 8     | 8           |
+| the low byte                    | 0     | 8           |
+
+### Writing
+
+A channel is writable if `write` is `always` or `on-change`, and `inputType` is `holding` or `coil`.
+`on-change` does not send a value that the device already holds according to the last poll.
+
+Modbus can only write complete registers.
+If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding reads the register just before writing and keeps all other bits.
+Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
+A change that the device or another Modbus client makes between that read and the write is lost.
 
 The Thing shows diagnostic properties such as `blocks`, `requestsPerMinute`, `reads`, `readErrors`, `writes`, `writesSkipped`, `writeErrors` and `splitPoints`.
 
