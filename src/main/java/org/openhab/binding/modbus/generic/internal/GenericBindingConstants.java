@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import java.util.Set;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.thing.ThingTypeUID;
 
@@ -35,10 +37,13 @@ public class GenericBindingConstants {
     public static final String PROPERTY_SPLIT_POINTS = "splitPoints";
     public static final String PROPERTY_BLOCKS = "blocks";
     public static final String PROPERTY_REQUESTS_PER_MINUTE = "requestsPerMinute";
-    public static final String PROPERTY_READS = "reads";
-    public static final String PROPERTY_READ_ERRORS = "readErrors";
-    public static final String PROPERTY_WRITES = "writes";
-    public static final String PROPERTY_WRITES_SKIPPED = "writesSkipped";
-    public static final String PROPERTY_WRITE_ERRORS = "writeErrors";
-    public static final String PROPERTY_BLOCK_ERRORS = "blockErrors";
+
+    /** Fixed channels with statistics. */
+    public static final String CHANNEL_READS = "reads";
+    public static final String CHANNEL_READ_ERRORS = "read-errors";
+    public static final String CHANNEL_WRITES = "writes";
+    public static final String CHANNEL_WRITES_SKIPPED = "writes-skipped";
+    public static final String CHANNEL_WRITE_ERRORS = "write-errors";
+    public static final String CHANNEL_BLOCK_ERRORS = "block-errors";
+    public static final Set<String> STATISTICS_CHANNEL_TYPES = Set.of("generic-counter", "generic-block-errors");
 }

@@ -269,6 +269,18 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void statisticsChannelsAreNoRegisters() {
+        Channel reads = ChannelBuilder.create(new ChannelUID(THING_UID, "reads"), "Number")
+                .withType(new ChannelTypeUID("modbus", "generic-counter")).build();
+        RecordingHandler h = start(Map.of(), reads, channel("a", "number", Map.of("address", 1)));
+        assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        assertNull(h.getThing().getStatusInfo().getDescription());
+    }
+
+    @Test
     void illegalDataAddressSplitsTheBlock() {
         RecordingHandler h = start(Map.of("maxGap", 10), channel("a", "number", Map.of("address", 100)),
                 channel("b", "number", Map.of("address", 105)));

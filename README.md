@@ -37,7 +37,8 @@ The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds th
 
 ## Channels
 
-Channels are added by the user. The channel type defines the item type:
+The user adds one channel for each value of the device.
+The channel type defines the item type:
 
 | Channel type      | Item type | Description                                                  |
 |-------------------|-----------|--------------------------------------------------------------|
@@ -91,7 +92,21 @@ If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`)
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
 
-The Thing shows diagnostic properties such as `blocks`, `requestsPerMinute`, `reads`, `readErrors`, `writes`, `writesSkipped`, `writeErrors` and `splitPoints`.
+### Statistics
+
+These channels exist on every Thing and are updated once a minute.
+The numbers count from the start of the Thing.
+
+| Channel          | Item type | Description                                                                      |
+|------------------|-----------|----------------------------------------------------------------------------------|
+| `reads`          | Number    | Successful read requests.                                                        |
+| `read-errors`    | Number    | Failed read requests.                                                            |
+| `writes`         | Number    | Successful write requests.                                                       |
+| `writes-skipped` | Number    | Writes that were not sent because the device already held the value.             |
+| `write-errors`   | Number    | Commands that could not be written.                                              |
+| `block-errors`   | String    | Failed and total requests with the last error of each read block that has failed. |
+
+The Thing properties `blocks`, `requestsPerMinute` and `splitPoints` show how the channels were grouped into read requests.
 
 ## Full Example
 

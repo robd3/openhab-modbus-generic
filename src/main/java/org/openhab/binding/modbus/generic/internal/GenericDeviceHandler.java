@@ -235,7 +235,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private volatile int slaveId;
     private volatile BlockPlanner.Mode blockMode = BlockPlanner.Mode.AUTO;
     private @Nullable ScheduledFuture<?> replanJob;
-    private @Nullable ScheduledFuture<?> diagnosticsJob;
+    private @Nullable ScheduledFuture<?> statisticsJob;
     private final Set<ScheduledFuture<?>> verifyJobs = ConcurrentHashMap.newKeySet();
     private volatile WriteQueue writeQueue = new WriteQueue(this::onWriteRejected);
 
@@ -286,7 +286,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         updateStatus(ThingStatus.UNKNOWN);
         synchronized (planLock) {
             active = true;
-            diagnosticsJob = scheduler.scheduleWithFixedDelay(this::publishDiagnostics, 1, 5, TimeUnit.MINUTES);
+            statisticsJob = scheduler.scheduleWithFixedDelay(this::publishStatistics, 1, 1, TimeUnit.MINUTES);
         }
         replan();
     }
@@ -381,9 +381,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             active = false;
             plan = null;
             cancel(replanJob);
-            cancel(diagnosticsJob);
+            cancel(statisticsJob);
             replanJob = null;
-            diagnosticsJob = null;
+            statisticsJob = null;
             verifyJobs.forEach(f -> f.cancel(false));
             verifyJobs.clear();
         }
@@ -453,6 +453,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             List<String> errors = new ArrayList<>();
             List<Spec> specs = new ArrayList<>();
             for (Channel ch : thing.getChannels()) {
+                if (isStatistics(ch)) {
+                    continue;
+                }
                 String id = ch.getUID().getId();
                 String declarationError = declarationErrors.get(id);
                 if (declarationError != null) {
@@ -732,7 +735,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (!isCurrent(p)) {
             return;
         }
-        String configText = p.configErrors.isEmpty() ? null : "invalid channels: " + String.join("; ", p.configErrors);
+        String configText = p.configErrors.isEmpty() ? null
+                : "@text/status.invalid-channels [\"" + String.join("; ", p.configErrors).replace('"', '\'') + "\"]";
         long failing = p.blocks.values().stream().filter(BlockState::isFailing).count();
         ThingStatusInfo current = thing.getStatusInfo();
         ThingStatus status = ThingStatus.ONLINE;
@@ -743,7 +747,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             detail = ThingStatusDetail.CONFIGURATION_ERROR;
             description = configText;
         } else if (p.blocks.isEmpty()) {
-            description = "no linked channels";
+            description = "@text/status.no-linked-channels";
         } else if (failing == 0) {
             if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
                 if (current.getStatus() == ThingStatus.OFFLINE) {
@@ -755,9 +759,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         } else if (failing == p.blocks.size()) {
             status = ThingStatus.OFFLINE;
             detail = ThingStatusDetail.COMMUNICATION_ERROR;
-            description = "no block can be read";
+            description = "@text/offline.no-answer";
         } else {
-            description = failing + " of " + p.blocks.size() + " blocks cannot be read";
+            description = "@text/status.blocks-failing [\"" + failing + "\", \"" + p.blocks.size() + "\"]";
         }
         if (current.getStatus() != status || current.getStatusDetail() != detail
                 || !Objects.equals(current.getDescription(), description)) {
@@ -769,20 +773,23 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
     }
 
-    private void publishDiagnostics() {
+    private void publishStatistics() {
         Plan p = plan;
         if (p == null) {
             return;
         }
-        Map<String, String> properties = new HashMap<>();
-        properties.put(PROPERTY_READS, Long.toString(reads.get()));
-        properties.put(PROPERTY_READ_ERRORS, Long.toString(readErrors.get()));
-        properties.put(PROPERTY_WRITES, Long.toString(writes.get()));
-        properties.put(PROPERTY_WRITES_SKIPPED, Long.toString(writesSkipped.get()));
-        properties.put(PROPERTY_WRITE_ERRORS, Long.toString(writeErrors.get()));
-        properties.put(PROPERTY_BLOCK_ERRORS, p.blocks.values().stream().map(BlockState::errorSummary)
-                .filter(Objects::nonNull).collect(Collectors.joining("; ")));
-        updateProperties(properties);
+        updateState(CHANNEL_READS, new DecimalType(reads.get()));
+        updateState(CHANNEL_READ_ERRORS, new DecimalType(readErrors.get()));
+        updateState(CHANNEL_WRITES, new DecimalType(writes.get()));
+        updateState(CHANNEL_WRITES_SKIPPED, new DecimalType(writesSkipped.get()));
+        updateState(CHANNEL_WRITE_ERRORS, new DecimalType(writeErrors.get()));
+        updateState(CHANNEL_BLOCK_ERRORS, new StringType(p.blocks.values().stream().map(BlockState::errorSummary)
+                .filter(Objects::nonNull).collect(Collectors.joining("; "))));
+    }
+
+    private static boolean isStatistics(Channel channel) {
+        ChannelTypeUID type = channel.getChannelTypeUID();
+        return type != null && STATISTICS_CHANNEL_TYPES.contains(type.getId());
     }
 
     // ---------------------------------------------------------------- writing

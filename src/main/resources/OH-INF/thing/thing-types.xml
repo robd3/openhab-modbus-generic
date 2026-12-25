@@ -13,6 +13,30 @@
 		<label>Modbus Generic Device</label>
 		<description>Any Modbus device. Each channel describes one value; read requests are planned automatically.</description>
 
+		<channels>
+			<channel id="reads" typeId="generic-counter">
+				<label>Reads</label>
+				<description>Successful read requests since the start.</description>
+			</channel>
+			<channel id="read-errors" typeId="generic-counter">
+				<label>Read Errors</label>
+				<description>Failed read requests since the start.</description>
+			</channel>
+			<channel id="writes" typeId="generic-counter">
+				<label>Writes</label>
+				<description>Successful write requests since the start.</description>
+			</channel>
+			<channel id="writes-skipped" typeId="generic-counter">
+				<label>Skipped Writes</label>
+				<description>Writes that were not sent because the device already held the value.</description>
+			</channel>
+			<channel id="write-errors" typeId="generic-counter">
+				<label>Write Errors</label>
+				<description>Commands that could not be written since the start.</description>
+			</channel>
+			<channel id="block-errors" typeId="generic-block-errors"/>
+		</channels>
+
 		<config-description-ref uri="thing-type:modbus:generic"/>
 	</thing-type>
 
@@ -38,5 +62,18 @@
 		<item-type>String</item-type>
 		<label>Text Value</label>
 		<config-description-ref uri="channel-type:modbus:generic-register"/>
+	</channel-type>
+
+	<channel-type id="generic-counter" advanced="true">
+		<item-type>Number</item-type>
+		<label>Counter</label>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="generic-block-errors" advanced="true">
+		<item-type>String</item-type>
+		<label>Block Errors</label>
+		<description>Failed and total requests with the last error of each read block that has failed.</description>
+		<state readOnly="true"/>
 	</channel-type>
 </thing:thing-descriptions>
