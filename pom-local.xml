@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.openhab.addons.bundles</groupId>
+  <artifactId>org.openhab.binding.modbus.generic</artifactId>
+  <version>5.3.0.proto3</version>
+  <packaging>jar</packaging>
+  <name>openHAB Modbus Generic Binding (local build)</name>
+
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <oh.version>5.3.0.RC1</oh.version>
+  </properties>
+
+  <dependencies>
+    <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core.thing</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core.config.core</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.openhab.core.bundles</groupId><artifactId>org.openhab.core.io.transport.modbus</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.openhab.addons.bundles</groupId><artifactId>org.openhab.binding.modbus</artifactId><version>${oh.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.eclipse.jdt</groupId><artifactId>org.eclipse.jdt.annotation</artifactId><version>2.3.0</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.component.annotations</artifactId><version>1.5.1</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>osgi.core</artifactId><version>8.0.0</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.16</version><scope>provided</scope></dependency>
+    <dependency><groupId>javax.measure</groupId><artifactId>unit-api</artifactId><version>2.2</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.3</version><scope>test</scope></dependency>
+    <dependency><groupId>tech.units</groupId><artifactId>indriya</artifactId><version>2.2</version><scope>test</scope></dependency>
+    <dependency><groupId>si.uom</groupId><artifactId>si-units</artifactId><version>2.1</version><scope>test</scope></dependency>
+    <dependency><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId><version>5.14.2</version><scope>test</scope></dependency>
+    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId><version>2.0.16</version><scope>test</scope></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>biz.aQute.bnd</groupId>
+        <artifactId>bnd-maven-plugin</artifactId>
+        <version>7.1.0</version>
+        <executions><execution><goals><goal>bnd-process</goal></goals></execution></executions>
+        <configuration>
+          <bnd><![CDATA[
+Bundle-SymbolicName: org.openhab.binding.modbus.generic
+Bundle-Name: openHAB Add-ons :: Bundles :: Modbus Generic Binding
+Import-Package: org.eclipse.jdt.annotation.*;resolution:=optional, *
+-exportcontents:
+-noextraheaders: true
+]]></bnd>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration><archive><manifestFile>${project.build.outputDirectory}/META-INF/MANIFEST.MF</manifestFile></archive></configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

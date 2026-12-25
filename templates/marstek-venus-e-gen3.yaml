@@ -1,0 +1,462 @@
+# Marstek Venus E Gen 3 – device template for the Modbus Generic Binding (prototype)
+# Source: https://modbusconnect.com/configurations/marstek-venus-e-gen3 (community data, not all registers verified)
+# plus the legacy registers 32104 (SOC) and 32202 (power) used by the existing setup.
+# Modbus TCP port 502, unit ID 1, 0-based addresses, big-endian, high word first.
+version: 1
+things:
+  modbus:generic:marstek-venus-e:
+    bridge: modbus:tcp:Modbus_TCP_Marstek
+    label: Marstek Venus E Gen 3
+    # Expected bridge settings (checked against the bridge, never overwritten):
+    #   tcp:    port 502, unit id 1
+    #   serial: 115200 baud, 8 data bits, no parity, 1 stop bit (8N1), unit id 1
+    config:
+      addressing: 0      # 0-based register addresses
+      swap: none         # big-endian, high word first
+      scanInterval: 60
+      maxGap: 4
+    channels:
+      battery-power:
+        type: generic-number
+        label: "Battery power"
+        description: "Battery DC power (sign not documented)"
+        config: { inputType: "holding", address: 30001, dataType: "int16", unitOfMeasurement: "W", scanInterval: 5 }
+      ac-power:
+        type: generic-number
+        label: "AC power"
+        description: "AC power, positive = discharging"
+        config: { inputType: "holding", address: 30006, dataType: "int16", unitOfMeasurement: "W", scanInterval: 5 }
+      battery-voltage:
+        type: generic-number
+        label: "Battery voltage"
+        config: { inputType: "holding", address: 30100, dataType: "uint16", scale: 0.01, unitOfMeasurement: "V" }
+      battery-current:
+        type: generic-number
+        label: "Battery current"
+        description: "Sign not documented"
+        config: { inputType: "holding", address: 30101, dataType: "int16", scale: 0.1, unitOfMeasurement: "A" }
+      ems-version:
+        type: generic-number
+        label: "EMS firmware version"
+        description: "Values >=1000 carry one decimal (1573 = 157.3)"
+        config: { inputType: "holding", address: 30200, dataType: "uint16", scanInterval: 3600 }
+      vms-version:
+        type: generic-number
+        label: "VMS firmware version"
+        config: { inputType: "holding", address: 30202, dataType: "uint16", scanInterval: 3600 }
+      bms-version:
+        type: generic-number
+        label: "BMS firmware version"
+        config: { inputType: "holding", address: 30204, dataType: "uint16", scanInterval: 3600 }
+      wifi-status:
+        type: generic-number
+        label: "WiFi status"
+        description: "0 = not connected, 1 = connected"
+        config: { inputType: "holding", address: 30300, dataType: "uint16", scanInterval: 300 }
+      bluetooth-status:
+        type: generic-number
+        label: "Bluetooth status"
+        config: { inputType: "holding", address: 30301, dataType: "uint16", scanInterval: 300 }
+      cloud-status:
+        type: generic-number
+        label: "Cloud status"
+        description: "0 = not connected, 1 = connected"
+        config: { inputType: "holding", address: 30302, dataType: "uint16", scanInterval: 300 }
+      wifi-signal:
+        type: generic-number
+        label: "WiFi signal strength"
+        description: "Raw value is the positive magnitude"
+        config: { inputType: "holding", address: 30303, dataType: "uint16", scale: -1, scanInterval: 300 }
+      comm-module-firmware:
+        type: generic-string
+        label: "Communication module firmware"
+        description: "12-character ASCII"
+        config: { inputType: "holding", address: 30350, dataType: "string", count: 6, scanInterval: 3600 }
+      device-name:
+        type: generic-string
+        label: "Device name"
+        description: "20-character ASCII"
+        config: { inputType: "holding", address: 31000, dataType: "string", count: 10, scanInterval: 3600 }
+      soc:
+        type: generic-number
+        label: "SOC (legacy 32104)"
+        description: "State of charge, 1 % resolution (register used by the existing setup)"
+        config: { inputType: "holding", address: 32104, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 30 }
+      battery-capacity:
+        type: generic-number
+        label: "Battery total energy"
+        description: "Usable capacity"
+        config: { inputType: "holding", address: 32105, dataType: "uint16", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 3600 }
+      ac-voltage:
+        type: generic-number
+        label: "AC voltage"
+        config: { inputType: "holding", address: 32200, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      power:
+        type: generic-number
+        label: "Battery power (legacy 32202)"
+        description: "Power used by the existing setup"
+        config: { inputType: "holding", address: 32202, dataType: "int32", unitOfMeasurement: "W", scanInterval: 5 }
+      ac-frequency:
+        type: generic-number
+        label: "AC frequency"
+        config: { inputType: "holding", address: 32204, dataType: "int16", scale: 0.1, unitOfMeasurement: "Hz" }
+      backup-voltage:
+        type: generic-number
+        label: "Backup output voltage"
+        description: "Off-grid (UPS) output"
+        config: { inputType: "holding", address: 32300, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      backup-power:
+        type: generic-number
+        label: "Backup output power"
+        description: "Off-grid (UPS) output"
+        config: { inputType: "holding", address: 32302, dataType: "int16", unitOfMeasurement: "W" }
+      total-charging-energy:
+        type: generic-number
+        label: "Total charging energy"
+        config: { inputType: "holding", address: 33000, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh" }
+      total-discharging-energy:
+        type: generic-number
+        label: "Total discharging energy"
+        config: { inputType: "holding", address: 33002, dataType: "int32", scale: 0.01, unitOfMeasurement: "kWh" }
+      daily-charge:
+        type: generic-number
+        label: "Daily charging energy"
+        config: { inputType: "holding", address: 33004, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh" }
+      daily-discharge:
+        type: generic-number
+        label: "Daily discharging energy"
+        config: { inputType: "holding", address: 33006, dataType: "int32", scale: 0.01, unitOfMeasurement: "kWh" }
+      monthly-charge:
+        type: generic-number
+        label: "Monthly charging energy"
+        config: { inputType: "holding", address: 33008, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh" }
+      monthly-discharge:
+        type: generic-number
+        label: "Monthly discharging energy"
+        config: { inputType: "holding", address: 33010, dataType: "int32", scale: 0.01, unitOfMeasurement: "kWh" }
+      soc-precise:
+        type: generic-number
+        label: "SOC (0.1 %)"
+        description: "Gen 3 state of charge, 0.1 % resolution"
+        config: { inputType: "holding", address: 34002, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%", scanInterval: 30 }
+      cycle-count:
+        type: generic-number
+        label: "Battery cycle count"
+        config: { inputType: "holding", address: 34003, dataType: "uint16", scanInterval: 3600 }
+      cell1-voltage:
+        type: generic-number
+        label: "Cell 1 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34018, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell2-voltage:
+        type: generic-number
+        label: "Cell 2 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34019, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell3-voltage:
+        type: generic-number
+        label: "Cell 3 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34020, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell4-voltage:
+        type: generic-number
+        label: "Cell 4 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34021, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell5-voltage:
+        type: generic-number
+        label: "Cell 5 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34022, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell6-voltage:
+        type: generic-number
+        label: "Cell 6 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34023, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell7-voltage:
+        type: generic-number
+        label: "Cell 7 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34024, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell8-voltage:
+        type: generic-number
+        label: "Cell 8 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34025, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell9-voltage:
+        type: generic-number
+        label: "Cell 9 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34026, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell10-voltage:
+        type: generic-number
+        label: "Cell 10 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34027, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell11-voltage:
+        type: generic-number
+        label: "Cell 11 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34028, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell12-voltage:
+        type: generic-number
+        label: "Cell 12 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34029, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell13-voltage:
+        type: generic-number
+        label: "Cell 13 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34030, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell14-voltage:
+        type: generic-number
+        label: "Cell 14 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34031, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell15-voltage:
+        type: generic-number
+        label: "Cell 15 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34032, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell16-voltage:
+        type: generic-number
+        label: "Cell 16 voltage"
+        description: "Battery pack 1"
+        config: { inputType: "holding", address: 34033, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      internal-temperature:
+        type: generic-number
+        label: "Internal temperature"
+        config: { inputType: "holding", address: 35000, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", scanInterval: 120 }
+      mos1-temperature:
+        type: generic-number
+        label: "MOS1 temperature"
+        config: { inputType: "holding", address: 35001, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", scanInterval: 120 }
+      mos2-temperature:
+        type: generic-number
+        label: "MOS2 temperature"
+        config: { inputType: "holding", address: 35002, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", scanInterval: 120 }
+      cell-temp-max:
+        type: generic-number
+        label: "Maximum cell temperature"
+        config: { inputType: "holding", address: 35010, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", scanInterval: 120 }
+      cell-temp-min:
+        type: generic-number
+        label: "Minimum cell temperature"
+        config: { inputType: "holding", address: 35011, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", scanInterval: 120 }
+      inverter-state:
+        type: generic-number
+        label: "Inverter state"
+        description: "0 sleep, 1 standby, 2 charge, 3 discharge, 4 backup, 5 OTA upgrade, 6 bypass"
+        config: { inputType: "holding", address: 35100, dataType: "uint16" }
+      ac-current:
+        type: generic-number
+        label: "AC current"
+        config: { inputType: "holding", address: 37004, dataType: "int16", scale: 0.004, unitOfMeasurement: "A" }
+      cell-voltage-max:
+        type: generic-number
+        label: "Maximum cell voltage"
+        config: { inputType: "holding", address: 37007, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      cell-voltage-min:
+        type: generic-number
+        label: "Minimum cell voltage"
+        config: { inputType: "holding", address: 37008, dataType: "int16", scale: 0.001, unitOfMeasurement: "V", scanInterval: 300 }
+      modbus-address:
+        type: generic-number
+        label: "Modbus address"
+        description: "Read only here; writing changes the unit address"
+        config: { inputType: "holding", address: 41100, dataType: "uint16", scanInterval: 3600 }
+      backup-switch:
+        type: generic-number
+        label: "Backup output switch"
+        description: "0 = enabled, 1 = disabled"
+        config: { inputType: "holding", address: 41200, dataType: "uint16", write: "always" }
+      rs485-control-mode:
+        type: generic-number
+        label: "RS-485 control mode"
+        description: "21930 (0x55AA) = on, 21947 (0x55BB) = off"
+        config: { inputType: "holding", address: 42000, dataType: "uint16", write: "always" }
+      force-mode:
+        type: generic-number
+        label: "Force mode"
+        description: "0 standby, 1 charge, 2 discharge; needs 42000 on"
+        config: { inputType: "holding", address: 42010, dataType: "uint16", write: "always" }
+      target-soc:
+        type: generic-number
+        label: "Charge/discharge target SoC"
+        description: "10-100 %; reaching the target clears force mode"
+        config: { inputType: "holding", address: 42011, dataType: "uint16", unitOfMeasurement: "%", write: "always" }
+      force-charge-power:
+        type: generic-number
+        label: "Forced charge power"
+        description: "0-2500 W in 50 W steps; needs 42000 on"
+        config: { inputType: "holding", address: 42020, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+      force-discharge-power:
+        type: generic-number
+        label: "Forced discharge power"
+        description: "0-2500 W in 50 W steps; needs 42000 on"
+        config: { inputType: "holding", address: 42021, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+      user-work-mode:
+        type: generic-number
+        label: "User work mode"
+        description: "0 manual, 1 anti-feed (self-consumption), 2 trade mode"
+        config: { inputType: "holding", address: 43000, dataType: "uint16", write: "always" }
+      schedule-weekdays:
+        type: generic-number
+        label: "Schedule 1 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43100, dataType: "uint16", write: "always" }
+      schedule-start:
+        type: generic-number
+        label: "Schedule 1 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43101, dataType: "uint16", write: "always", verify: true }
+      schedule-end:
+        type: generic-number
+        label: "Schedule 1 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43102, dataType: "uint16", write: "always" }
+      schedule-power:
+        type: generic-number
+        label: "Schedule 1 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43103, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule-enable:
+        type: generic-switch
+        label: "Schedule 1 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43104, dataType: "uint16", write: "always" }
+      schedule2-weekdays:
+        type: generic-number
+        label: "Schedule 2 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43105, dataType: "uint16", write: "always" }
+      schedule2-start:
+        type: generic-number
+        label: "Schedule 2 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43106, dataType: "uint16", write: "always" }
+      schedule2-end:
+        type: generic-number
+        label: "Schedule 2 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43107, dataType: "uint16", write: "always" }
+      schedule2-power:
+        type: generic-number
+        label: "Schedule 2 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43108, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule2-enable:
+        type: generic-switch
+        label: "Schedule 2 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43109, dataType: "uint16", write: "always" }
+      schedule3-weekdays:
+        type: generic-number
+        label: "Schedule 3 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43110, dataType: "uint16", write: "always" }
+      schedule3-start:
+        type: generic-number
+        label: "Schedule 3 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43111, dataType: "uint16", write: "always" }
+      schedule3-end:
+        type: generic-number
+        label: "Schedule 3 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43112, dataType: "uint16", write: "always" }
+      schedule3-power:
+        type: generic-number
+        label: "Schedule 3 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43113, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule3-enable:
+        type: generic-switch
+        label: "Schedule 3 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43114, dataType: "uint16", write: "always" }
+      schedule4-weekdays:
+        type: generic-number
+        label: "Schedule 4 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43115, dataType: "uint16", write: "always" }
+      schedule4-start:
+        type: generic-number
+        label: "Schedule 4 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43116, dataType: "uint16", write: "always" }
+      schedule4-end:
+        type: generic-number
+        label: "Schedule 4 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43117, dataType: "uint16", write: "always" }
+      schedule4-power:
+        type: generic-number
+        label: "Schedule 4 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43118, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule4-enable:
+        type: generic-switch
+        label: "Schedule 4 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43119, dataType: "uint16", write: "always" }
+      schedule5-weekdays:
+        type: generic-number
+        label: "Schedule 5 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43120, dataType: "uint16", write: "always" }
+      schedule5-start:
+        type: generic-number
+        label: "Schedule 5 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43121, dataType: "uint16", write: "always" }
+      schedule5-end:
+        type: generic-number
+        label: "Schedule 5 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43122, dataType: "uint16", write: "always" }
+      schedule5-power:
+        type: generic-number
+        label: "Schedule 5 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43123, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule5-enable:
+        type: generic-switch
+        label: "Schedule 5 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43124, dataType: "uint16", write: "always" }
+      schedule6-weekdays:
+        type: generic-number
+        label: "Schedule 6 weekdays"
+        description: "Bitmask: 1 Mon, 2 Tue, 4 Wed, 8 Thu, 16 Fri, 32 Sat, 64 Sun"
+        config: { inputType: "holding", address: 43125, dataType: "uint16", write: "always" }
+      schedule6-start:
+        type: generic-number
+        label: "Schedule 6 start"
+        description: "HHMM, 0-2358"
+        config: { inputType: "holding", address: 43126, dataType: "uint16", write: "always" }
+      schedule6-end:
+        type: generic-number
+        label: "Schedule 6 end"
+        description: "HHMM, 1-2359, after start"
+        config: { inputType: "holding", address: 43127, dataType: "uint16", write: "always" }
+      schedule6-power:
+        type: generic-number
+        label: "Schedule 6 power"
+        description: "Negative = charge, positive = discharge, -1 = self-consumption"
+        config: { inputType: "holding", address: 43128, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      schedule6-enable:
+        type: generic-switch
+        label: "Schedule 6 enabled"
+        description: "1 = active, 0 = inactive"
+        config: { inputType: "holding", address: 43129, dataType: "uint16", write: "always" }
+      max-charge-power:
+        type: generic-number
+        label: "Maximum charge power"
+        description: "0-2500 W in 50 W steps; 0 blocks charging"
+        config: { inputType: "holding", address: 44002, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+      max-discharge-power:
+        type: generic-number
+        label: "Maximum discharge power"
+        description: "0-2500 W in 50 W steps; 0 blocks discharging"
+        config: { inputType: "holding", address: 44003, dataType: "uint16", unitOfMeasurement: "W", write: "always" }

@@ -1,0 +1,52 @@
+/*
+ * Copyright (c) 2010-2026 Contributors to the openHAB project
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
+package org.openhab.binding.modbus.generic.internal;
+
+import java.math.BigDecimal;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
+/**
+ * Configuration of one channel, i.e. one value of the device. Parameter names follow the Home Assistant Modbus
+ * integration in camelCase; {@code bit}, {@code write}, {@code verify} and {@code block} are additions.
+ *
+ * @author Robert Danzmayr - Initial contribution
+ */
+@NonNullByDefault
+public class RegisterConfig {
+    /** holding, input, coil or discrete_input. */
+    public String inputType = "holding";
+    public @Nullable Integer address;
+    public String dataType = "int16";
+    /** Null means the Thing default. */
+    public @Nullable String swap;
+    public BigDecimal scale = BigDecimal.ONE;
+    public BigDecimal offset = BigDecimal.ZERO;
+    public @Nullable Integer precision;
+    /** Raw value that the device sends for "no value", reported as UNDEF. */
+    public @Nullable String nanValue;
+    public @Nullable String unitOfMeasurement;
+    /** Register count of a string. */
+    public @Nullable Integer count;
+    /** Bit of the value used by switch and contact channels, 0 = least significant. */
+    public @Nullable Integer bit;
+    /** Poll interval in seconds; null means the Thing default. */
+    public @Nullable Integer scanInterval;
+    /** never, always or on-change. */
+    public String write = "never";
+    /** Read the value back after a successful write. */
+    public boolean verify = false;
+    /** A name forces channels into one request, {@code none} forces a request of its own. */
+    public @Nullable String block;
+}

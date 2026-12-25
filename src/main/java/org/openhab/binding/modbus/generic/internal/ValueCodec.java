@@ -1,0 +1,253 @@
+/*
+ * Copyright (c) 2010-2026 Contributors to the openHAB project
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
+package org.openhab.binding.modbus.generic.internal;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
+/**
+ * Converts between register contents and values. Reading applies the {@link Swap}, decodes the {@link DataType}
+ * and scales with {@code value = raw * scale + offset} (the Home Assistant rule); writing runs the same steps in
+ * reverse.
+ *
+ * @author Robert Danzmayr - Initial contribution
+ */
+@NonNullByDefault
+final class ValueCodec {
+
+    /** Supported data types with the number of registers they occupy (0 = given by {@code count}). */
+    enum DataType {
+        INT8(1),
+        UINT8(1),
+        INT16(1),
+        UINT16(1),
+        INT32(2),
+        UINT32(2),
+        INT64(4),
+        UINT64(4),
+        FLOAT16(1),
+        FLOAT32(2),
+        FLOAT64(4),
+        STRING(0);
+
+        final int registers;
+
+        DataType(int registers) {
+            this.registers = registers;
+        }
+
+        static DataType parse(String text) {
+            return DataType.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    /**
+     * Byte order of a value. Modbus is big-endian per register; devices differ in the order of the registers of
+     * multi-register values ({@code word}) and sometimes in the byte order inside a register ({@code byte}).
+     */
+    enum Swap {
+        NONE,
+        BYTE,
+        WORD,
+        WORD_BYTE;
+
+        static Swap parse(@Nullable String text) {
+            if (text == null || text.isBlank()) {
+                return NONE;
+            }
+            return Swap.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    private static final BigInteger UINT64_MAX = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
+
+    private ValueCodec() {
+    }
+
+    /**
+     * @param count configured register count, only used for {@link DataType#STRING}
+     * @throws IllegalArgumentException if a string has no valid count
+     */
+    static int registerCount(DataType type, @Nullable Integer count) {
+        if (type == DataType.STRING) {
+            if (count == null || count < 1) {
+                throw new IllegalArgumentException("dataType string needs count");
+            }
+            return count;
+        }
+        return type.registers;
+    }
+
+    /**
+     * Converts the received byte order into big-endian order. The operation is its own inverse, so it is also used
+     * before writing.
+     */
+    static byte[] applySwap(byte[] src, Swap swap) {
+        byte[] b = src.clone();
+        int regs = b.length / 2;
+        if (swap == Swap.WORD || swap == Swap.WORD_BYTE) {
+            byte[] r = new byte[b.length];
+            for (int i = 0; i < regs; i++) {
+                r[2 * i] = b[2 * (regs - 1 - i)];
+                r[2 * i + 1] = b[2 * (regs - 1 - i) + 1];
+            }
+            b = r;
+        }
+        if (swap == Swap.BYTE || swap == Swap.WORD_BYTE) {
+            for (int i = 0; i < regs; i++) {
+                byte t = b[2 * i];
+                b[2 * i] = b[2 * i + 1];
+                b[2 * i + 1] = t;
+            }
+        }
+        return b;
+    }
+
+    static BigInteger rawUnsigned(byte[] valueBytes) {
+        return new BigInteger(1, valueBytes);
+    }
+
+    /**
+     * Parses {@code nanValue} into the unsigned bit pattern of a value of the given size, so that {@code 0x8000},
+     * {@code 32768} and {@code -32768} denote the same 16-bit pattern.
+     */
+    static BigInteger parseNan(String nan, int bytes) {
+        String s = nan.trim().toLowerCase(Locale.ROOT);
+        BigInteger v = s.startsWith("0x") || s.startsWith("-0x") ? new BigInteger(s.replace("0x", ""), 16)
+                : new BigInteger(s);
+        if (v.signum() < 0) {
+            v = v.add(BigInteger.ONE.shiftLeft(bytes * 8));
+        }
+        return v;
+    }
+
+    /**
+     * Decodes a numeric raw value (before scaling) from big-endian bytes.
+     *
+     * @throws ArithmeticException for floating point NaN or infinity
+     */
+    static BigDecimal decodeRaw(byte[] b, DataType type) {
+        ByteBuffer bb = ByteBuffer.wrap(b);
+        return switch (type) {
+            // 8-bit types use the low byte of the register
+            case INT8 -> BigDecimal.valueOf(b[1]);
+            case UINT8 -> BigDecimal.valueOf(b[1] & 0xff);
+            case INT16 -> BigDecimal.valueOf(bb.getShort());
+            case UINT16 -> BigDecimal.valueOf(bb.getShort() & 0xffff);
+            case INT32 -> BigDecimal.valueOf(bb.getInt());
+            case UINT32 -> BigDecimal.valueOf(bb.getInt() & 0xffffffffL);
+            case INT64 -> BigDecimal.valueOf(bb.getLong());
+            case UINT64 -> new BigDecimal(new BigInteger(1, b));
+            case FLOAT16 -> finite(Float.float16ToFloat(bb.getShort()));
+            case FLOAT32 -> finite(bb.getFloat());
+            case FLOAT64 -> finite(bb.getDouble());
+            case STRING -> throw new IllegalArgumentException("string is not numeric");
+        };
+    }
+
+    private static BigDecimal finite(float f) {
+        if (!Float.isFinite(f)) {
+            throw new ArithmeticException("not a finite number");
+        }
+        return new BigDecimal(Float.toString(f));
+    }
+
+    private static BigDecimal finite(double d) {
+        if (!Double.isFinite(d)) {
+            throw new ArithmeticException("not a finite number");
+        }
+        return BigDecimal.valueOf(d);
+    }
+
+    /** Decodes ASCII text up to the first NUL byte and strips trailing spaces. */
+    static String decodeString(byte[] b) {
+        int end = 0;
+        while (end < b.length && b[end] != 0) {
+            end++;
+        }
+        while (end > 0 && b[end - 1] == ' ') {
+            end--;
+        }
+        return new String(b, 0, end, StandardCharsets.US_ASCII);
+    }
+
+    /**
+     * Applies {@code raw * scale + offset}. Without precision, trailing zeros are removed so that 225 * 0.1 yields
+     * 22.5 and not 22.50.
+     */
+    static BigDecimal scale(BigDecimal raw, BigDecimal scale, BigDecimal offset, @Nullable Integer precision) {
+        BigDecimal v = raw.multiply(scale).add(offset);
+        if (precision != null) {
+            return v.setScale(precision, RoundingMode.HALF_UP);
+        }
+        v = v.stripTrailingZeros();
+        return v.scale() < 0 ? v.setScale(0) : v;
+    }
+
+    /** Inverse of {@link #scale} for writing. */
+    static BigDecimal unscale(BigDecimal value, BigDecimal scale, BigDecimal offset) {
+        return value.subtract(offset).divide(scale, 10, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Encodes a raw value into big-endian register bytes (before swap).
+     *
+     * @throws IllegalArgumentException if the value does not fit the data type
+     */
+    static byte[] encodeRaw(BigDecimal raw, DataType type) {
+        ByteBuffer bb = ByteBuffer.allocate(type.registers * 2);
+        switch (type) {
+            case INT8 -> bb.putShort(checkRange(raw, -128, 127).shortValue());
+            case UINT8 -> bb.putShort(checkRange(raw, 0, 255).shortValue());
+            case INT16 -> bb.putShort(checkRange(raw, Short.MIN_VALUE, Short.MAX_VALUE).shortValue());
+            case UINT16 -> bb.putShort((short) checkRange(raw, 0, 0xffff).intValue());
+            case INT32 -> bb.putInt(checkRange(raw, Integer.MIN_VALUE, Integer.MAX_VALUE).intValue());
+            case UINT32 -> bb.putInt((int) checkRange(raw, 0, 0xffffffffL).longValue());
+            case INT64 -> bb.putLong(checkRange(raw, Long.MIN_VALUE, Long.MAX_VALUE).longValue());
+            case UINT64 -> bb.putLong(checkRange(raw, BigInteger.ZERO, UINT64_MAX).longValue());
+            case FLOAT16 -> bb.putShort(Float.floatToFloat16(raw.floatValue()));
+            case FLOAT32 -> bb.putFloat(raw.floatValue());
+            case FLOAT64 -> bb.putDouble(raw.doubleValue());
+            case STRING -> throw new IllegalArgumentException("writing strings is not supported");
+        }
+        return bb.array();
+    }
+
+    private static BigInteger checkRange(BigDecimal raw, long min, long max) {
+        return checkRange(raw, BigInteger.valueOf(min), BigInteger.valueOf(max));
+    }
+
+    private static BigInteger checkRange(BigDecimal raw, BigInteger min, BigInteger max) {
+        BigInteger r = raw.setScale(0, RoundingMode.HALF_UP).toBigInteger();
+        if (r.compareTo(min) < 0 || r.compareTo(max) > 0) {
+            throw new IllegalArgumentException("value " + r + " outside " + min + ".." + max);
+        }
+        return r;
+    }
+
+    /** Converts big-endian bytes into 16-bit register values. */
+    static int[] toRegisters(byte[] b) {
+        int[] r = new int[b.length / 2];
+        for (int i = 0; i < r.length; i++) {
+            r[i] = ((b[2 * i] & 0xff) << 8) | (b[2 * i + 1] & 0xff);
+        }
+        return r;
+    }
+}
