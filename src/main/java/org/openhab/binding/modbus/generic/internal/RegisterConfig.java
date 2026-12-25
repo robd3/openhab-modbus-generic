@@ -13,13 +13,15 @@
 package org.openhab.binding.modbus.generic.internal;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * Configuration of one channel, i.e. one value of the device. Parameter names follow the Home Assistant Modbus
- * integration in camelCase; {@code bit}, {@code write}, {@code verify} and {@code block} are additions.
+ * integration in camelCase; {@code bit}, {@code bitLength}, {@code write}, {@code verify} and {@code block} are
+ * additions.
  *
  * @author Robert Danzmayr - Initial contribution
  */
@@ -39,8 +41,10 @@ public class RegisterConfig {
     public @Nullable String unitOfMeasurement;
     /** Register count of a string. */
     public @Nullable Integer count;
-    /** Bit of the value used by switch and contact channels, 0 = least significant. */
+    /** Lowest bit of the value that the channel uses, 0 = least significant; null means the whole value. */
     public @Nullable Integer bit;
+    /** Number of bits starting at {@link #bit}, an unsigned number. */
+    public int bitLength = 1;
     /** Poll interval in seconds; null means the Thing default. */
     public @Nullable Integer scanInterval;
     /** never, always or on-change. */
@@ -49,4 +53,17 @@ public class RegisterConfig {
     public boolean verify = false;
     /** A name forces channels into one request, {@code none} forces a request of its own. */
     public @Nullable String block;
+
+    /**
+     * Finds the constant for an option of a text parameter, e.g. {@code on-change} for {@code ON_CHANGE}.
+     *
+     * @throws IllegalArgumentException if there is no such option
+     */
+    static <E extends Enum<E>> E parseOption(Class<E> type, String parameter, String option) {
+        try {
+            return Enum.valueOf(type, option.trim().replace('-', '_').toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("unknown " + parameter + " " + option, e);
+        }
+    }
 }

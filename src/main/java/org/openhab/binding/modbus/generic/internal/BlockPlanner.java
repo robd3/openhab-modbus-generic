@@ -12,12 +12,15 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import static org.openhab.core.io.transport.modbus.ModbusConstants.MAX_REGISTERS_READ_COUNT;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -25,7 +28,8 @@ import org.eclipse.jdt.annotation.Nullable;
 /**
  * Derives the read requests ("blocks") from the channels.
  * <ol>
- * <li>Channels with a {@code block} name are always read together, one request per name.</li>
+ * <li>Channels with a {@code block} name are always read together, one request per name unless they span more than one
+ * request can hold.</li>
  * <li>All other channels are grouped by register table and poll interval and sorted by address.</li>
  * <li>Neighbours are merged while the gap between them is at most {@code maxGap} registers and the request stays
  * within {@code maxBlockRegisters}. A multi-register value is never cut.</li>
@@ -82,65 +86,73 @@ final class BlockPlanner {
      * @return the requests, named blocks first
      */
     static List<Block> plan(List<Spec> specs, Mode mode, int maxBlockRegisters, int maxGap, Set<String> splitPoints) {
-        int limitRegs = Math.max(1, maxBlockRegisters);
-        List<Block> result = new ArrayList<>();
-        int autoCounter = 1;
-
         Map<String, List<Spec>> named = new LinkedHashMap<>();
         Map<String, List<Spec>> groups = new LinkedHashMap<>();
         for (Spec s : specs) {
-            String block = s.block();
-            if (block != null && !block.isBlank() && !NO_BLOCK.equalsIgnoreCase(block)) {
-                named.computeIfAbsent(block + "|" + s.inputType() + "|" + s.intervalMs(), k -> new ArrayList<>())
-                        .add(s);
-            } else {
-                groups.computeIfAbsent(s.inputType() + "|" + s.intervalMs(), k -> new ArrayList<>()).add(s);
-            }
-        }
-        for (List<Spec> group : named.values()) {
-            group.sort(Comparator.comparingInt(Spec::start));
-            Spec first = group.getFirst();
-            int end = group.stream().mapToInt(Spec::end).max().orElse(first.start() + 1);
-            result.add(new Block(String.valueOf(first.block()), first.inputType(), first.start(), end - first.start(),
-                    first.intervalMs(), List.copyOf(group)));
+            Map<String, List<Spec>> target = isNamed(s) ? named : groups;
+            String key = (isNamed(s) ? s.block() : "") + "|" + s.inputType() + "|" + s.intervalMs();
+            List<Spec> group = target.getOrDefault(key, new ArrayList<>());
+            group.add(s);
+            target.put(key, group);
         }
 
-        for (List<Spec> group : groups.values()) {
-            group.sort(Comparator.comparingInt(Spec::start).thenComparing(Spec::id));
-            int limit = isBitType(group.getFirst().inputType()) ? limitRegs * 16 : limitRegs;
-            List<Spec> current = new ArrayList<>();
-            int curStart = 0;
-            int curEnd = 0;
-            for (Spec s : group) {
-                boolean canMerge = !current.isEmpty() && !isSingle(s, mode) && !isSingle(current.getFirst(), mode)
-                        && s.start() - curEnd <= maxGap && Math.max(curEnd, s.end()) - curStart <= limit
-                        && !splitPoints.contains(splitKey(s.inputType(), s.start()));
-                if (canMerge) {
-                    current.add(s);
-                    curEnd = Math.max(curEnd, s.end());
-                } else {
-                    if (!current.isEmpty()) {
-                        result.add(autoBlock(autoCounter++, current, curStart, curEnd));
-                    }
-                    current = new ArrayList<>(List.of(s));
-                    curStart = s.start();
-                    curEnd = s.end();
-                }
+        List<Block> result = new ArrayList<>();
+        for (List<Spec> group : named.values()) {
+            for (List<Spec> part : merge(group, MAX_REGISTERS_READ_COUNT, (block, s) -> true)) {
+                result.add(block(String.valueOf(part.getFirst().block()), part));
             }
-            if (!current.isEmpty()) {
-                result.add(autoBlock(autoCounter++, current, curStart, curEnd));
+        }
+        int autoCounter = 1;
+        for (List<Spec> group : groups.values()) {
+            for (List<Spec> part : merge(group, Math.clamp(maxBlockRegisters, 1, MAX_REGISTERS_READ_COUNT),
+                    (block, s) -> !isSingle(s, mode) && !isSingle(block.getFirst(), mode)
+                            && s.start() - endOf(block) <= maxGap
+                            && !splitPoints.contains(splitKey(s.inputType(), s.start())))) {
+                result.add(block(AUTO_BLOCK_PREFIX + autoCounter++, part));
             }
         }
         return result;
+    }
+
+    /**
+     * Cuts channels of one table into blocks, in the order of their addresses.
+     *
+     * @param canJoin whether a channel may be added to the block before it, apart from the size of the block
+     */
+    private static List<List<Spec>> merge(List<Spec> group, int limitRegisters, BiPredicate<List<Spec>, Spec> canJoin) {
+        List<Spec> sorted = new ArrayList<>(group);
+        sorted.sort(Comparator.comparingInt(Spec::start).thenComparing(Spec::id));
+        int limit = isBitType(sorted.getFirst().inputType()) ? limitRegisters * 16 : limitRegisters;
+        List<List<Spec>> result = new ArrayList<>();
+        List<Spec> current = new ArrayList<>();
+        for (Spec s : sorted) {
+            if (!current.isEmpty() && (Math.max(endOf(current), s.end()) - current.getFirst().start() > limit
+                    || !canJoin.test(current, s))) {
+                result.add(current);
+                current = new ArrayList<>();
+            }
+            current.add(s);
+        }
+        result.add(current);
+        return result;
+    }
+
+    private static int endOf(List<Spec> specs) {
+        return specs.stream().mapToInt(Spec::end).max().orElse(0);
+    }
+
+    private static boolean isNamed(Spec s) {
+        String block = s.block();
+        return block != null && !block.isBlank() && !NO_BLOCK.equalsIgnoreCase(block);
     }
 
     private static boolean isSingle(Spec s, Mode mode) {
         return mode != Mode.AUTO || NO_BLOCK.equalsIgnoreCase(s.block());
     }
 
-    private static Block autoBlock(int number, List<Spec> specs, int start, int end) {
+    private static Block block(String name, List<Spec> specs) {
         Spec first = specs.getFirst();
-        return new Block(AUTO_BLOCK_PREFIX + number, first.inputType(), start, end - start, first.intervalMs(),
+        return new Block(name, first.inputType(), first.start(), endOf(specs) - first.start(), first.intervalMs(),
                 List.copyOf(specs));
     }
 
@@ -152,10 +164,10 @@ final class BlockPlanner {
      * Chooses where to split a block that the device rejected: in the middle of its channels, so that repeated
      * failures isolate the faulty range by bisection.
      *
-     * @return the split key, or null if the block has only one channel
+     * @return the split key, or null if the block has only one channel or a configured name
      */
     static @Nullable String splitPointFor(Block block) {
-        if (block.specs().size() < 2) {
+        if (block.specs().size() < 2 || isNamed(block.specs().getFirst())) {
             return null;
         }
         List<Spec> sorted = new ArrayList<>(block.specs());

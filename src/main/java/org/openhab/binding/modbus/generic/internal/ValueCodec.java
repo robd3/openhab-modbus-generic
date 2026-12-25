@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import static org.openhab.core.io.transport.modbus.ModbusConstants.MAX_REGISTERS_READ_COUNT;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -54,7 +56,27 @@ final class ValueCodec {
         }
 
         static DataType parse(String text) {
-            return DataType.valueOf(text.trim().toUpperCase(Locale.ROOT));
+            return RegisterConfig.parseOption(DataType.class, "dataType", text);
+        }
+
+        /** Number of bits that can be addressed one by one, 0 for floating point numbers and strings. */
+        int addressableBits() {
+            return switch (this) {
+                case INT8, UINT8 -> 8;
+                case INT16, UINT16, INT32, UINT32, INT64, UINT64 -> registers * 16;
+                case FLOAT16, FLOAT32, FLOAT64, STRING -> 0;
+            };
+        }
+    }
+
+    /**
+     * Neighbouring bits of a value.
+     *
+     * @param offset lowest bit, 0 = least significant
+     */
+    record BitField(int offset, int length) {
+        BigInteger mask() {
+            return BigInteger.ONE.shiftLeft(length).subtract(BigInteger.ONE);
         }
     }
 
@@ -72,7 +94,7 @@ final class ValueCodec {
             if (text == null || text.isBlank()) {
                 return NONE;
             }
-            return Swap.valueOf(text.trim().toUpperCase(Locale.ROOT));
+            return RegisterConfig.parseOption(Swap.class, "swap", text);
         }
     }
 
@@ -89,6 +111,9 @@ final class ValueCodec {
         if (type == DataType.STRING) {
             if (count == null || count < 1) {
                 throw new IllegalArgumentException("dataType string needs count");
+            }
+            if (count > MAX_REGISTERS_READ_COUNT) {
+                throw new IllegalArgumentException("count is above " + MAX_REGISTERS_READ_COUNT);
             }
             return count;
         }
@@ -127,13 +152,15 @@ final class ValueCodec {
     /**
      * Parses {@code nanValue} into the unsigned bit pattern of a value of the given size, so that {@code 0x8000},
      * {@code 32768} and {@code -32768} denote the same 16-bit pattern.
+     *
+     * @param bits size of the value in bits
      */
-    static BigInteger parseNan(String nan, int bytes) {
+    static BigInteger parseNan(String nan, int bits) {
         String s = nan.trim().toLowerCase(Locale.ROOT);
         BigInteger v = s.startsWith("0x") || s.startsWith("-0x") ? new BigInteger(s.replace("0x", ""), 16)
                 : new BigInteger(s);
         if (v.signum() < 0) {
-            v = v.add(BigInteger.ONE.shiftLeft(bytes * 8));
+            v = v.add(BigInteger.ONE.shiftLeft(bits));
         }
         return v;
     }
@@ -228,6 +255,31 @@ final class ValueCodec {
             case STRING -> throw new IllegalArgumentException("writing strings is not supported");
         }
         return bb.array();
+    }
+
+    /** Extracts a bit field as an unsigned number from big-endian bytes. */
+    static BigInteger decodeBits(byte[] b, BitField bits) {
+        return rawUnsigned(b).shiftRight(bits.offset()).and(bits.mask());
+    }
+
+    /**
+     * Converts a raw value into the content of a bit field.
+     *
+     * @throws IllegalArgumentException if the value does not fit
+     */
+    static BigInteger encodeBits(BigDecimal raw, BitField bits) {
+        return checkRange(raw, BigInteger.ZERO, bits.mask());
+    }
+
+    /** Replaces a bit field in big-endian bytes and keeps all other bits. */
+    static byte[] replaceBits(byte[] b, BitField bits, BigInteger content) {
+        BigInteger mask = bits.mask().shiftLeft(bits.offset());
+        BigInteger updated = rawUnsigned(b).andNot(mask).or(content.shiftLeft(bits.offset()).and(mask));
+        byte[] result = new byte[b.length];
+        for (int i = 0; i < b.length; i++) {
+            result[i] = updated.shiftRight(8 * (b.length - 1 - i)).byteValue();
+        }
+        return result;
     }
 
     private static BigInteger checkRange(BigDecimal raw, long min, long max) {

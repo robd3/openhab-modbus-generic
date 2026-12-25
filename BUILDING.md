@@ -16,6 +16,14 @@ After replacing the jar of a running installation, restart the bundle (`bundle:r
 
 Copy the repository content to `bundles/org.openhab.binding.modbus.generic/` of an
 [openhab-addons](https://github.com/openhab/openhab-addons) checkout. There `pom.xml` (reactor parent) is used.
+`LICENSE`, `BUILDING.md`, `pom-local.xml` and `templates/` are not needed there.
+
+A pull request also needs the bundle in these files, next to the other `modbus` extensions:
+
+- `bundles/pom.xml`
+- `bom/openhab-addons/pom.xml`
+- `features/openhab-addons/src/main/resources/footer.xml`
+- `CODEOWNERS`
 
 ## Device templates
 
