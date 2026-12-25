@@ -126,7 +126,7 @@
 			<label>Unit</label>
 			<description>Unit of the scaled value, e.g. W, kWh, °C or %.</description>
 		</parameter>
-		<parameter name="count" type="integer" min="1">
+		<parameter name="count" type="integer" min="1" max="125">
 			<label>Register Count (string)</label>
 		</parameter>
 		<parameter name="bit" type="integer" min="0" max="63">

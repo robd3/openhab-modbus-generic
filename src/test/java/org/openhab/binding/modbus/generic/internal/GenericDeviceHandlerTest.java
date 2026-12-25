@@ -58,6 +58,7 @@ import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
+import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
@@ -247,6 +248,24 @@ class GenericDeviceHandlerTest {
         ThingStatusInfo status = h.getThing().getStatusInfo();
         assertEquals(ThingStatus.ONLINE, status.getStatus());
         assertTrue(String.valueOf(status.getDescription()).contains("bad: address missing"));
+    }
+
+    @Test
+    void wrongOptionsAreReportedByName() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "dataType", "int17")),
+                channel("b", "string", Map.of("address", 1, "dataType", "string", "count", 126)));
+        ThingStatusInfo status = h.getThing().getStatusInfo();
+        assertEquals(ThingStatus.OFFLINE, status.getStatus());
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, status.getStatusDetail());
+        assertTrue(String.valueOf(status.getDescription()).contains("a: unknown dataType int17"));
+        assertTrue(String.valueOf(status.getDescription()).contains("b: count is above 125"));
+    }
+
+    @Test
+    void wrongThingOptionTakesTheThingOffline() {
+        RecordingHandler h = start(Map.of("blocks", "automatic"), channel("a", "number", Map.of("address", 1)));
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, h.getThing().getStatusInfo().getStatusDetail());
+        assertTrue(h.polls.isEmpty());
     }
 
     @Test

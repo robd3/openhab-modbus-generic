@@ -13,6 +13,7 @@
 package org.openhab.binding.modbus.generic.internal;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -52,4 +53,17 @@ public class RegisterConfig {
     public boolean verify = false;
     /** A name forces channels into one request, {@code none} forces a request of its own. */
     public @Nullable String block;
+
+    /**
+     * Finds the constant for an option of a text parameter, e.g. {@code on-change} for {@code ON_CHANGE}.
+     *
+     * @throws IllegalArgumentException if there is no such option
+     */
+    static <E extends Enum<E>> E parseOption(Class<E> type, String parameter, String option) {
+        try {
+            return Enum.valueOf(type, option.trim().replace('-', '_').toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("unknown " + parameter + " " + option, e);
+        }
+    }
 }

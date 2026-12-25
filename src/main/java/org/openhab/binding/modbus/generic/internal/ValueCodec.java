@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import static org.openhab.core.io.transport.modbus.ModbusConstants.MAX_REGISTERS_READ_COUNT;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -54,7 +56,7 @@ final class ValueCodec {
         }
 
         static DataType parse(String text) {
-            return DataType.valueOf(text.trim().toUpperCase(Locale.ROOT));
+            return RegisterConfig.parseOption(DataType.class, "dataType", text);
         }
 
         /** Number of bits that can be addressed one by one, 0 for floating point numbers and strings. */
@@ -92,7 +94,7 @@ final class ValueCodec {
             if (text == null || text.isBlank()) {
                 return NONE;
             }
-            return Swap.valueOf(text.trim().toUpperCase(Locale.ROOT));
+            return RegisterConfig.parseOption(Swap.class, "swap", text);
         }
     }
 
@@ -109,6 +111,9 @@ final class ValueCodec {
         if (type == DataType.STRING) {
             if (count == null || count < 1) {
                 throw new IllegalArgumentException("dataType string needs count");
+            }
+            if (count > MAX_REGISTERS_READ_COUNT) {
+                throw new IllegalArgumentException("count is above " + MAX_REGISTERS_READ_COUNT);
             }
             return count;
         }

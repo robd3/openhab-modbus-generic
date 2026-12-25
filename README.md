@@ -61,13 +61,13 @@ All channel types share these parameters:
 | `precision`         | integer |         | Number of decimals.                                                                                                  |
 | `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`.                                         |
 | `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                       |
-| `count`             | integer |         | Number of registers for `string`.                                                                                    |
+| `count`             | integer |         | Number of registers for `string`, at most 125.                                                                       |
 | `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.      |
 | `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                |
 | `scanInterval`      | integer |         | Poll interval in seconds; overrides the Thing's value.                                                               |
 | `write`             | text    | never   | `never`, `always`, `on-change`.                                                                                      |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                               |
-| `block`             | text    |         | Name of a read block. Channels with the same name are read together.                                                 |
+| `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone.                 |
 
 ### Parts of a Register
 

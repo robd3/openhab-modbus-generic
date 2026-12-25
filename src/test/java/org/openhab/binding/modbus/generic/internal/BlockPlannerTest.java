@@ -70,6 +70,29 @@ class BlockPlannerTest {
     }
 
     @Test
+    void namedBlockIsCutWhereARequestIsFull() {
+        List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "x"),
+                new Spec("b", "holding", 123, 2, 30_000, "x"), new Spec("c", "holding", 125, 1, 30_000, "x"));
+        List<Block> b = BlockPlanner.plan(specs, Mode.AUTO, 10, 0, Set.of());
+        assertEquals(List.of(125, 1), b.stream().map(Block::length).toList());
+        assertEquals(List.of("x", "x"), b.stream().map(Block::name).toList());
+    }
+
+    @Test
+    void namedBlockIsNotSplitOnErrors() {
+        List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "x"),
+                new Spec("b", "holding", 1, 1, 30_000, "x"));
+        assertNull(BlockPlanner.splitPointFor(BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of()).getFirst()));
+    }
+
+    @Test
+    void bitTablesHoldSixteenTimesAsMany() {
+        List<Spec> specs = List.of(new Spec("a", "coil", 0, 1, 30_000, null),
+                new Spec("b", "coil", 1999, 1, 30_000, null), new Spec("c", "coil", 2000, 1, 30_000, null));
+        assertEquals(2, BlockPlanner.plan(specs, Mode.AUTO, 125, 5000, Set.of()).size());
+    }
+
+    @Test
     void offModeReadsSingles() {
         assertEquals(2, BlockPlanner.plan(List.of(s("a", 1, 1), s("b", 2, 1)), Mode.OFF, 120, 0, Set.of()).size());
     }

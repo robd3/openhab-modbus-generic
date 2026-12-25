@@ -122,7 +122,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         ON_CHANGE;
 
         static WriteMode parse(String text) {
-            return valueOf(text.trim().replace('-', '_').toUpperCase(Locale.ROOT));
+            return RegisterConfig.parseOption(WriteMode.class, "write", text);
         }
     }
 
@@ -233,6 +233,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private boolean active;
     private volatile DeviceConfig config = new DeviceConfig();
     private volatile int slaveId;
+    private volatile BlockPlanner.Mode blockMode = BlockPlanner.Mode.AUTO;
     private @Nullable ScheduledFuture<?> replanJob;
     private @Nullable ScheduledFuture<?> diagnosticsJob;
     private final Set<ScheduledFuture<?>> verifyJobs = ConcurrentHashMap.newKeySet();
@@ -266,6 +267,13 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             slaveId = slave != null ? slave : getSlaveId();
         } catch (IllegalStateException e) {
             updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, e.getMessage());
+            return;
+        }
+        try {
+            blockMode = RegisterConfig.parseOption(BlockPlanner.Mode.class, "blocks", cfg.blocks);
+            Swap.parse(cfg.swap);
+        } catch (IllegalArgumentException e) {
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
             return;
         }
         splitPoints.clear();
@@ -462,8 +470,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                     errors.add(id + ": " + e.getMessage());
                 }
             }
-            blocks = BlockPlanner.plan(specs, BlockPlanner.Mode.valueOf(cfg.blocks.trim().toUpperCase(Locale.ROOT)),
-                    cfg.maxBlockRegisters, cfg.maxGap, cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
+            blocks = BlockPlanner.plan(specs, blockMode, cfg.maxBlockRegisters, cfg.maxGap,
+                    cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
             newPlan = new Plan(Map.copyOf(channels), List.copyOf(errors));
             // publish the plan before registering, so that the first results find it
             plan = newPlan;
@@ -730,8 +738,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         ThingStatus status = ThingStatus.ONLINE;
         ThingStatusDetail detail = ThingStatusDetail.NONE;
         String description;
-        if (p.blocks.isEmpty()) {
-            description = configText != null ? configText : "no linked channels";
+        if (p.blocks.isEmpty() && configText != null) {
+            status = ThingStatus.OFFLINE;
+            detail = ThingStatusDetail.CONFIGURATION_ERROR;
+            description = configText;
+        } else if (p.blocks.isEmpty()) {
+            description = "no linked channels";
         } else if (failing == 0) {
             if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
                 if (current.getStatus() == ThingStatus.OFFLINE) {
