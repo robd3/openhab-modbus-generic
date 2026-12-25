@@ -30,8 +30,7 @@ import org.junit.jupiter.api.Test;
 @NonNullByDefault
 class WriteQueueTest {
     private final List<String> submitted = new ArrayList<>();
-    private final List<String> rejected = new ArrayList<>();
-    private final WriteQueue queue = new WriteQueue(e -> rejected.add(String.valueOf(e.getMessage())));
+    private final WriteQueue queue = new WriteQueue();
 
     private Future<?> submit(String name) {
         submitted.add(name);
@@ -63,16 +62,6 @@ class WriteQueueTest {
         queue.add(() -> request);
         request.cancel(true);
         queue.add(() -> submit("b"));
-        assertEquals(List.of("b"), submitted);
-    }
-
-    @Test
-    void rejectedRequestIsReportedAndSkipped() {
-        queue.add(() -> {
-            throw new IllegalStateException("no bridge");
-        });
-        queue.add(() -> submit("b"));
-        assertEquals(List.of("no bridge"), rejected);
         assertEquals(List.of("b"), submitted);
     }
 

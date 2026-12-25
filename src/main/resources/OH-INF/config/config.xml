@@ -12,8 +12,9 @@
 			<label>Unit ID</label>
 			<description>Empty means the unit id of the bridge.</description>
 		</parameter>
-		<parameter name="scanInterval" type="integer" min="1" unit="s">
+		<parameter name="scanInterval" type="decimal" min="0" unit="s">
 			<label>Poll Interval</label>
+			<description>0 means that the channels are only read once at the start and on a refresh command.</description>
 			<default>30</default>
 		</parameter>
 		<parameter name="addressing" type="integer">
@@ -62,6 +63,33 @@
 			<label>Tries</label>
 			<description>How often a request is sent before it counts as failed, 1 means without a retry.</description>
 			<default>3</default>
+		</parameter>
+		<parameter name="writeMaxTries" type="integer" min="1">
+			<advanced>true</advanced>
+			<label>Tries for Writes</label>
+			<description>Empty means the same as for reading.</description>
+		</parameter>
+		<parameter name="writeMultiple" type="boolean">
+			<advanced>true</advanced>
+			<label>Write with Function 15/16</label>
+			<description>For devices that do not support the functions for a single coil (5) or register (6).</description>
+			<default>false</default>
+		</parameter>
+		<parameter name="errorPolicy" type="text">
+			<advanced>true</advanced>
+			<label>On Read Errors</label>
+			<description>What happens to the values when the device cannot be read.</description>
+			<options>
+				<option value="undef">Set to UNDEF</option>
+				<option value="keepLast">Keep the last value</option>
+			</options>
+			<default>undef</default>
+		</parameter>
+		<parameter name="updateUnchangedInterval" type="decimal" min="0" unit="s">
+			<advanced>true</advanced>
+			<label>Repeat Unchanged Values</label>
+			<description>An unchanged value is posted again after this time, 0 means after every poll.</description>
+			<default>600</default>
 		</parameter>
 	</config-description>
 
@@ -140,17 +168,34 @@
 			<description>Number of bits that the channel uses, starting at the bit above, read as an unsigned number.</description>
 			<default>1</default>
 		</parameter>
-		<parameter name="scanInterval" type="integer" min="1" unit="s">
+		<parameter name="commandOn" type="decimal">
+			<advanced>true</advanced>
+			<label>Value for ON</label>
+			<description>Raw value that is written for ON. Empty means 1.</description>
+		</parameter>
+		<parameter name="commandOff" type="decimal">
+			<advanced>true</advanced>
+			<label>Value for OFF</label>
+			<description>Raw value that is written for OFF. Empty means 0.</description>
+		</parameter>
+		<parameter name="stateOn" type="decimal">
+			<advanced>true</advanced>
+			<label>State ON</label>
+			<description>Raw value that is read as ON or OPEN. Empty means the value for ON if one of the two values above is
+				set, otherwise every value except 0.</description>
+		</parameter>
+		<parameter name="scanInterval" type="decimal" min="0" unit="s">
 			<label>Poll Interval</label>
-			<description>Empty means the Thing default.</description>
+			<description>Empty means the Thing default, 0 means only once at the start and on a refresh command.</description>
 		</parameter>
 		<parameter name="write" type="text">
 			<label>Write</label>
-			<description>on-change skips the write if the device already holds the value.</description>
+			<description>on-change skips the write if the device already holds the value, only never reads the channel.</description>
 			<options>
 				<option value="never">never</option>
 				<option value="always">always</option>
 				<option value="on-change">on-change</option>
+				<option value="only">only</option>
 			</options>
 			<default>never</default>
 		</parameter>
@@ -163,6 +208,23 @@
 			<advanced>true</advanced>
 			<label>Block</label>
 			<description>Channels with the same name are always read together; none means the channel is always read alone.</description>
+		</parameter>
+	</config-description>
+
+	<config-description uri="channel-type:modbus:generic-timestamp">
+		<parameter name="channel" type="text" required="true">
+			<label>Channel</label>
+			<description>Id of the channel with the value.</description>
+		</parameter>
+		<parameter name="event" type="text" required="true">
+			<label>Event</label>
+			<options>
+				<option value="read-success">read-success</option>
+				<option value="read-error">read-error</option>
+				<option value="write-success">write-success</option>
+				<option value="write-error">write-error</option>
+			</options>
+			<default>read-success</default>
 		</parameter>
 	</config-description>
 </config-description:config-descriptions>

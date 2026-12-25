@@ -4,7 +4,8 @@
 	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
 	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
 
-	<thing-type id="generic" extensible="generic-number,generic-switch,generic-contact,generic-string">
+	<thing-type id="generic"
+		extensible="generic-number,generic-switch,generic-contact,generic-dimmer,generic-rollershutter,generic-string,generic-timestamp">
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="tcp"/>
 			<bridge-type-ref id="serial"/>
@@ -58,6 +59,30 @@
 		<config-description-ref uri="channel-type:modbus:generic-register"/>
 	</channel-type>
 
+	<channel-type id="generic-dimmer">
+		<item-type>Dimmer</item-type>
+		<label>Dimmer Value</label>
+		<config-description-ref uri="channel-type:modbus:generic-register"/>
+	</channel-type>
+
+	<channel-type id="generic-rollershutter">
+		<item-type>Rollershutter</item-type>
+		<label>Rollershutter Value</label>
+		<config-description-ref uri="channel-type:modbus:generic-register"/>
+	</channel-type>
+
+	<channel-type id="generic-timestamp">
+		<item-type>DateTime</item-type>
+		<label>Time of an Event</label>
+		<description>When another channel was last read or written.</description>
+		<tags>
+			<point>Status</point>
+			<property>Timestamp</property>
+		</tags>
+		<state readOnly="true"/>
+		<config-description-ref uri="channel-type:modbus:generic-timestamp"/>
+	</channel-type>
+
 	<channel-type id="generic-string">
 		<item-type>String</item-type>
 		<label>Text Value</label>
@@ -68,7 +93,7 @@
 		<item-type>Number</item-type>
 		<label>Counter</label>
 		<tags>
-			<tag>Measurement</tag>
+			<point>Measurement</point>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -78,7 +103,7 @@
 		<label>Block Errors</label>
 		<description>Failed and total requests with the last error of each read block that has failed.</description>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
