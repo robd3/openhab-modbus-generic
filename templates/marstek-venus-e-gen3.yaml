@@ -278,7 +278,7 @@ things:
         type: generic-switch
         label: "RS-485 control mode"
         description: "21930 (0x55AA) = on, 21947 (0x55BB) = off"
-        config: { inputType: "holding", address: 42000, dataType: "uint16", write: "always", commandOn: 21930, commandOff: 21947 }
+        config: { inputType: "holding", address: 42000, dataType: "uint16", write: "always", commandOn: 21930, commandOff: 21947, verify: true }
       force-mode:
         type: generic-number
         label: "Force mode"
