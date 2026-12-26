@@ -1,0 +1,208 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Studer Innotec Xtender, VarioTrack, VarioString and BSP over the Xcom-485i Modbus RTU gateway
+# Registers from the openHAB Studer binding (org.openhab.binding.modbus.studer). Protocol addresses (addressing 0),
+# input registers, every value is a float32 in two registers. One Thing per device; the unit id is the address
+# of the device on the Xcom-485i (Xtender 11-19, VarioTrack 21-35, VarioString 41-55, BSP 61). Read only.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:studer-bsp:
+    bridge: modbus:serial:xcom485i
+    label: Studer BSP battery status processor
+    config:
+      slave: 61  # address of the device on the Xcom-485i, see the Studer manual
+      addressing: 0
+      scanInterval: 5
+      maxGap: 60  # one request per device where possible
+    channels:
+      battery-voltage:
+        type: generic-number
+        label: "Battery voltage"
+        config: { inputType: "input", address: 0, dataType: "float32", unitOfMeasurement: "V" }
+      battery-current:
+        type: generic-number
+        label: "Battery current"
+        config: { inputType: "input", address: 2, dataType: "float32", unitOfMeasurement: "A" }
+      state-of-charge:
+        type: generic-number
+        label: "State of charge"
+        config: { inputType: "input", address: 4, dataType: "float32", unitOfMeasurement: "%" }
+      power:
+        type: generic-number
+        label: "Power"
+        config: { inputType: "input", address: 6, dataType: "float32", unitOfMeasurement: "W" }
+      battery-temperature:
+        type: generic-number
+        label: "Battery temperature"
+        config: { inputType: "input", address: 58, dataType: "float32", unitOfMeasurement: "°C" }
+  modbus:generic:studer-xtender:
+    bridge: modbus:serial:xcom485i
+    label: Studer Xtender inverter/charger
+    config:
+      slave: 11  # address of the device on the Xcom-485i, see the Studer manual
+      addressing: 0
+      scanInterval: 5
+      maxGap: 60  # one request per device where possible
+    channels:
+      input-voltage:
+        type: generic-number
+        label: "AC input voltage"
+        config: { inputType: "input", address: 22, dataType: "float32", unitOfMeasurement: "V" }
+      input-current:
+        type: generic-number
+        label: "AC input current"
+        config: { inputType: "input", address: 24, dataType: "float32", unitOfMeasurement: "A" }
+      input-active-power:
+        type: generic-number
+        label: "AC input active power"
+        config: { inputType: "input", address: 274, dataType: "float32", unitOfMeasurement: "kW" }
+      input-frequency:
+        type: generic-number
+        label: "AC input frequency"
+        config: { inputType: "input", address: 168, dataType: "float32", unitOfMeasurement: "Hz" }
+      output-voltage:
+        type: generic-number
+        label: "AC output voltage"
+        config: { inputType: "input", address: 42, dataType: "float32", unitOfMeasurement: "V" }
+      output-current:
+        type: generic-number
+        label: "AC output current"
+        config: { inputType: "input", address: 44, dataType: "float32", unitOfMeasurement: "A" }
+      output-active-power:
+        type: generic-number
+        label: "AC output active power"
+        config: { inputType: "input", address: 272, dataType: "float32", unitOfMeasurement: "kW" }
+      output-frequency:
+        type: generic-number
+        label: "AC output frequency"
+        config: { inputType: "input", address: 170, dataType: "float32", unitOfMeasurement: "Hz" }
+      operating-state:
+        type: generic-number
+        label: "Operating state"
+        config: { inputType: "input", address: 56, dataType: "float32", options: "0=Invalid,1=Inverter,2=Charger,3=Boost,4=Injection" }
+      state-inverter:
+        type: generic-switch
+        label: "Inverter on"
+        config: { inputType: "input", address: 98, dataType: "float32" }
+  modbus:generic:studer-variotrack:
+    bridge: modbus:serial:xcom485i
+    label: Studer VarioTrack solar charger
+    config:
+      slave: 21  # address of the device on the Xcom-485i, see the Studer manual
+      addressing: 0
+      scanInterval: 5
+      maxGap: 60  # one request per device where possible
+    channels:
+      model:
+        type: generic-number
+        label: "Model"
+        config: { inputType: "input", address: 30, dataType: "float32", options: "0=VT-80,1=VT-65", scanInterval: 3600 }
+      voltage-pv-generator:
+        type: generic-number
+        label: "PV voltage"
+        config: { inputType: "input", address: 4, dataType: "float32", unitOfMeasurement: "V" }
+      power-pv-generator:
+        type: generic-number
+        label: "PV power"
+        config: { inputType: "input", address: 8, dataType: "float32", unitOfMeasurement: "kW" }
+      production-current-day:
+        type: generic-number
+        label: "Production today"
+        config: { inputType: "input", address: 14, dataType: "float32", unitOfMeasurement: "kWh", scanInterval: 60 }
+      battery-voltage:
+        type: generic-number
+        label: "Battery voltage"
+        config: { inputType: "input", address: 0, dataType: "float32", unitOfMeasurement: "V" }
+      battery-current:
+        type: generic-number
+        label: "Battery current"
+        config: { inputType: "input", address: 2, dataType: "float32", unitOfMeasurement: "A" }
+      operating-mode:
+        type: generic-number
+        label: "Operating mode"
+        config: { inputType: "input", address: 32, dataType: "float32", options: "0=Night,1=Startup,3=Charger,5=Security,6=Off,8=Charge,9=Charge V,10=Charge I,11=Charge T,12=Charge I BSP" }
+      state:
+        type: generic-switch
+        label: "VarioTrack on"
+        config: { inputType: "input", address: 138, dataType: "float32" }
+  modbus:generic:studer-variostring:
+    bridge: modbus:serial:xcom485i
+    label: Studer VarioString solar charger
+    config:
+      slave: 41  # address of the device on the Xcom-485i, see the Studer manual
+      addressing: 0
+      scanInterval: 5
+      maxGap: 60  # one request per device where possible
+    channels:
+      battery-voltage:
+        type: generic-number
+        label: "Battery voltage"
+        config: { inputType: "input", address: 0, dataType: "float32", unitOfMeasurement: "V" }
+      battery-current:
+        type: generic-number
+        label: "Battery current"
+        config: { inputType: "input", address: 2, dataType: "float32", unitOfMeasurement: "A" }
+      pv-voltage:
+        type: generic-number
+        label: "PV voltage"
+        config: { inputType: "input", address: 8, dataType: "float32", unitOfMeasurement: "V" }
+      pv-current:
+        type: generic-number
+        label: "PV current"
+        config: { inputType: "input", address: 14, dataType: "float32", unitOfMeasurement: "A" }
+      pv-power:
+        type: generic-number
+        label: "PV power"
+        config: { inputType: "input", address: 20, dataType: "float32", unitOfMeasurement: "kW" }
+      production-pv-current-day:
+        type: generic-number
+        label: "PV production today"
+        config: { inputType: "input", address: 34, dataType: "float32", unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv-mode:
+        type: generic-number
+        label: "PV operating mode"
+        config: { inputType: "input", address: 26, dataType: "float32", options: "0=Night,1=Security,2=Off,3=Charge,4=Charge V,5=Charge I,6=Charge P,7=Charge I PV,8=Charge T,10=Charge I BSP" }
+      pv1-voltage:
+        type: generic-number
+        label: "PV1 voltage"
+        config: { inputType: "input", address: 10, dataType: "float32", unitOfMeasurement: "V" }
+      pv1-current:
+        type: generic-number
+        label: "PV1 current"
+        config: { inputType: "input", address: 16, dataType: "float32", unitOfMeasurement: "A" }
+      pv1-power:
+        type: generic-number
+        label: "PV1 power"
+        config: { inputType: "input", address: 22, dataType: "float32", unitOfMeasurement: "kW" }
+      production-pv1-current-day:
+        type: generic-number
+        label: "PV1 production today"
+        config: { inputType: "input", address: 36, dataType: "float32", unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv1-mode:
+        type: generic-number
+        label: "PV1 operating mode"
+        config: { inputType: "input", address: 28, dataType: "float32", options: "0=Night,1=Security,2=Off,3=Charge,4=Charge V,5=Charge I,6=Charge P,7=Charge I PV,8=Charge T,10=Charge I BSP" }
+      pv2-voltage:
+        type: generic-number
+        label: "PV2 voltage"
+        config: { inputType: "input", address: 12, dataType: "float32", unitOfMeasurement: "V" }
+      pv2-current:
+        type: generic-number
+        label: "PV2 current"
+        config: { inputType: "input", address: 18, dataType: "float32", unitOfMeasurement: "A" }
+      pv2-power:
+        type: generic-number
+        label: "PV2 power"
+        config: { inputType: "input", address: 24, dataType: "float32", unitOfMeasurement: "kW" }
+      production-pv2-current-day:
+        type: generic-number
+        label: "PV2 production today"
+        config: { inputType: "input", address: 38, dataType: "float32", unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv2-mode:
+        type: generic-number
+        label: "PV2 operating mode"
+        config: { inputType: "input", address: 30, dataType: "float32", options: "0=Night,1=Security,2=Off,3=Charge,4=Charge V,5=Charge I,6=Charge P,7=Charge I PV,8=Charge T,10=Charge I BSP" }
+      state:
+        type: generic-switch
+        label: "VarioString on"
+        config: { inputType: "input", address: 216, dataType: "float32" }

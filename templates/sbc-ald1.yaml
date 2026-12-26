@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Saia-Burgess Controls ALD1 single-phase energy meter (unidirectional and bidirectional)
+# Modbus RTU on RS485. Registers from the openHAB SBC binding (org.openhab.binding.modbus.sbc).
+# Addresses are register numbers as in the SBC documentation (addressing 1), holding registers. Read only.
+# Register 30 is the partial energy on a unidirectional meter and the fed back energy on a bidirectional one.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:ald1:
+    bridge: modbus:serial:rs485
+    label: SBC ALD1
+    config:
+      slave: 1
+      addressing: 1
+      scanInterval: 10
+      maxGap: 8
+    channels:
+      total-energy:
+        type: generic-number
+        label: "Total energy"
+        config: { inputType: "holding", address: 28, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      partial-energy:
+        type: generic-number
+        label: "Partial energy (unidirectional meter) or fed back energy (bidirectional meter)"
+        config: { inputType: "holding", address: 30, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      voltage:
+        type: generic-number
+        label: "Voltage"
+        config: { inputType: "holding", address: 36, dataType: "uint16", unitOfMeasurement: "V" }
+      current:
+        type: generic-number
+        label: "Current"
+        config: { inputType: "holding", address: 37, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      active-power:
+        type: generic-number
+        label: "Active power"
+        config: { inputType: "holding", address: 38, dataType: "int16", scale: 10, unitOfMeasurement: "W" }
+      reactive-power:
+        type: generic-number
+        label: "Reactive power"
+        config: { inputType: "holding", address: 39, dataType: "int16", scale: 10, unitOfMeasurement: "var" }
+      power-factor:
+        type: generic-number
+        label: "Power factor"
+        config: { inputType: "holding", address: 40, dataType: "int16", scale: 0.01 }

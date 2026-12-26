@@ -1,0 +1,326 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Sungrow SH hybrid inverters (SH-RS, SH-RT and others with the same register map)
+# Modbus TCP on the LAN port of the inverter (WiNet-S dongle or inverter LAN), unit id 1.
+# Registers from the openHAB Sungrow binding (org.openhab.binding.modbus.sungrow), which follows the
+# Sungrow "Communication Protocol of Residential Hybrid Inverter". Addresses are register numbers (addressing 1),
+# all values are input registers, 32-bit values have the low word first (swap: word). Read only.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:sungrow:
+    bridge: modbus:tcp:sungrow
+    label: Sungrow SH hybrid inverter
+    config:
+      addressing: 1  # register numbers as in the Sungrow documentation
+      scanInterval: 10
+      maxGap: 10  # fewer requests; the inverter answers reserved registers
+      maxBlockRegisters: 100
+    channels:
+      daily-output-energy:
+        type: generic-number
+        label: "Daily output energy"
+        config: { inputType: "input", address: 5003, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-output-energy:
+        type: generic-number
+        label: "Total output energy"
+        config: { inputType: "input", address: 5004, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      internal-temperature:
+        type: generic-number
+        label: "Internal temperature"
+        config: { inputType: "input", address: 5008, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      mppt1-voltage:
+        type: generic-number
+        label: "Mppt1 voltage"
+        config: { inputType: "input", address: 5011, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      mppt1-current:
+        type: generic-number
+        label: "Mppt1 current"
+        config: { inputType: "input", address: 5012, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      mppt2-voltage:
+        type: generic-number
+        label: "Mppt2 voltage"
+        config: { inputType: "input", address: 5013, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      mppt2-current:
+        type: generic-number
+        label: "Mppt2 current"
+        config: { inputType: "input", address: 5014, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      mppt3-voltage:
+        type: generic-number
+        label: "Mppt3 voltage"
+        config: { inputType: "input", address: 5015, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      mppt3-current:
+        type: generic-number
+        label: "Mppt3 current"
+        config: { inputType: "input", address: 5016, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      total-dc-power:
+        type: generic-number
+        label: "Total DC power"
+        config: { inputType: "input", address: 5017, dataType: "uint32", swap: "word", unitOfMeasurement: "W" }
+      phase-a-voltage:
+        type: generic-number
+        label: "Phase a voltage"
+        config: { inputType: "input", address: 5019, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      phase-b-voltage:
+        type: generic-number
+        label: "Phase b voltage"
+        config: { inputType: "input", address: 5020, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      phase-c-voltage:
+        type: generic-number
+        label: "Phase c voltage"
+        config: { inputType: "input", address: 5021, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      reactive-power:
+        type: generic-number
+        label: "Reactive power"
+        config: { inputType: "input", address: 5033, dataType: "int32", swap: "word", unitOfMeasurement: "var" }
+      power-factor:
+        type: generic-number
+        label: "Power factor"
+        config: { inputType: "input", address: 5035, dataType: "int16", scale: 0.001 }
+      grid-frequency:
+        type: generic-number
+        label: "Grid frequency"
+        config: { inputType: "input", address: 5036, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      mppt4-voltage:
+        type: generic-number
+        label: "Mppt4 voltage"
+        config: { inputType: "input", address: 5115, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      mppt4-current:
+        type: generic-number
+        label: "Mppt4 current"
+        config: { inputType: "input", address: 5116, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      battery-power-wide-range:
+        type: generic-number
+        label: "Battery power wide range"
+        config: { inputType: "input", address: 5214, dataType: "int32", swap: "word", unitOfMeasurement: "W" }
+      grid-frequency-high-precision:
+        type: generic-number
+        label: "Grid frequency high precision"
+        config: { inputType: "input", address: 5242, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      export-limit-min:
+        type: generic-number
+        label: "Export limit min"
+        config: { inputType: "input", address: 5622, dataType: "uint16", scale: 10, unitOfMeasurement: "W", scanInterval: 60 }
+      export-limit-max:
+        type: generic-number
+        label: "Export limit max"
+        config: { inputType: "input", address: 5623, dataType: "uint16", scale: 10, unitOfMeasurement: "W", scanInterval: 60 }
+      bdc-rated-power:
+        type: generic-number
+        label: "BDC rated power"
+        config: { inputType: "input", address: 5628, dataType: "uint16", scale: 100, unitOfMeasurement: "W", scanInterval: 60 }
+      max-charging-current-bms:
+        type: generic-number
+        label: "Max charging current BMS"
+        config: { inputType: "input", address: 5635, dataType: "uint16", unitOfMeasurement: "A", scanInterval: 60 }
+      max-discharging-current-bms:
+        type: generic-number
+        label: "Max discharging current BMS"
+        config: { inputType: "input", address: 5636, dataType: "uint16", unitOfMeasurement: "A", scanInterval: 60 }
+      battery-capacity-high-precision:
+        type: generic-number
+        label: "Battery capacity high precision"
+        config: { inputType: "input", address: 5639, dataType: "uint16", scale: 0.01, unitOfMeasurement: "kWh" }
+      phase-a-backup-current:
+        type: generic-number
+        label: "Phase a backup current"
+        config: { inputType: "input", address: 5720, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      phase-b-backup-current:
+        type: generic-number
+        label: "Phase b backup current"
+        config: { inputType: "input", address: 5721, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      phase-c-backup-current:
+        type: generic-number
+        label: "Phase c backup current"
+        config: { inputType: "input", address: 5722, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      phase-a-backup-power:
+        type: generic-number
+        label: "Phase a backup power"
+        config: { inputType: "input", address: 5723, dataType: "uint16", unitOfMeasurement: "W" }
+      phase-b-backup-power:
+        type: generic-number
+        label: "Phase b backup power"
+        config: { inputType: "input", address: 5724, dataType: "uint16", unitOfMeasurement: "W" }
+      phase-c-backup-power:
+        type: generic-number
+        label: "Phase c backup power"
+        config: { inputType: "input", address: 5725, dataType: "uint16", unitOfMeasurement: "W" }
+      total-backup-power:
+        type: generic-number
+        label: "Total backup power"
+        config: { inputType: "input", address: 5726, dataType: "int32", swap: "word", unitOfMeasurement: "W" }
+      phase-a-backup-voltage:
+        type: generic-number
+        label: "Phase a backup voltage"
+        config: { inputType: "input", address: 5731, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      phase-b-backup-voltage:
+        type: generic-number
+        label: "Phase b backup voltage"
+        config: { inputType: "input", address: 5732, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      phase-c-backup-voltage:
+        type: generic-number
+        label: "Phase c backup voltage"
+        config: { inputType: "input", address: 5733, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      backup-frequency:
+        type: generic-number
+        label: "Backup frequency"
+        config: { inputType: "input", address: 5734, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      running-state:
+        type: generic-number
+        label: "Running state"
+        config: { inputType: "input", address: 13000, dataType: "uint16", options: "65=OFF_GRID_CHARGE,512=UPDATE_FAILED,1024=MAINTAIN_MODE,2048=FORCED_MODE,4096=OFF_GRID_MODE,4369=UNINITIALIZED,5888=AFCI_SELF_TEST_SHUTDOWN,6144=INTELLIGENT_STATION_BUILDING_STATUS,6400=SAFE_MODE,8192=OPEN_LOOP,9473=RESTARTING,16384=RUNNING_EXTERNAL_EMS_MODE,16385=EMERGENCY_CHARGING_OPERATION,33024=DERATING_RUNNING,33280=DISPATCH_RUNNING,37120=WARN_RUN" }
+      power-flow-status-pv-power:
+        type: generic-switch
+        label: "Power flow status PV power"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 0 }
+      power-flow-status-battery-charging:
+        type: generic-switch
+        label: "Power flow status battery charging"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 1 }
+      power-flow-status-battery-discharging:
+        type: generic-switch
+        label: "Power flow status battery discharging"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 2 }
+      power-flow-status-positive-load-power:
+        type: generic-switch
+        label: "Power flow status positive load power"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 3 }
+      power-flow-status-feed-in-power:
+        type: generic-switch
+        label: "Power flow status feed in power"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 4 }
+      power-flow-status-import-from-grid:
+        type: generic-switch
+        label: "Power flow status import from grid"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 5 }
+      power-flow-status-negative-load-power:
+        type: generic-switch
+        label: "Power flow status negative load power"
+        config: { inputType: "input", address: 13001, dataType: "uint16", bit: 7 }
+      daily-pv-generation:
+        type: generic-number
+        label: "Daily PV generation"
+        config: { inputType: "input", address: 13002, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-pv-generation:
+        type: generic-number
+        label: "Total PV generation"
+        config: { inputType: "input", address: 13003, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      daily-export-energy-from-pv:
+        type: generic-number
+        label: "Daily export energy from PV"
+        config: { inputType: "input", address: 13005, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-export-energy-from-pv:
+        type: generic-number
+        label: "Total export energy from PV"
+        config: { inputType: "input", address: 13006, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      load-power:
+        type: generic-number
+        label: "Load power"
+        config: { inputType: "input", address: 13008, dataType: "int32", swap: "word", unitOfMeasurement: "W" }
+      export-power:
+        type: generic-number
+        label: "Export power"
+        config: { inputType: "input", address: 13010, dataType: "int32", swap: "word", unitOfMeasurement: "W" }
+      daily-battery-charge:
+        type: generic-number
+        label: "Daily battery charge"
+        config: { inputType: "input", address: 13012, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-battery-charge:
+        type: generic-number
+        label: "Total battery charge"
+        config: { inputType: "input", address: 13013, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh" }
+      daily-direct-energy-consumption:
+        type: generic-number
+        label: "Daily direct energy consumption"
+        config: { inputType: "input", address: 13017, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-direct-energy-consumption:
+        type: generic-number
+        label: "Total direct energy consumption"
+        config: { inputType: "input", address: 13018, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      battery-voltage:
+        type: generic-number
+        label: "Battery voltage"
+        config: { inputType: "input", address: 13020, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      battery-current:
+        type: generic-number
+        label: "Battery current"
+        config: { inputType: "input", address: 13021, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+      battery-power:
+        type: generic-number
+        label: "Battery power"
+        config: { inputType: "input", address: 13022, dataType: "uint16", unitOfMeasurement: "W" }
+      battery-power-signed:
+        type: generic-number
+        label: "Battery power signed"
+        config: { inputType: "input", address: 13022, dataType: "int16", unitOfMeasurement: "W" }
+      battery-level:
+        type: generic-number
+        label: "Battery level"
+        config: { inputType: "input", address: 13023, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+      battery-healthy:
+        type: generic-number
+        label: "Battery healthy"
+        config: { inputType: "input", address: 13024, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+      battery-temperature:
+        type: generic-number
+        label: "Battery temperature"
+        config: { inputType: "input", address: 13025, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      daily-battery-discharge-energy:
+        type: generic-number
+        label: "Daily battery discharge energy"
+        config: { inputType: "input", address: 13026, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-battery-discharge-energy:
+        type: generic-number
+        label: "Total battery discharge energy"
+        config: { inputType: "input", address: 13027, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      self-consumption-today:
+        type: generic-number
+        label: "Self consumption today"
+        config: { inputType: "input", address: 13029, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+      phase-a-current:
+        type: generic-number
+        label: "Phase a current"
+        config: { inputType: "input", address: 13031, dataType: "int16", scale: 0.1, unitOfMeasurement: "A" }
+      phase-b-current:
+        type: generic-number
+        label: "Phase b current"
+        config: { inputType: "input", address: 13032, dataType: "int16", scale: 0.1, unitOfMeasurement: "A" }
+      phase-c-current:
+        type: generic-number
+        label: "Phase c current"
+        config: { inputType: "input", address: 13033, dataType: "int16", scale: 0.1, unitOfMeasurement: "A" }
+      total-active-power:
+        type: generic-number
+        label: "Total active power"
+        config: { inputType: "input", address: 13034, dataType: "int32", swap: "word", unitOfMeasurement: "W" }
+      daily-import-energy:
+        type: generic-number
+        label: "Daily import energy"
+        config: { inputType: "input", address: 13036, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-import-energy:
+        type: generic-number
+        label: "Total import energy"
+        config: { inputType: "input", address: 13037, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      battery-capacity:
+        type: generic-number
+        label: "Battery capacity"
+        config: { inputType: "input", address: 13039, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      daily-charge-energy:
+        type: generic-number
+        label: "Daily charge energy"
+        config: { inputType: "input", address: 13040, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-charge-energy:
+        type: generic-number
+        label: "Total charge energy"
+        config: { inputType: "input", address: 13041, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+      drm-state:
+        type: generic-number
+        label: "DRM state"
+        config: { inputType: "input", address: 13043, dataType: "uint16", options: "1=DRM0,2=DRM1,3=DRM2,4=DRM3,5=DRM4,6=DRM5,7=DRM6,8=DRM7,9=DRM8" }
+      daily-export-energy:
+        type: generic-number
+        label: "Daily export energy"
+        config: { inputType: "input", address: 13045, dataType: "uint16", scale: 0.1, unitOfMeasurement: "kWh" }
+      total-export-energy:
+        type: generic-number
+        label: "Total export energy"
+        config: { inputType: "input", address: 13046, dataType: "uint32", swap: "word", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
