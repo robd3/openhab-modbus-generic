@@ -1,7 +1,10 @@
 # yaml-language-server: $schema=../schema/template.schema.json
-# Marstek Venus E Gen 3 – device template for the Modbus Generic Binding (prototype)
-# Source: https://modbusconnect.com/configurations/marstek-venus-e-gen3 (community data, not all registers verified)
-# plus the legacy registers 32104 (SOC) and 32202 (power) used by the existing setup.
+# Marstek Venus E Gen 3 – device template for the Modbus Generic Binding
+# Sources: https://modbusconnect.com/configurations/marstek-venus-e-gen3 (community data) and the Home Assistant
+# integration https://github.com/ViperRNMC/marstek_venus_modbus (MIT License, Copyright (c) 2025 Viper), class
+# VenusEV3: options, switch values and limits were taken from it and converted to this format.
+# Plus the legacy registers 32104 (SOC) and 32202 (power) that work on the tested device.
+# Schedule weekdays are a bit mask: Mon 1, Tue 2, Wed 4, Thu 8, Fri 16, Sat 32, Sun 64.
 # Modbus TCP port 502, unit ID 1, 0-based addresses, big-endian, high word first.
 version: 1
 things:
@@ -248,7 +251,7 @@ things:
         type: generic-number
         label: "Inverter state"
         description: "0 sleep, 1 standby, 2 charge, 3 discharge, 4 backup, 5 OTA upgrade, 6 bypass"
-        config: { inputType: "holding", address: 35100, dataType: "uint16" }
+        config: { inputType: "holding", address: 35100, dataType: "uint16", options: "0=Sleep,1=Standby,2=Charge,3=Discharge,4=Backup mode,5=OTA upgrade,6=Bypass" }
       ac-current:
         type: generic-number
         label: "AC current"
@@ -267,40 +270,40 @@ things:
         description: "Read only here; writing changes the unit address"
         config: { inputType: "holding", address: 41100, dataType: "uint16", scanInterval: 3600 }
       backup-switch:
-        type: generic-number
+        type: generic-switch
         label: "Backup output switch"
         description: "0 = enabled, 1 = disabled"
-        config: { inputType: "holding", address: 41200, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 41200, dataType: "uint16", write: "always", commandOn: 0, commandOff: 1 }
       rs485-control-mode:
-        type: generic-number
+        type: generic-switch
         label: "RS-485 control mode"
         description: "21930 (0x55AA) = on, 21947 (0x55BB) = off"
-        config: { inputType: "holding", address: 42000, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 42000, dataType: "uint16", write: "always", commandOn: 21930, commandOff: 21947 }
       force-mode:
         type: generic-number
         label: "Force mode"
         description: "0 standby, 1 charge, 2 discharge; needs 42000 on"
-        config: { inputType: "holding", address: 42010, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 42010, dataType: "uint16", options: "0=Standby,1=Charge,2=Discharge", write: "always" }
       target-soc:
         type: generic-number
         label: "Charge/discharge target SoC"
         description: "10-100 %; reaching the target clears force mode"
-        config: { inputType: "holding", address: 42011, dataType: "uint16", unitOfMeasurement: "%", write: "always" }
+        config: { inputType: "holding", address: 42011, dataType: "uint16", unitOfMeasurement: "%", write: "always", minValue: 12, maxValue: 100 }
       force-charge-power:
         type: generic-number
         label: "Forced charge power"
         description: "0-2500 W in 50 W steps; needs 42000 on"
-        config: { inputType: "holding", address: 42020, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 42020, dataType: "uint16", unitOfMeasurement: "W", write: "always", minValue: 0, maxValue: 2500 }
       force-discharge-power:
         type: generic-number
         label: "Forced discharge power"
         description: "0-2500 W in 50 W steps; needs 42000 on"
-        config: { inputType: "holding", address: 42021, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 42021, dataType: "uint16", unitOfMeasurement: "W", write: "always", minValue: 0, maxValue: 2500 }
       user-work-mode:
         type: generic-number
         label: "User work mode"
         description: "0 manual, 1 anti-feed (self-consumption), 2 trade mode"
-        config: { inputType: "holding", address: 43000, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43000, dataType: "uint16", options: "0=Manual,1=Anti-feed,2=Trade mode", write: "always" }
       schedule-weekdays:
         type: generic-number
         label: "Schedule 1 weekdays"
@@ -310,17 +313,17 @@ things:
         type: generic-number
         label: "Schedule 1 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43101, dataType: "uint16", write: "always", verify: true }
+        config: { inputType: "holding", address: 43101, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358, verify: true }
       schedule-end:
         type: generic-number
         label: "Schedule 1 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43102, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43102, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule-power:
         type: generic-number
         label: "Schedule 1 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43103, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43103, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule-enable:
         type: generic-switch
         label: "Schedule 1 enabled"
@@ -335,17 +338,17 @@ things:
         type: generic-number
         label: "Schedule 2 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43106, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43106, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358 }
       schedule2-end:
         type: generic-number
         label: "Schedule 2 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43107, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43107, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule2-power:
         type: generic-number
         label: "Schedule 2 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43108, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43108, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule2-enable:
         type: generic-switch
         label: "Schedule 2 enabled"
@@ -360,17 +363,17 @@ things:
         type: generic-number
         label: "Schedule 3 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43111, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43111, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358 }
       schedule3-end:
         type: generic-number
         label: "Schedule 3 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43112, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43112, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule3-power:
         type: generic-number
         label: "Schedule 3 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43113, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43113, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule3-enable:
         type: generic-switch
         label: "Schedule 3 enabled"
@@ -385,17 +388,17 @@ things:
         type: generic-number
         label: "Schedule 4 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43116, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43116, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358 }
       schedule4-end:
         type: generic-number
         label: "Schedule 4 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43117, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43117, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule4-power:
         type: generic-number
         label: "Schedule 4 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43118, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43118, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule4-enable:
         type: generic-switch
         label: "Schedule 4 enabled"
@@ -410,17 +413,17 @@ things:
         type: generic-number
         label: "Schedule 5 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43121, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43121, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358 }
       schedule5-end:
         type: generic-number
         label: "Schedule 5 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43122, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43122, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule5-power:
         type: generic-number
         label: "Schedule 5 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43123, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43123, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule5-enable:
         type: generic-switch
         label: "Schedule 5 enabled"
@@ -435,17 +438,17 @@ things:
         type: generic-number
         label: "Schedule 6 start"
         description: "HHMM, 0-2358"
-        config: { inputType: "holding", address: 43126, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43126, dataType: "uint16", write: "always", minValue: 0, maxValue: 2358 }
       schedule6-end:
         type: generic-number
         label: "Schedule 6 end"
         description: "HHMM, 1-2359, after start"
-        config: { inputType: "holding", address: 43127, dataType: "uint16", write: "always" }
+        config: { inputType: "holding", address: 43127, dataType: "uint16", write: "always", minValue: 1, maxValue: 2359 }
       schedule6-power:
         type: generic-number
         label: "Schedule 6 power"
         description: "Negative = charge, positive = discharge, -1 = self-consumption"
-        config: { inputType: "holding", address: 43128, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 43128, dataType: "int16", unitOfMeasurement: "W", write: "always", minValue: -2500, maxValue: 2500 }
       schedule6-enable:
         type: generic-switch
         label: "Schedule 6 enabled"
@@ -455,9 +458,9 @@ things:
         type: generic-number
         label: "Maximum charge power"
         description: "0-2500 W in 50 W steps; 0 blocks charging"
-        config: { inputType: "holding", address: 44002, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 44002, dataType: "uint16", unitOfMeasurement: "W", write: "always", minValue: 0, maxValue: 2500 }
       max-discharge-power:
         type: generic-number
         label: "Maximum discharge power"
         description: "0-2500 W in 50 W steps; 0 blocks discharging"
-        config: { inputType: "holding", address: 44003, dataType: "uint16", unitOfMeasurement: "W", write: "always" }
+        config: { inputType: "holding", address: 44003, dataType: "uint16", unitOfMeasurement: "W", write: "always", minValue: 0, maxValue: 2500 }

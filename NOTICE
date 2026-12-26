@@ -11,3 +11,9 @@ https://www.eclipse.org/legal/epl-2.0/.
 == Source Code
 
 https://github.com/openhab/openhab-addons
+
+== Third-party Content
+
+templates/marstek-venus-e-gen3.yaml uses register details from
+marstek_venus_modbus (https://github.com/ViperRNMC/marstek_venus_modbus)
+* License: MIT License, Copyright (c) 2025 Viper
