@@ -1,0 +1,140 @@
+# Schneider PowerTag energy sensors and Acti9 Smartlink breakers behind a Modbus TCP gateway (e.g. EcoStruxure Panel Server)
+# Registers from the Schneider manuals (Smartlink: DOCA0004EN), 0-based addresses.
+# All devices share one bridge: port 502, one Thing per device with its own unit id (slave).
+# Setup, notes and how a complete house was moved from pollers and data Things: see the .md file next to this file.
+version: 1
+things:
+  # A PowerTag on a three-phase circuit. Without neutral (3P), voltage-*-n has no value.
+  modbus:generic:powertag-3p:
+    bridge: modbus:tcp:gateway
+    label: PowerTag three-phase
+    config:
+      slave: 100           # unit id of this PowerTag in the gateway
+      scanInterval: 5
+      maxGap: 14           # current and voltage in one request
+    channels:
+      current-l1:
+        type: generic-number
+        label: "Current L1"
+        config: { inputType: "input", address: 2999, dataType: "float32", unitOfMeasurement: "A" }
+      current-l2:
+        type: generic-number
+        label: "Current L2"
+        config: { inputType: "input", address: 3001, dataType: "float32", unitOfMeasurement: "A" }
+      current-l3:
+        type: generic-number
+        label: "Current L3"
+        config: { inputType: "input", address: 3003, dataType: "float32", unitOfMeasurement: "A" }
+      voltage-l1-l2:
+        type: generic-number
+        label: "Voltage L1-L2"
+        config: { inputType: "input", address: 3019, dataType: "float32", unitOfMeasurement: "V" }
+      voltage-l2-l3:
+        type: generic-number
+        label: "Voltage L2-L3"
+        config: { inputType: "input", address: 3021, dataType: "float32", unitOfMeasurement: "V" }
+      voltage-l3-l1:
+        type: generic-number
+        label: "Voltage L3-L1"
+        config: { inputType: "input", address: 3023, dataType: "float32", unitOfMeasurement: "V" }
+      voltage-l1-n:
+        type: generic-number
+        label: "Voltage L1-N"
+        config: { inputType: "input", address: 3027, dataType: "float32", unitOfMeasurement: "V" }
+      voltage-l2-n:
+        type: generic-number
+        label: "Voltage L2-N"
+        config: { inputType: "input", address: 3029, dataType: "float32", unitOfMeasurement: "V" }
+      voltage-l3-n:
+        type: generic-number
+        label: "Voltage L3-N"
+        config: { inputType: "input", address: 3031, dataType: "float32", unitOfMeasurement: "V" }
+      power:
+        type: generic-number
+        label: "Active power"
+        description: "The sign depends on the mounting direction of the PowerTag"
+        config: { inputType: "input", address: 3059, dataType: "float32", unitOfMeasurement: "W" }
+      power-factor:
+        type: generic-number
+        label: "Power factor"
+        config: { inputType: "input", address: 3083, dataType: "float32", scanInterval: 30 }
+      energy:
+        type: generic-number
+        label: "Energy, both directions"
+        description: "energy-delivered + energy-received"
+        config: { inputType: "input", address: 3203, dataType: "int64", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 30 }
+      energy-delivered:
+        type: generic-number
+        label: "Energy delivered"
+        config: { inputType: "input", address: 3207, dataType: "int64", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 30 }
+      energy-received:
+        type: generic-number
+        label: "Energy received"
+        config: { inputType: "input", address: 3211, dataType: "int64", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 30 }
+
+  # A PowerTag on a single-phase circuit.
+  modbus:generic:powertag-1p:
+    bridge: modbus:tcp:gateway
+    label: PowerTag single-phase
+    config:
+      slave: 101
+      scanInterval: 5
+      maxGap: 26           # current and voltage in one request
+    channels:
+      current:
+        type: generic-number
+        label: "Current"
+        config: { inputType: "input", address: 2999, dataType: "float32", unitOfMeasurement: "A" }
+      voltage:
+        type: generic-number
+        label: "Voltage"
+        config: { inputType: "input", address: 3027, dataType: "float32", unitOfMeasurement: "V" }
+      power:
+        type: generic-number
+        label: "Active power"
+        description: "The sign depends on the mounting direction of the PowerTag"
+        config: { inputType: "input", address: 3059, dataType: "float32", unitOfMeasurement: "W" }
+      power-factor:
+        type: generic-number
+        label: "Power factor"
+        config: { inputType: "input", address: 3083, dataType: "float32", scanInterval: 30 }
+      energy:
+        type: generic-number
+        label: "Energy, both directions"
+        config: { inputType: "input", address: 3203, dataType: "int64", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 30 }
+
+  # The breaker on channel 1 of an Acti9 Smartlink. For channel N (1 to 11) add 40 * (N - 1) to every address.
+  modbus:generic:smartlink:
+    bridge: modbus:tcp:gateway
+    label: Smartlink breakers
+    config:
+      slave: 1
+      scanInterval: 5
+    channels:
+      breaker1:
+        type: generic-switch
+        label: "Breaker 1"
+        description: "ON = closed (OF contact)"
+        config: { address: 14200, bit: 0 }
+      # Link it to the same item as breaker1. Only for breakers with a remote control (RCA iC60).
+      breaker1-order:
+        type: generic-switch
+        label: "Breaker 1 order"
+        config: { address: 14201, commandOn: 2, commandOff: 1, write: "only" }
+      breaker1-tripped:
+        type: generic-switch
+        label: "Breaker 1 tripped"
+        description: "Not for Reflex iC60, there it is the position of the handle"
+        config: { address: 14200, bit: 1, stateOn: 0 }
+      breaker1-cycles:
+        type: generic-number
+        label: "Breaker 1 open/close cycles"
+        config: { address: 14212, dataType: "uint32", scanInterval: 60 }
+      breaker1-trips:
+        type: generic-number
+        label: "Breaker 1 trips"
+        config: { address: 14214, dataType: "uint32", scanInterval: 60 }
+      breaker1-order-failed:
+        type: generic-timestamp
+        label: "Breaker 1 last failed order"
+        config: { channel: "breaker1-order", event: "write-error" }
