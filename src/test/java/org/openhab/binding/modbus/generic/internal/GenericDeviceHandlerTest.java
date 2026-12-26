@@ -444,14 +444,14 @@ class GenericDeviceHandlerTest {
         RegisterConfig rc = new RegisterConfig();
         rc.step = new BigDecimal("5");
         rc.minValue = new BigDecimal("2");
-        assertEquals(new BigDecimal("12"), GenericDeviceHandler.roundToStep(rc, new BigDecimal("13.4")));
+        assertEquals(new BigDecimal("12"), ChannelValues.roundToStep(rc, new BigDecimal("13.4")));
         rc.minValue = null;
-        assertEquals(0, new BigDecimal("15").compareTo(GenericDeviceHandler.roundToStep(rc, new BigDecimal("13.4"))));
-        StateDescriptionFragment fragment = GenericDeviceHandler.stateDescription(rc, Map.<BigDecimal, String> of());
+        assertEquals(0, new BigDecimal("15").compareTo(ChannelValues.roundToStep(rc, new BigDecimal("13.4"))));
+        StateDescriptionFragment fragment = ChannelValues.stateDescription(rc, Map.<BigDecimal, String> of());
         assertNotNull(fragment);
         assertEquals(new BigDecimal("5"), fragment.getStep());
         assertNull(fragment.getMinimum());
-        assertNull(GenericDeviceHandler.stateDescription(new RegisterConfig(), Map.<BigDecimal, String> of()));
+        assertNull(ChannelValues.stateDescription(new RegisterConfig(), Map.<BigDecimal, String> of()));
     }
 
     @Test
@@ -488,12 +488,12 @@ class GenericDeviceHandlerTest {
 
     @Test
     void parsesOptions() {
-        Map<BigDecimal, String> options = GenericDeviceHandler.parseOptions("0=Off, 1.50 = Half ,10");
+        Map<BigDecimal, String> options = ChannelInfo.parseOptions("0=Off, 1.50 = Half ,10");
         assertEquals(List.of("Off", "Half", "10"), List.copyOf(options.values()));
         assertEquals("Half", options.get(new BigDecimal("1.5")));
-        assertThrows(IllegalArgumentException.class, () -> GenericDeviceHandler.parseOptions("on=1"));
-        assertThrows(IllegalArgumentException.class, () -> GenericDeviceHandler.parseOptions("1=a,1.0=b"));
-        StateDescriptionFragment fragment = GenericDeviceHandler.stateDescription(new RegisterConfig(), options);
+        assertThrows(IllegalArgumentException.class, () -> ChannelInfo.parseOptions("on=1"));
+        assertThrows(IllegalArgumentException.class, () -> ChannelInfo.parseOptions("1=a,1.0=b"));
+        StateDescriptionFragment fragment = ChannelValues.stateDescription(new RegisterConfig(), options);
         assertNotNull(fragment);
         assertEquals("10", fragment.getOptions().get(2).getValue());
     }
