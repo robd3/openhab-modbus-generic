@@ -328,6 +328,11 @@
                               ],
                               "default": "never"
                             },
+                            "commandAddress": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Address that commands are written to, if it differs from address: a holding register, or a coil for coil and discrete_input channels. Needs write. on-change and verify compare with the state read from address."
+                            },
                             "minValue": {
                               "type": "number",
                               "description": "Lowest value a command may write, after scale and offset, in unitOfMeasurement."

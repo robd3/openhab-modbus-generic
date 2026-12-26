@@ -30,6 +30,8 @@ public class RegisterConfig {
     /** holding, input, coil or discrete_input. */
     public String inputType = "holding";
     public @Nullable Integer address;
+    /** Address that commands are written to, if it differs from the one that is read; null means {@link #address}. */
+    public @Nullable Integer commandAddress;
     public String dataType = "int16";
     /** Null means the Thing default. */
     public @Nullable String swap;
@@ -54,7 +56,10 @@ public class RegisterConfig {
     public @Nullable BigDecimal commandOn;
     /** Raw value written for OFF; null means 0. */
     public @Nullable BigDecimal commandOff;
-    /** Raw value that is read as ON or OPEN; null means {@link #commandOn}, or everything but 0 without it. */
+    /**
+     * Raw value that is read as ON or OPEN; null means {@link #commandOn}, or everything but 0 without it or with a
+     * {@link #commandAddress}.
+     */
     public @Nullable BigDecimal stateOn;
     /** Poll interval in seconds, 0 polls only on a refresh command; null means the Thing default. */
     public @Nullable BigDecimal scanInterval;

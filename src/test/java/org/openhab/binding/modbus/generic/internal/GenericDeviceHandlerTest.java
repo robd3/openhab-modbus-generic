@@ -1160,6 +1160,43 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void writesCommandsToTheCommandAddressAndComparesWithTheState() {
+        RecordingHandler h = start(Map.of(),
+                channel("relay", "switch", Map.of("address", 100, "bit", 0, "commandAddress", 101, "commandOn", 2,
+                        "commandOff", 1, "write", "on-change")),
+                channel("setpoint", "number", Map.of("inputType", "input", "address", 200, "commandAddress", 300,
+                        "scale", new BigDecimal("0.1"), "write", "always")));
+        assertEquals(2, h.polls.size());
+
+        h.handleCommand(new ChannelUID(THING_UID, "relay"), OnOffType.ON);
+        Poll read = h.oneTimePolls.getFirst();
+        assertEquals(100, read.request().getReference());
+        read.callback().handle(registers(read.request(), 0));
+        Write write = h.writes.getFirst();
+        assertEquals(101, write.request().getReference());
+        assertEquals(2, write.register(0));
+        write.succeed();
+
+        h.handleCommand(new ChannelUID(THING_UID, "relay"), OnOffType.ON);
+        Poll again = h.oneTimePolls.get(1);
+        again.callback().handle(registers(again.request(), 1));
+        assertEquals(1, h.writes.size());
+
+        command(h, "setpoint", "21.5");
+        waitFor(() -> h.writes.size() == 2);
+        assertEquals(300, h.writes.get(1).request().getReference());
+        assertEquals(215, h.writes.get(1).register(0));
+    }
+
+    @Test
+    void commandAddressNeedsWrite() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "commandAddress", 2)),
+                channel("b", "number", Map.of("address", 3)));
+        String description = h.getThing().getStatusInfo().getDescription();
+        assertTrue(description != null && description.contains("commandAddress needs write"), description);
+    }
+
+    @Test
     void readsTheBlocksAgainWhenTheDeviceIsBack() {
         RecordingHandler h = start(Map.of(), channel("fast", "number", Map.of("address", 1)),
                 channel("slow", "number", Map.of("inputType", "input", "address", 1, "scanInterval", 3600)));

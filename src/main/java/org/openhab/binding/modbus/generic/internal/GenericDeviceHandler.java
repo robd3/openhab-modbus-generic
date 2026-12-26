@@ -183,9 +183,19 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param bits the configured part of the value, or null for the whole value
      * @param intervalMs 0 if the channel is not polled
      */
+    /**
+     * @param commandType the type that commands are written to: {@code inputType}, or holding or coil for a
+     *            {@code commandAddress}
+     * @param commandStart the protocol address that commands are written to
+     */
     record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputType, int start, int length,
             DataType type, Swap swap, @Nullable BitField bits, long intervalMs, @Nullable Unit<?> unit,
-            WriteMode writeMode, Map<BigDecimal, String> options) {
+            WriteMode writeMode, Map<BigDecimal, String> options, String commandType, int commandStart) {
+
+        /** Whether commands go to another address than the one that is read. */
+        boolean separateCommand() {
+            return cfg.commandAddress != null;
+        }
 
         /** The part of the registers that belongs to this channel, or null if it fills them. */
         @Nullable
@@ -678,10 +688,24 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (min != null && max != null && min.compareTo(max) > 0) {
             throw new IllegalArgumentException("minValue is above maxValue");
         }
+        Integer commandAddress = rc.commandAddress;
+        String commandType = inputType;
+        int commandStart = start;
+        if (commandAddress != null) {
+            commandStart = commandAddress - cfg.addressing;
+            if (commandStart < 0) {
+                throw new IllegalArgumentException("commandAddress below " + cfg.addressing);
+            }
+            if (writeMode == WriteMode.NEVER) {
+                throw new IllegalArgumentException("commandAddress needs write");
+            }
+            commandType = BlockPlanner.isBitType(inputType) ? "coil" : "holding";
+        }
         return new ChannelInfo(ch.getUID(), kind, rc, inputType, start, length, type,
                 Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap),
                 BlockPlanner.isBitType(inputType) ? null : bitField(rc, type),
-                writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode, parseOptions(rc.options));
+                writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode, parseOptions(rc.options), commandType,
+                commandStart);
     }
 
     private static long millis(BigDecimal seconds) {
@@ -797,7 +821,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     private static boolean isOn(RegisterConfig rc, BigDecimal rawValue) {
         BigDecimal on = rc.stateOn;
-        if (on == null && (rc.commandOn != null || rc.commandOff != null)) {
+        // with a commandAddress, commandOn and commandOff are values of another register
+        if (on == null && rc.commandAddress == null && (rc.commandOn != null || rc.commandOff != null)) {
             on = Objects.requireNonNullElse(rc.commandOn, BigDecimal.ONE);
         }
         return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;
@@ -1162,22 +1187,31 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         WriteQueue queue = writeQueue;
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
-            if ("coil".equals(ci.inputType())) {
+            if ("coil".equals(ci.commandType())) {
                 boolean value = toRaw(ci, command).signum() != 0;
-                ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.start(), value,
-                        config.writeMultiple, writeTries());
+                ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.commandStart(),
+                        value, config.writeMultiple, writeTries());
                 queue.add(onChange
                         ? () -> readThenWrite(p, ci, queue,
                                 r -> r.getBits().orElseThrow().getBit(0) == value ? null : write, write)
                         : () -> submitWrite(p, ci, queue, write));
                 return;
             }
-            if (!"holding".equals(ci.inputType())) {
+            if (!"holding".equals(ci.commandType())) {
                 throw new IllegalArgumentException("only holding registers and coils are writable");
             }
             BigDecimal raw = toRaw(ci, command);
             BitField part = ci.ownBits();
-            if (part != null) {
+            if (ci.separateCommand()) {
+                // the command register is never read, so it is written as a whole, and compared with the state
+                Integer factor = ci.cfg().registerFactor;
+                byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.length())
+                        : ValueCodec.encodeRaw(raw, ci.type());
+                ModbusWriteRequestBlueprint write = registerWrite(ci, value);
+                queue.add(onChange
+                        ? () -> readThenWrite(p, ci, queue, r -> holdsCommand(ci, r, command) ? null : write, write)
+                        : () -> submitWrite(p, ci, queue, write));
+            } else if (part != null) {
                 BigInteger content = ci.bits() != null ? ValueCodec.encodeBits(raw, part)
                         : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
                 queue.add(() -> readThenWrite(p, ci, queue, r -> {
@@ -1299,7 +1333,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     /** Uses function 6 for one register and 16 for several. */
     private ModbusWriteRequestBlueprint registerWrite(ChannelInfo ci, byte[] value) {
         int[] words = ValueCodec.toRegisters(ValueCodec.applySwap(value, ci.swap()));
-        return new ModbusWriteRegisterRequestBlueprint(slaveId, ci.start(), new ModbusRegisterArray(words),
+        return new ModbusWriteRegisterRequestBlueprint(slaveId, ci.commandStart(), new ModbusRegisterArray(words),
                 words.length > 1 || config.writeMultiple, writeTries());
     }
 
@@ -1316,6 +1350,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 return on ? BigDecimal.ONE : BigDecimal.ZERO;
             }
         }
+        return ValueCodec.unscale(commandValue(ci, command), rc.scale, rc.offset);
+    }
+
+    /** The value of a command in the unit of the channel, rounded to the step and checked against the limits. */
+    private static BigDecimal commandValue(ChannelInfo ci, Command command) {
+        RegisterConfig rc = ci.cfg();
         BigDecimal value;
         Unit<?> unit = ci.unit();
         if (command instanceof QuantityType<?> quantity) {
@@ -1333,7 +1373,21 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (!ci.options().isEmpty() && !ci.options().containsKey(value.stripTrailingZeros())) {
             throw new IllegalArgumentException(value.toPlainString() + " is not in options");
         }
-        return ValueCodec.unscale(value, rc.scale, rc.offset);
+        return value;
+    }
+
+    /**
+     * Whether the state that was read already shows the command, for {@code write: on-change} with a
+     * {@code commandAddress}, where the raw values of state and command can differ.
+     */
+    private boolean holdsCommand(ChannelInfo ci, AsyncModbusReadResult result, Command command) {
+        State state = decodeOrUndef(ci, ci.start(), result);
+        if (command instanceof OnOffType) {
+            return state.equals(command);
+        }
+        BigDecimal current = state instanceof QuantityType<?> quantity ? quantity.toBigDecimal()
+                : state instanceof DecimalType decimal ? decimal.toBigDecimal() : null;
+        return current != null && current.compareTo(commandValue(ci, command)) == 0;
     }
 
     /**
