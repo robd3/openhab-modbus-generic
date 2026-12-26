@@ -931,7 +931,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         // invalid channels matter more, and one status text can refer to only one translation
         return configText != null ? configText
-                : text("status.unexpected-values", unexpected.values().stream().sorted().collect(Collectors.joining("; ")));
+                : text("status.unexpected-values",
+                        unexpected.values().stream().sorted().collect(Collectors.joining("; ")));
     }
 
     /** Refers to a translated text with one argument. */
