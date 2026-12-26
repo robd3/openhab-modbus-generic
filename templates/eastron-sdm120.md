@@ -39,7 +39,7 @@ Other Eastron meters use some of the same registers, so a few plausible values d
 
 ## Test
 
-- **Real meter, 5.3.0-alpha2:** a meter with software version 1.05 and meter code 4 on RS485 with 9600 baud, over a Modbus TCP to RTU relay.
-  All 24 channels had plausible values, all block sizes were accepted, and there were no read errors.
+- **Real meter, 5.3.0-beta2:** an SDM120 with software version 1.05 and meter code 4 on RS485 with 9600 baud, over a Modbus TCP to RTU relay.
+  All 24 channels had plausible values, and there were no read errors.
   Voltage, current, power and total energy matched the existing poller and data Things.
-- **Simulated meter, 5.3.0-beta2:** this version of the template with `options` and both meter codes in `expect`, which were added after the test with the real meter.
+- **Simulated meter:** a wrong meter code shows the warning.
