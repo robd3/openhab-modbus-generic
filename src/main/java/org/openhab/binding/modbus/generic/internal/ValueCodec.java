@@ -133,16 +133,14 @@ final class ValueCodec {
         if (swap == Swap.WORD || swap == Swap.WORD_BYTE) {
             byte[] r = new byte[b.length];
             for (int i = 0; i < regs; i++) {
-                r[2 * i] = b[2 * (regs - 1 - i)];
-                r[2 * i + 1] = b[2 * (regs - 1 - i) + 1];
+                System.arraycopy(b, 2 * (regs - 1 - i), r, 2 * i, 2);
             }
             b = r;
         }
         if (swap == Swap.BYTE || swap == Swap.WORD_BYTE) {
+            ByteBuffer buffer = ByteBuffer.wrap(b);
             for (int i = 0; i < regs; i++) {
-                byte t = b[2 * i];
-                b[2 * i] = b[2 * i + 1];
-                b[2 * i + 1] = t;
+                buffer.putShort(2 * i, Short.reverseBytes(buffer.getShort(2 * i)));
             }
         }
         return b;

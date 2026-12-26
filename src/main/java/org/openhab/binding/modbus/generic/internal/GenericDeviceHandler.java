@@ -182,8 +182,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param length number of registers, or bits for coils and discrete inputs
      * @param bits the configured part of the value, or null for the whole value
      * @param intervalMs 0 if the channel is not polled
-     */
-    /**
      * @param commandType the type that commands are written to: {@code inputType}, or holding or coil for a
      *            {@code commandAddress}
      * @param commandStart the protocol address that commands are written to
@@ -329,13 +327,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private final AtomicLong writesSkipped = new AtomicLong();
     private final AtomicLong writeErrors = new AtomicLong();
 
-    private final @Nullable GenericStateDescriptionProvider stateDescriptions;
+    private final GenericStateDescriptionProvider stateDescriptions;
 
-    public GenericDeviceHandler(Thing thing) {
-        this(thing, null);
-    }
-
-    public GenericDeviceHandler(Thing thing, @Nullable GenericStateDescriptionProvider stateDescriptions) {
+    public GenericDeviceHandler(Thing thing, GenericStateDescriptionProvider stateDescriptions) {
         super(thing);
         this.stateDescriptions = stateDescriptions;
     }
@@ -478,10 +472,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             verifyJobs.clear();
         }
         writeQueue.close();
-        GenericStateDescriptionProvider descriptions = stateDescriptions;
-        if (descriptions != null) {
-            descriptions.removeThing(thing.getUID());
-        }
+        stateDescriptions.removeThing(thing.getUID());
         lastState.clear();
         lastStateTime.clear();
         unexpected.clear();
@@ -615,12 +606,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: ignoring invalid channels: {}", thing.getUID(), newPlan.configErrors);
         }
         logger.debug("{}: {} blocks: {}", thing.getUID(), blocks.size(), blocks);
-        GenericStateDescriptionProvider descriptions = stateDescriptions;
-        if (descriptions != null) {
-            descriptions.removeThing(thing.getUID());
-            newPlan.channels.values()
-                    .forEach(ci -> descriptions.set(ci.uid(), stateDescription(ci.cfg(), ci.options())));
-        }
+        stateDescriptions.removeThing(thing.getUID());
+        newPlan.channels.values()
+                .forEach(ci -> stateDescriptions.set(ci.uid(), stateDescription(ci.cfg(), ci.options())));
         // a new or edited item has no value yet, although the channel may be polled for a long time
         newPlan.channels.values().forEach(ci -> repeatState(ci.uid()));
         // channels that are not polled get their first value
@@ -1184,6 +1172,13 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: channel is read-only, ignoring {}", channelUID, command);
             return;
         }
+        if (!(command instanceof DecimalType || command instanceof QuantityType || command instanceof OnOffType
+                || command instanceof UpDownType)) {
+            // e.g. STOP of a rollershutter or INCREASE of a dimmer
+            logger.debug("{}: unsupported command {}", channelUID, command);
+            repeatState(ci.uid());
+            return;
+        }
         WriteQueue queue = writeQueue;
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
@@ -1427,11 +1422,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         BigDecimal base = Objects.requireNonNullElse(rc.minValue, BigDecimal.ZERO);
         BigDecimal steps = value.subtract(base).divide(step, 0, RoundingMode.HALF_UP);
         return base.add(steps.multiply(step)).stripTrailingZeros();
-    }
-
-    /** The limits and step for the UI, or null if the channel has none. */
-    static @Nullable StateDescriptionFragment stateDescription(RegisterConfig rc) {
-        return stateDescription(rc, Map.of());
     }
 
     /** The limits, step and options for the UI, or null if the channel has none. */

@@ -70,6 +70,13 @@ class BlockPlannerTest {
     }
 
     @Test
+    void automaticNamesSkipConfiguredOnes() {
+        List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "block1"), s("b", 10, 1));
+        assertEquals(List.of("block1", "block2"),
+                BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of()).stream().map(Block::name).toList());
+    }
+
+    @Test
     void channelsAtASplitPointStayTogether() {
         List<Spec> specs = List.of(s("a", 3520, 1), s("b", 3520, 1), s("c", 3521, 1), s("d", 3521, 1));
         List<Block> b = BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of("holding:3521"));

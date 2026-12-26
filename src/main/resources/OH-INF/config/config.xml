@@ -257,7 +257,8 @@
 		<parameter name="block" type="text">
 			<advanced>true</advanced>
 			<label>Block</label>
-			<description>Channels with the same name are always read together; none means the channel is always read alone.</description>
+			<description>Channels with the same name and poll interval are always read together; none means the channel is always
+				read alone.</description>
 		</parameter>
 	</config-description>
 

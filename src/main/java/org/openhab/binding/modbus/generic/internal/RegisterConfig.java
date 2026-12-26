@@ -85,9 +85,8 @@ public class RegisterConfig {
      */
     public @Nullable BigDecimal step;
     /**
-     * Values with a meaning, e.g. {@code 1=Standby,3=Comfort}, after {@link #scale} and {@link #offset}. A number
-     * channel shows the labels in the UI, a string channel shows the label as its state. Commands may only write these
-     * values, also given as a label. Null means any value.
+     * Values with a meaning, e.g. {@code 1=Standby,3=Comfort}, after {@link #scale} and {@link #offset}. The UI
+     * shows the labels, the state stays the number. Commands may only write these values. Null means any value.
      */
     public @Nullable String options;
     /** Read the value back after a successful write. */

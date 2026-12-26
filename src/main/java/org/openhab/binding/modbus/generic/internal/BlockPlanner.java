@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -104,11 +105,17 @@ final class BlockPlanner {
                 result.add(block(String.valueOf(part.getFirst().block()), part));
             }
         }
+        Set<String> namedBlocks = named.values().stream().map(group -> String.valueOf(group.getFirst().block()))
+                .collect(Collectors.toSet());
         int autoCounter = 1;
         for (List<Spec> group : groups.values()) {
             for (List<Spec> part : merge(group, Math.clamp(maxBlockRegisters, 1, MAX_REGISTERS_READ_COUNT),
                     (block, s) -> !isSingle(s, mode) && !isSingle(block.getFirst(), mode)
                             && s.start() - endOf(block) <= maxGap && !splitsBefore(s, block, splitPoints))) {
+                // an automatic name must not look like a configured one
+                while (namedBlocks.contains(AUTO_BLOCK_PREFIX + autoCounter)) {
+                    autoCounter++;
+                }
                 result.add(block(AUTO_BLOCK_PREFIX + autoCounter++, part));
             }
         }
