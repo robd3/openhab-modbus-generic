@@ -111,8 +111,7 @@ final class BlockPlanner {
         for (List<Spec> group : groups.values()) {
             for (List<Spec> part : merge(group, Math.clamp(maxBlockRegisters, 1, MAX_REGISTERS_READ_COUNT),
                     (block, s) -> !isSingle(s, mode) && !isSingle(block.getFirst(), mode)
-                            && s.start() - endOf(block) <= maxGap
-                            && !splitPoints.contains(splitKey(s.inputType(), s.start())))) {
+                            && s.start() - endOf(block) <= maxGap && !splitsBefore(s, block, splitPoints))) {
                 // an automatic name must not look like a configured one
                 while (namedBlocks.contains(AUTO_BLOCK_PREFIX + autoCounter)) {
                     autoCounter++;
@@ -146,6 +145,11 @@ final class BlockPlanner {
         return result;
     }
 
+    /** Whether a split point lies between the block and the channel; channels at the same address stay together. */
+    private static boolean splitsBefore(Spec s, List<Spec> block, Set<String> splitPoints) {
+        return s.start() > block.getFirst().start() && splitPoints.contains(splitKey(s.inputType(), s.start()));
+    }
+
     private static int endOf(List<Spec> specs) {
         return specs.stream().mapToInt(Spec::end).max().orElse(0);
     }
@@ -173,15 +177,17 @@ final class BlockPlanner {
      * Chooses where to split a block that the device rejected: in the middle of its channels, so that repeated
      * failures isolate the faulty range by bisection.
      *
-     * @return the split key, or null if the block has only one channel or a configured name
+     * @return the split key, never the start of the block, or null if all channels of the block start at the same
+     *         address or the block has a configured name
      */
     static @Nullable String splitPointFor(Block block) {
-        if (block.specs().size() < 2 || isNamed(block.specs().getFirst())) {
+        if (isNamed(block.specs().getFirst())) {
             return null;
         }
-        List<Spec> sorted = new ArrayList<>(block.specs());
-        sorted.sort(Comparator.comparingInt(Spec::start));
-        Spec mid = sorted.get(sorted.size() / 2);
-        return splitKey(mid.inputType(), mid.start());
+        List<Integer> starts = block.specs().stream().map(Spec::start).distinct().sorted().toList();
+        if (starts.size() < 2) {
+            return null;
+        }
+        return splitKey(block.inputType(), starts.get(starts.size() / 2));
     }
 }
