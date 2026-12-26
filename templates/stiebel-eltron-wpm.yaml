@@ -1,0 +1,251 @@
+# Stiebel Eltron heat pumps with WPM3, WPM3i or WPMsystem controller and ISG (Modbus TCP)
+# Registers from the openHAB Stiebel Eltron binding (thing type stiebeleltron-heatpump-allwpm) and the
+# Stiebel Eltron Modbus manual. 0-based addresses, unit id 1, port 502.
+#
+# Not done by this binding, see stiebel-eltron-wpm.js next to this file (item prefix WPgen_):
+# - energy totals: the device splits them into a kWh part (0..999) and a MWh part; the rule adds them
+# - SG Ready operating state 1..4 is written as two input lines (4001/4002); the rule converts it
+# - hc1-temperature-setpoint: some controllers only fill 508 (hc1-temperature-setpoint-alt) instead of 509
+# Values the device does not have read 0x8000 and become UNDEF (nanValue, also for the bits of 2502).
+# The Thing status warns if the controller id is not 390, 391 or 449, or if there is no outdoor temperature:
+# then this template does not fit (expect, expectAvailable). Needs the binding with PR #7 and #8.
+# Tested on a WPL 09 ICS classic with WPMsystem (controller id 449) and ISG web, parallel to the
+# Stiebel Eltron binding: all values equal.
+version: 1
+things:
+  modbus:generic:stiebel-eltron-wpm:
+    bridge: modbus:tcp:ISGModbus
+    label: Stiebel Eltron WPM (generic)
+    config:
+      addressing: 0
+      scanInterval: 30
+      maxGap: 4
+    channels:
+      outdoor-temperature:
+        type: generic-number
+        label: "Outdoor temperature"
+        config: { inputType: "input", address: 506, dataType: "int16", expectAvailable: true, scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      hc1-temperature:
+        type: generic-number
+        label: "Heating circuit 1 temperature"
+        config: { inputType: "input", address: 507, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      hc1-temperature-setpoint-alt:
+        type: generic-number
+        label: "Heating circuit 1 set point (if 509 is missing)"
+        config: { inputType: "input", address: 508, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      hc1-temperature-setpoint:
+        type: generic-number
+        label: "Heating circuit 1 set point"
+        config: { inputType: "input", address: 509, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      hp-flow-temperature:
+        type: generic-number
+        label: "Flow temperature heat pump"
+        config: { inputType: "input", address: 512, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      nhz-flow-temperature:
+        type: generic-number
+        label: "Flow temperature booster heater"
+        config: { inputType: "input", address: 513, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      heating-pressure:
+        type: generic-number
+        label: "Heating pressure"
+        config: { inputType: "input", address: 519, dataType: "int16", scale: 0.01, unitOfMeasurement: "bar", nanValue: "0x8000" }
+      flow-rate:
+        type: generic-number
+        label: "Flow rate"
+        config: { inputType: "input", address: 520, dataType: "int16", scale: 0.01, unitOfMeasurement: "l/min", nanValue: "0x8000" }
+      hotwater-temperature:
+        type: generic-number
+        label: "Hot water temperature"
+        config: { inputType: "input", address: 521, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      hotwater-temperature-setpoint:
+        type: generic-number
+        label: "Hot water set point"
+        config: { inputType: "input", address: 522, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+      operating-mode:
+        type: generic-number
+        label: "Operating mode"
+        config: { inputType: "holding", address: 1500, dataType: "uint16", write: "always" }
+      hc1-comfort-temperature:
+        type: generic-number
+        label: "HC1 comfort temperature"
+        config: { inputType: "holding", address: 1501, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hc1-eco-temperature:
+        type: generic-number
+        label: "HC1 eco temperature"
+        config: { inputType: "holding", address: 1502, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hc1-heating-curve-rise:
+        type: generic-number
+        label: "HC1 heating curve rise"
+        config: { inputType: "holding", address: 1503, dataType: "int16", scale: 0.01, nanValue: "0x8000", write: "always" }
+      heating-dual-mode-temperature:
+        type: generic-number
+        label: "Dual mode temperature heating"
+        config: { inputType: "holding", address: 1508, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hotwater-comfort-temperature:
+        type: generic-number
+        label: "Hot water comfort temperature"
+        config: { inputType: "holding", address: 1509, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hotwater-eco-temperature:
+        type: generic-number
+        label: "Hot water eco temperature"
+        config: { inputType: "holding", address: 1510, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hotwater-stages:
+        type: generic-number
+        label: "Hot water booster stages"
+        config: { inputType: "holding", address: 1511, dataType: "uint16", nanValue: "0x8000" }
+      hotwater-dual-mode-temperature:
+        type: generic-number
+        label: "Dual mode temperature hot water"
+        config: { inputType: "holding", address: 1512, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", write: "always" }
+      hc1-pump-active:
+        type: generic-contact
+        label: "HC1 pump active"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 0 }
+      hc2-pump-active:
+        type: generic-contact
+        label: "HC2 pump active"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 1 }
+      heat-up-program-active:
+        type: generic-contact
+        label: "Heat-up program active"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 2 }
+      nhz-stages-running:
+        type: generic-contact
+        label: "Booster heater running"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 3 }
+      hp-in-heating-mode:
+        type: generic-contact
+        label: "Heating"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 4 }
+      hp-in-hotwater-mode:
+        type: generic-contact
+        label: "Hot water"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 5 }
+      compressor-running:
+        type: generic-contact
+        label: "Compressor running"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 6 }
+      summer-mode-active:
+        type: generic-contact
+        label: "Summer mode"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 7 }
+      cooling-mode-active:
+        type: generic-contact
+        label: "Cooling"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 8 }
+      min-one-iws-in-defrosting-mode:
+        type: generic-contact
+        label: "Defrosting"
+        config: { inputType: "input", address: 2500, dataType: "uint16", bit: 9 }
+      nhz1-active:
+        type: generic-contact
+        label: "Booster heater stage 1"
+        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 12, nanValue: "0x8000" }
+      nhz2-active:
+        type: generic-contact
+        label: "Booster heater stage 2"
+        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 13, nanValue: "0x8000" }
+      fault-status:
+        type: generic-number
+        label: "Fault status"
+        config: { inputType: "input", address: 2503, dataType: "uint16" }
+      bus-status:
+        type: generic-number
+        label: "Bus status"
+        config: { inputType: "input", address: 2504, dataType: "int16" }
+      production-heat-today:
+        type: generic-number
+        label: "Heat today"
+        config: { inputType: "input", address: 3500, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-heat-total-kwh:
+        type: generic-number
+        label: "Heat total (kWh part)"
+        config: { inputType: "input", address: 3501, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-heat-total-mwh:
+        type: generic-number
+        label: "Heat total (MWh part)"
+        config: { inputType: "input", address: 3502, dataType: "uint16", unitOfMeasurement: "MWh" }
+      production-water-today:
+        type: generic-number
+        label: "Hot water heat today"
+        config: { inputType: "input", address: 3503, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-water-total-kwh:
+        type: generic-number
+        label: "Hot water heat total (kWh part)"
+        config: { inputType: "input", address: 3504, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-water-total-mwh:
+        type: generic-number
+        label: "Hot water heat total (MWh part)"
+        config: { inputType: "input", address: 3505, dataType: "uint16", unitOfMeasurement: "MWh" }
+      production-nhz-heat-total-kwh:
+        type: generic-number
+        label: "Booster heat for heating total (kWh part)"
+        config: { inputType: "input", address: 3506, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-nhz-heat-total-mwh:
+        type: generic-number
+        label: "Booster heat for heating total (MWh part)"
+        config: { inputType: "input", address: 3507, dataType: "uint16", unitOfMeasurement: "MWh" }
+      production-nhz-water-total-kwh:
+        type: generic-number
+        label: "Booster heat for hot water total (kWh part)"
+        config: { inputType: "input", address: 3508, dataType: "uint16", unitOfMeasurement: "kWh" }
+      production-nhz-water-total-mwh:
+        type: generic-number
+        label: "Booster heat for hot water total (MWh part)"
+        config: { inputType: "input", address: 3509, dataType: "uint16", unitOfMeasurement: "MWh" }
+      consumption-heat-today:
+        type: generic-number
+        label: "Consumption heating today"
+        config: { inputType: "input", address: 3510, dataType: "uint16", unitOfMeasurement: "kWh" }
+      consumption-heat-total-kwh:
+        type: generic-number
+        label: "Consumption heating total (kWh part)"
+        config: { inputType: "input", address: 3511, dataType: "uint16", unitOfMeasurement: "kWh" }
+      consumption-heat-total-mwh:
+        type: generic-number
+        label: "Consumption heating total (MWh part)"
+        config: { inputType: "input", address: 3512, dataType: "uint16", unitOfMeasurement: "MWh" }
+      consumption-water-today:
+        type: generic-number
+        label: "Consumption hot water today"
+        config: { inputType: "input", address: 3513, dataType: "uint16", unitOfMeasurement: "kWh" }
+      consumption-water-total-kwh:
+        type: generic-number
+        label: "Consumption hot water total (kWh part)"
+        config: { inputType: "input", address: 3514, dataType: "uint16", unitOfMeasurement: "kWh" }
+      consumption-water-total-mwh:
+        type: generic-number
+        label: "Consumption hot water total (MWh part)"
+        config: { inputType: "input", address: 3515, dataType: "uint16", unitOfMeasurement: "MWh" }
+      nhz1-runtime:
+        type: generic-number
+        label: "Booster stage 1 runtime"
+        config: { inputType: "input", address: 3519, dataType: "uint16", unitOfMeasurement: "h", nanValue: "0x8000" }
+      nhz2-runtime:
+        type: generic-number
+        label: "Booster stage 2 runtime"
+        config: { inputType: "input", address: 3520, dataType: "uint16", unitOfMeasurement: "h", nanValue: "0x8000" }
+      nhz12-runtime:
+        type: generic-number
+        label: "Booster stage 1+2 runtime"
+        config: { inputType: "input", address: 3521, dataType: "uint16", unitOfMeasurement: "h", nanValue: "0x8000" }
+      sg-ready-on-off-switch:
+        type: generic-number
+        label: "SG Ready on/off"
+        config: { inputType: "holding", address: 4000, dataType: "uint16", nanValue: "0x8000", write: "always" }
+      sg-ready-input1:
+        type: generic-number
+        label: "SG Ready input line 1"
+        config: { inputType: "holding", address: 4001, dataType: "uint16", nanValue: "0x8000", write: "always" }
+      sg-ready-input2:
+        type: generic-number
+        label: "SG Ready input line 2"
+        config: { inputType: "holding", address: 4002, dataType: "uint16", nanValue: "0x8000", write: "always" }
+      sg-ready-operating-state:
+        type: generic-number
+        label: "SG Ready operating state"
+        config: { inputType: "input", address: 5000, dataType: "uint16", nanValue: "0x8000" }
+      sg-ready-controller-identification:
+        type: generic-number
+        label: "Controller identification (390 WPM3, 391 WPM3i, 449 WPMsystem)"
+        config: { inputType: "input", address: 5001, dataType: "uint16", nanValue: "0x8000", expect: "390,391,449" }
