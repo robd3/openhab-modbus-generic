@@ -28,7 +28,8 @@ import org.openhab.core.io.transport.modbus.ModbusBitUtilities;
 /**
  * Converts between register contents and values. Reading applies the {@link Swap}, decodes the {@link DataType}
  * and scales with {@code value = raw * scale + offset} (the Home Assistant rule); writing runs the same steps in
- * reverse. The integer types and float32 are decoded with {@link ModbusBitUtilities} of the core Modbus transport,
+ * reverse. Strings, the integer types and float32 are decoded with {@link ModbusBitUtilities} of the core Modbus
+ * transport,
  * which has no float16, float64, byte swap, bit fields or {@code registerFactor}.
  *
  * @author Robert Danzmayr - Initial contribution
@@ -207,14 +208,12 @@ final class ValueCodec {
 
     /** Decodes ASCII text up to the first NUL byte and strips trailing spaces. */
     static String decodeString(byte[] b) {
-        int end = 0;
-        while (end < b.length && b[end] != 0) {
-            end++;
-        }
-        while (end > 0 && b[end - 1] == ' ') {
+        String text = ModbusBitUtilities.extractStringFromBytes(b, 0, b.length, StandardCharsets.US_ASCII);
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == ' ') {
             end--;
         }
-        return new String(b, 0, end, StandardCharsets.US_ASCII);
+        return text.substring(0, end);
     }
 
     /**
