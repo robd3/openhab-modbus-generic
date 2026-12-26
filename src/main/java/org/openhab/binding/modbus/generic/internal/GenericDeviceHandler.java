@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -103,6 +106,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /** Consecutive failures after which a block counts as not responding. */
     private static final int FAILURES_BEFORE_SPLIT = 3;
+    /** Failed reads in a row, of any blocks, after which a block that answered before is read to check the device. */
+    private static final int FAILURES_BEFORE_PROBE = 3;
     /** Collects several link changes, e.g. while a file is loaded, into one re-plan. */
     private static final long REPLAN_DELAY_MS = 2000;
     private static final long VERIFY_DELAY_MS = 500;
@@ -303,6 +308,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     /** Values that do not match {@code expect} or {@code expectAvailable}, by channel id. */
     private final Map<String, String> unexpected = new ConcurrentHashMap<>();
 
+    /** Failed reads in a row of the whole Thing, without an answer of the device in between. */
+    private final AtomicInteger failuresInRow = new AtomicInteger();
+    private final AtomicBoolean probing = new AtomicBoolean();
+    /** The device answered neither the last reads nor the read of a block that answered before. */
+    private volatile boolean unreachable;
     private final AtomicLong reads = new AtomicLong();
     private final AtomicLong readErrors = new AtomicLong();
     private final AtomicLong writes = new AtomicLong();
@@ -465,6 +475,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         lastState.clear();
         lastStateTime.clear();
         unexpected.clear();
+        failuresInRow.set(0);
+        probing.set(false);
+        unreachable = false;
         try {
             // unregisters all polls registered through this handler
             super.dispose();
@@ -723,6 +736,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         Block b = bs.block;
         reads.incrementAndGet();
+        deviceAnswered();
         bs.success();
         for (Spec s : b.specs()) {
             ChannelInfo ci = p.channels.get(s.id());
@@ -865,6 +879,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
         int consecutive = bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(),
                 reads.get());
+        if (answeredWithError(cause)) {
+            deviceAnswered();
+        } else {
+            countFailure(p, bs);
+        }
         logger.debug("{}: reading {} failed: {}", thing.getUID(), b, cause.getMessage());
         b.specs().stream().map(s -> p.channels.get(s.id())).filter(Objects::nonNull)
                 .forEach(ci -> stamp(ci, Event.READ_ERROR));
@@ -890,6 +909,63 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         updateOverallStatus(p);
     }
 
+    /** Whether the device itself answered, with an exception code, and not a gateway in its place. */
+    private static boolean answeredWithError(Exception cause) {
+        return cause instanceof ModbusSlaveErrorResponseException e
+                && e.getExceptionCode() != ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
+                && e.getExceptionCode() != ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND;
+    }
+
+    private void deviceAnswered() {
+        failuresInRow.set(0);
+        unreachable = false;
+    }
+
+    /**
+     * Counts a read without answer. Blocks that never answered do not count once another block has answered, because
+     * some devices stay silent for registers that they do not have. After {@value #FAILURES_BEFORE_PROBE} failures in a
+     * row, the smallest block that answered before is read: if it fails too, the device is unreachable, otherwise only
+     * some blocks fail. If no block has answered yet, the device is unreachable at once.
+     */
+    private void countFailure(Plan p, BlockState bs) {
+        boolean anyAnswered = p.blocks.values().stream().anyMatch(BlockState::hasAnswered);
+        if (anyAnswered && !bs.hasAnswered()) {
+            return;
+        }
+        if (failuresInRow.incrementAndGet() < FAILURES_BEFORE_PROBE || unreachable) {
+            return;
+        }
+        BlockState probe = p.blocks.values().stream().filter(BlockState::hasAnswered)
+                .min(Comparator.comparingInt(other -> other.block.length())).orElse(null);
+        if (probe == null) {
+            unreachable = true;
+            return;
+        }
+        if (!probing.compareAndSet(false, true)) {
+            return;
+        }
+        Block b = probe.block;
+        logger.debug("{}: {} reads failed in a row, checking the device with {}", thing.getUID(), failuresInRow.get(),
+                b);
+        submitOneTimePoll(new ModbusReadRequestBlueprint(slaveId, functionCode(b.inputType()), b.start(), b.length(),
+                config.maxTries), r -> {
+                    probing.set(false);
+                    onRead(probe, r);
+                }, f -> {
+                    probing.set(false);
+                    if (!isCurrent(p)) {
+                        return;
+                    }
+                    readErrors.incrementAndGet();
+                    if (answeredWithError(f.getCause())) {
+                        deviceAnswered();
+                    } else if (failuresInRow.get() > 0) {
+                        unreachable = true;
+                    }
+                    updateOverallStatus(p);
+                });
+    }
+
     /**
      * ONLINE if all blocks answer, OFFLINE if none does, ONLINE with a description if some fail. The status is kept
      * until the first block of the plan has answered or failed.
@@ -911,6 +987,10 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             description = configText;
         } else if (p.blocks.isEmpty()) {
             description = configText != null || p.linked ? configText : "@text/status.no-linked-channels";
+        } else if (unreachable) {
+            status = ThingStatus.OFFLINE;
+            detail = ThingStatusDetail.COMMUNICATION_ERROR;
+            description = "@text/offline.no-answer";
         } else if (failing == 0) {
             if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
                 if (current.getStatus() == ThingStatus.OFFLINE) {
@@ -1372,6 +1452,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 return;
             }
             reads.incrementAndGet();
+            deviceAnswered();
             lastStateTime.remove(ci.uid().getId());
             State state = decodeOrUndef(ci, ci.start(), r);
             publish(ci.uid(), state);

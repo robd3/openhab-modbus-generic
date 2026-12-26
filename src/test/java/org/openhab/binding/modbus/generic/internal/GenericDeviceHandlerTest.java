@@ -1175,16 +1175,95 @@ class GenericDeviceHandlerTest {
         }
         assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "slow")), eq(UnDefType.UNDEF));
-        assertTrue(h.oneTimePolls.isEmpty());
+        int before = h.oneTimePolls.size();
 
         fast.callback().handle(registers(fast.request(), 1));
         assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
-        assertEquals(1, h.oneTimePolls.size());
-        Poll again = h.oneTimePolls.getFirst();
+        assertEquals(before + 1, h.oneTimePolls.size());
+        Poll again = h.oneTimePolls.getLast();
         assertEquals(slow.request().getFunctionCode(), again.request().getFunctionCode());
         again.callback().handle(registers(again.request(), 3));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "slow")), eq(new DecimalType(3)));
+        assertEquals(before + 1, h.oneTimePolls.size());
+    }
+
+    private static Poll pollAt(RecordingHandler h, int address) {
+        return h.polls.stream().filter(p -> p.request().getReference() == address).findFirst().orElseThrow();
+    }
+
+    @Test
+    void goesOfflineAfterThreeFailuresAndAFailedCheck() {
+        RecordingHandler h = start(Map.of(), channel("fast", "number", Map.of("address", 1)),
+                channel("slow", "number", Map.of("address", 1000, "scanInterval", 3600)));
+        Poll fast = pollAt(h, 1);
+        Poll slow = pollAt(h, 1000);
+        fast.callback().handle(registers(fast.request(), 1));
+        slow.callback().handle(registers(slow.request(), 2));
+
+        fail(fast, new ModbusSlaveIOException());
+        fail(fast, new ModbusSlaveIOException());
+        assertTrue(h.oneTimePolls.isEmpty());
+        fail(fast, new ModbusSlaveIOException());
         assertEquals(1, h.oneTimePolls.size());
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+
+        fail(h.oneTimePolls.getFirst(), new ModbusSlaveIOException());
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "slow")), eq(UnDefType.UNDEF));
+        fail(fast, new ModbusSlaveIOException());
+        assertEquals(1, h.oneTimePolls.size());
+
+        fast.callback().handle(registers(fast.request(), 1));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        assertEquals(1000, h.oneTimePolls.get(1).request().getReference());
+    }
+
+    @Test
+    void oneBadBlockDoesNotTakeTheThingOffline() {
+        RecordingHandler h = start(Map.of(), channel("good", "number", Map.of("address", 1, "scanInterval", 60)),
+                channel("bad", "number", Map.of("address", 1000)));
+        Poll good = pollAt(h, 1);
+        Poll bad = pollAt(h, 1000);
+        good.callback().handle(registers(good.request(), 1));
+        bad.callback().handle(registers(bad.request(), 2));
+        for (int i = 0; i < 3; i++) {
+            fail(bad, new ModbusSlaveIOException());
+        }
+        Poll check = h.oneTimePolls.getFirst();
+        check.callback().handle(registers(check.request(), 1));
+        fail(bad, new ModbusSlaveIOException());
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        assertEquals(1, h.oneTimePolls.size());
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(THING_UID, "good")), eq(UnDefType.UNDEF));
+    }
+
+    @Test
+    void silentBlocksThatNeverAnsweredDoNotCount() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "scanInterval", 60)),
+                channel("b", "number", Map.of("address", 1000)), channel("c", "number", Map.of("address", 2000)),
+                channel("d", "number", Map.of("address", 3000)));
+        Poll a = pollAt(h, 1);
+        a.callback().handle(registers(a.request(), 1));
+        for (int i = 0; i < 2; i++) {
+            fail(pollAt(h, 1000), new ModbusSlaveIOException());
+            fail(pollAt(h, 2000), new ModbusSlaveIOException());
+            fail(pollAt(h, 3000), new ModbusSlaveIOException());
+        }
+        assertTrue(h.oneTimePolls.isEmpty());
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void goesOfflineAfterThreeFailuresIfNothingAnsweredYet() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 1000)), channel("c", "number", Map.of("address", 2000)),
+                channel("d", "number", Map.of("address", 3000)));
+        fail(pollAt(h, 1), new ModbusSlaveIOException());
+        fail(pollAt(h, 1000), new ModbusSlaveIOException());
+        assertEquals(ThingStatus.UNKNOWN, h.getThing().getStatus());
+        fail(pollAt(h, 2000), new ModbusSlaveIOException());
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+        assertTrue(h.oneTimePolls.isEmpty());
     }
 
     @Test
