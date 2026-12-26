@@ -214,6 +214,14 @@ The numbers count from the start of the Thing.
 
 The Thing properties `blocks`, `requestsPerMinute` and `splitPoints` show how the channels were grouped into read requests.
 
+### When the Thing Goes OFFLINE
+
+After 3 failed reads in a row, of any blocks and without an answer in between, the binding reads the smallest block that answered before.
+If that fails too, the Thing goes `OFFLINE` at once, without waiting for blocks that are read rarely.
+If it answers, only some blocks fail and the Thing stays `ONLINE` with a description of how many.
+Blocks that never answered do not count once another block has answered, because some devices stay silent for registers they do not have.
+The first answer brings the Thing back `ONLINE`, and blocks that were not read in between are read at once.
+
 ## Full Example
 
 ### Thing File
