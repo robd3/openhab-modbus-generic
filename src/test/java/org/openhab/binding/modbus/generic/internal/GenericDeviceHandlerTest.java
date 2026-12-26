@@ -86,6 +86,8 @@ class GenericDeviceHandlerTest {
 
     private static final ThingUID THING_UID = new ThingUID(GenericBindingConstants.THING_TYPE_GENERIC, "test");
     private static final long TIMEOUT_MS = 5000;
+    /** Longer than the handler waits for more link changes. */
+    private static final long REPLAN_MS = 2500;
 
     record Poll(ModbusReadRequestBlueprint request, ModbusReadCallback callback,
             ModbusFailureCallback<ModbusReadRequestBlueprint> failure) {
@@ -112,7 +114,7 @@ class GenericDeviceHandlerTest {
         final List<Poll> unregistered = new CopyOnWriteArrayList<>();
         final List<Poll> oneTimePolls = new CopyOnWriteArrayList<>();
         final List<Write> writes = new CopyOnWriteArrayList<>();
-        private final Map<PollTask, Poll> tasks = new ConcurrentHashMap<>();
+        final Map<PollTask, Poll> tasks = new ConcurrentHashMap<>();
 
         RecordingHandler(Thing thing) {
             super(thing);
@@ -127,6 +129,7 @@ class GenericDeviceHandlerTest {
         public PollTask registerRegularPoll(ModbusReadRequestBlueprint request, long pollPeriodMillis,
                 long initialDelayMillis, ModbusReadCallback resultCallback,
                 ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
+            assertTrue(initialDelayMillis > 0, "core can drop a poll that starts at once");
             Poll poll = new Poll(request, resultCallback, failureCallback);
             polls.add(poll);
             PollTask task = mock(PollTask.class);
@@ -915,25 +918,83 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 5)));
         h.dispose();
         h.modbusInitialize();
-        h.channelLinked(new ChannelUID(THING_UID, "a"));
 
-        waitFor(() -> h.unregistered.size() == 2 && !h.polls.isEmpty());
+        assertEquals(1, h.unregistered.size());
         assertEquals(1, h.polls.size());
     }
 
+    /** Saving an items file reports every link of the file as removed and added. */
     @Test
-    void replanStopsAllPollsWhenABlockNameIsUsedWithTwoIntervals() {
-        RecordingHandler h = start(Map.of(),
-                channel("fast", "number", Map.of("address", 10, "block", "x", "scanInterval", 5)),
-                channel("slow", "number", Map.of("address", 11, "block", "x", "scanInterval", 60)));
+    void sameLinksKeepThePollsRunning() throws InterruptedException {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 100)));
         List<Poll> before = List.copyOf(h.polls);
         assertEquals(2, before.size());
 
-        h.channelLinked(new ChannelUID(THING_UID, "fast"));
+        for (String id : List.of("a", "b")) {
+            h.channelUnlinked(new ChannelUID(THING_UID, id));
+            h.channelLinked(new ChannelUID(THING_UID, id));
+        }
+        Thread.sleep(REPLAN_MS);
 
-        waitFor(() -> h.polls.size() >= 2 && !h.unregistered.isEmpty() && !h.polls.contains(before.getLast()));
-        assertTrue(h.unregistered.containsAll(before));
-        assertEquals(2, h.polls.size());
+        assertEquals(before, h.polls);
+        assertTrue(h.unregistered.isEmpty());
+        Poll poll = before.getFirst();
+        poll.callback().handle(registers(poll.request(), 7));
+        verifyPosted("a", 7, 1);
+    }
+
+    @Test
+    void unlinkingStopsOnlyThePollOfTheChannel() {
+        // one block name with two intervals makes two blocks
+        Thing thing = thing(Map.of(), channel("a", "number", Map.of("address", 1, "block", "x", "scanInterval", 5)),
+                channel("b", "number", Map.of("address", 2, "block", "x", "scanInterval", 60)),
+                timestamp("b-error", "b", "read-error"));
+        RecordingHandler h = new RecordingHandler(thing) {
+            @Override
+            public boolean unregisterRegularPoll(PollTask task) {
+                Poll poll = tasks.get(task);
+                // a request that is being sent is interrupted
+                if (poll != null) {
+                    fail(poll, new ModbusSlaveIOException());
+                }
+                return super.unregisterRegularPoll(task);
+            }
+        };
+        handler = h;
+        ChannelUID a = new ChannelUID(THING_UID, "a");
+        ChannelUID b = new ChannelUID(THING_UID, "b");
+        when(callback.isChannelLinked(any())).thenReturn(true);
+        connect(h);
+        List<Poll> before = List.copyOf(h.polls);
+
+        when(callback.isChannelLinked(any())).thenReturn(false);
+        when(callback.isChannelLinked(a)).thenReturn(true);
+        h.channelUnlinked(b);
+
+        waitFor(() -> !h.unregistered.isEmpty());
+        assertEquals(List.of(2), h.unregistered.stream().map(p -> p.request().getReference()).toList());
+        assertEquals(1, h.polls.size());
+        assertTrue(before.contains(h.polls.getFirst()));
+        verifyStamped("b-error", 0);
+    }
+
+    @Test
+    void newItemGetsTheLastValue() throws InterruptedException {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)));
+        ChannelUID a = new ChannelUID(THING_UID, "a");
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 7));
+        h.channelLinked(a);
+        verify(callback, timeout(TIMEOUT_MS).times(2)).stateUpdated(eq(a), eq(new DecimalType(7)));
+
+        // the value of a channel without links gets old
+        when(callback.isChannelLinked(a)).thenReturn(false);
+        h.channelUnlinked(a);
+        when(callback.isChannelLinked(a)).thenReturn(true);
+        h.channelLinked(a);
+        Thread.sleep(REPLAN_MS);
+        verifyPosted("a", 7, 2);
     }
 
     @Test
