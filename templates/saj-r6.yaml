@@ -1,0 +1,637 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# SAJ R6 three-phase solar inverters, Modbus TCP (R6 series) or Modbus RTU on RS485, unit id 1
+# Registers from the SAJ document "Modbus communication protocol R5/R6/C6" (2022, v7.2) as decoded by
+# saj-modbus (https://github.com/wimb0/saj-modbus, MIT License, Copyright (c) 2026 wimb0), converted to this format.
+# Holding registers, protocol addresses (addressing 0), 32-bit values high word first. Read only.
+# The R6 3-15K and the R6 17-50K use different register maps: keep the Thing for your model, delete the other.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:saj-r6-3-15k:
+    bridge: modbus:tcp:saj
+    label: SAJ R6 3-15K
+    config:
+      slave: 1
+      addressing: 0
+      scanInterval: 10
+      maxGap: 10
+      maxBlockRegisters: 100
+    channels:
+      device-type:
+        type: generic-number
+        label: "Device type"
+        config: { inputType: "holding", address: 36608, dataType: "uint16", scanInterval: 3600 }
+      rated-power:
+        type: generic-number
+        label: "Rated power"
+        config: { inputType: "holding", address: 36609, dataType: "uint16", unitOfMeasurement: "W", scanInterval: 3600 }
+      serial-number:
+        type: generic-string
+        label: "Serial number"
+        config: { inputType: "holding", address: 36611, dataType: "string", count: 10, scanInterval: 3600 }
+      working-mode:
+        type: generic-number
+        label: "Working mode"
+        config: { inputType: "holding", address: 16388, dataType: "uint16", options: "0=Initialize,1=Waiting,2=Operate,3=Off-grid,4=Grid with load,5=Fault,6=Upgrade,7=Debug,8=Auto-check,9=Reset" }
+      error-count:
+        type: generic-number
+        label: "Error count"
+        config: { inputType: "holding", address: 16399, dataType: "uint16" }
+      heatsink-temperature:
+        type: generic-number
+        label: "Heatsink temperature"
+        config: { inputType: "holding", address: 16400, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      ambient-temperature:
+        type: generic-number
+        label: "Ambient temperature"
+        config: { inputType: "holding", address: 16401, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      leakage-current:
+        type: generic-number
+        label: "Leakage current"
+        config: { inputType: "holding", address: 16402, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-voltage-l1:
+        type: generic-number
+        label: "Grid voltage L1"
+        config: { inputType: "holding", address: 16433, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l1:
+        type: generic-number
+        label: "Grid current L1"
+        config: { inputType: "holding", address: 16434, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l1:
+        type: generic-number
+        label: "Grid frequency L1"
+        config: { inputType: "holding", address: 16435, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l1:
+        type: generic-number
+        label: "Grid DC injection current L1"
+        config: { inputType: "holding", address: 16436, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l1:
+        type: generic-number
+        label: "Grid power L1"
+        config: { inputType: "holding", address: 16437, dataType: "int16", unitOfMeasurement: "W" }
+      grid-power-factor-l1:
+        type: generic-number
+        label: "Grid power factor L1"
+        config: { inputType: "holding", address: 16439, dataType: "int16", scale: 0.001 }
+      grid-voltage-l2:
+        type: generic-number
+        label: "Grid voltage L2"
+        config: { inputType: "holding", address: 16440, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l2:
+        type: generic-number
+        label: "Grid current L2"
+        config: { inputType: "holding", address: 16441, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l2:
+        type: generic-number
+        label: "Grid frequency L2"
+        config: { inputType: "holding", address: 16442, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l2:
+        type: generic-number
+        label: "Grid DC injection current L2"
+        config: { inputType: "holding", address: 16443, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l2:
+        type: generic-number
+        label: "Grid power L2"
+        config: { inputType: "holding", address: 16444, dataType: "int16", unitOfMeasurement: "W" }
+      grid-power-factor-l2:
+        type: generic-number
+        label: "Grid power factor L2"
+        config: { inputType: "holding", address: 16446, dataType: "int16", scale: 0.001 }
+      grid-voltage-l3:
+        type: generic-number
+        label: "Grid voltage L3"
+        config: { inputType: "holding", address: 16447, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l3:
+        type: generic-number
+        label: "Grid current L3"
+        config: { inputType: "holding", address: 16448, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l3:
+        type: generic-number
+        label: "Grid frequency L3"
+        config: { inputType: "holding", address: 16449, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l3:
+        type: generic-number
+        label: "Grid DC injection current L3"
+        config: { inputType: "holding", address: 16450, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l3:
+        type: generic-number
+        label: "Grid power L3"
+        config: { inputType: "holding", address: 16451, dataType: "int16", unitOfMeasurement: "W" }
+      grid-power-factor-l3:
+        type: generic-number
+        label: "Grid power factor L3"
+        config: { inputType: "holding", address: 16453, dataType: "int16", scale: 0.001 }
+      pv1-voltage:
+        type: generic-number
+        label: "PV1 voltage"
+        config: { inputType: "holding", address: 16497, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv1-current:
+        type: generic-number
+        label: "PV1 current"
+        config: { inputType: "holding", address: 16498, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv1-power:
+        type: generic-number
+        label: "PV1 power"
+        config: { inputType: "holding", address: 16499, dataType: "uint16", unitOfMeasurement: "W" }
+      pv2-voltage:
+        type: generic-number
+        label: "PV2 voltage"
+        config: { inputType: "holding", address: 16500, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv2-current:
+        type: generic-number
+        label: "PV2 current"
+        config: { inputType: "holding", address: 16501, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv2-power:
+        type: generic-number
+        label: "PV2 power"
+        config: { inputType: "holding", address: 16502, dataType: "uint16", unitOfMeasurement: "W" }
+      pv3-voltage:
+        type: generic-number
+        label: "PV3 voltage"
+        config: { inputType: "holding", address: 16503, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv3-current:
+        type: generic-number
+        label: "PV3 current"
+        config: { inputType: "holding", address: 16504, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv3-power:
+        type: generic-number
+        label: "PV3 power"
+        config: { inputType: "holding", address: 16505, dataType: "uint16", unitOfMeasurement: "W" }
+      pv4-voltage:
+        type: generic-number
+        label: "PV4 voltage"
+        config: { inputType: "holding", address: 16506, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv4-current:
+        type: generic-number
+        label: "PV4 current"
+        config: { inputType: "holding", address: 16507, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv4-power:
+        type: generic-number
+        label: "PV4 power"
+        config: { inputType: "holding", address: 16508, dataType: "uint16", unitOfMeasurement: "W" }
+      on-grid-output-voltage-l1:
+        type: generic-number
+        label: "On-grid output voltage L1"
+        config: { inputType: "holding", address: 16525, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      on-grid-output-current-l1:
+        type: generic-number
+        label: "On-grid output current L1"
+        config: { inputType: "holding", address: 16526, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      on-grid-output-frequency-l1:
+        type: generic-number
+        label: "On-grid output frequency L1"
+        config: { inputType: "holding", address: 16527, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      on-grid-output-power-l1:
+        type: generic-number
+        label: "On-grid output power L1"
+        config: { inputType: "holding", address: 16528, dataType: "uint16", unitOfMeasurement: "W" }
+      on-grid-output-voltage-l2:
+        type: generic-number
+        label: "On-grid output voltage L2"
+        config: { inputType: "holding", address: 16529, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      on-grid-output-power-l2:
+        type: generic-number
+        label: "On-grid output power L2"
+        config: { inputType: "holding", address: 16530, dataType: "uint16", unitOfMeasurement: "W" }
+      on-grid-output-voltage-l3:
+        type: generic-number
+        label: "On-grid output voltage L3"
+        config: { inputType: "holding", address: 16531, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      on-grid-output-power-l3:
+        type: generic-number
+        label: "On-grid output power L3"
+        config: { inputType: "holding", address: 16532, dataType: "uint16", unitOfMeasurement: "W" }
+      pv-to-load-power:
+        type: generic-number
+        label: "PV power to loads"
+        config: { inputType: "holding", address: 16537, dataType: "int16", unitOfMeasurement: "W" }
+      grid-to-load-power:
+        type: generic-number
+        label: "Grid power to loads"
+        config: { inputType: "holding", address: 16538, dataType: "int16", unitOfMeasurement: "W" }
+      pv-feed-in-power:
+        type: generic-number
+        label: "PV feed-in power"
+        config: { inputType: "holding", address: 16539, dataType: "int16", unitOfMeasurement: "W" }
+      load-power:
+        type: generic-number
+        label: "Total load power"
+        config: { inputType: "holding", address: 16544, dataType: "int16", unitOfMeasurement: "W" }
+      pv-power:
+        type: generic-number
+        label: "Total PV power"
+        config: { inputType: "holding", address: 16549, dataType: "int16", unitOfMeasurement: "W" }
+      grid-power:
+        type: generic-number
+        label: "Total grid power"
+        config: { inputType: "holding", address: 16551, dataType: "int16", unitOfMeasurement: "W" }
+      inverter-power:
+        type: generic-number
+        label: "Total inverter power"
+        config: { inputType: "holding", address: 16553, dataType: "int16", unitOfMeasurement: "W" }
+      system-grid-power:
+        type: generic-number
+        label: "System grid power"
+        config: { inputType: "holding", address: 16557, dataType: "int16", unitOfMeasurement: "W" }
+      hours-today:
+        type: generic-number
+        label: "Operating hours today"
+        config: { inputType: "holding", address: 16572, dataType: "uint16", scale: 0.1, unitOfMeasurement: "h", scanInterval: 60 }
+      hours-total:
+        type: generic-number
+        label: "Total operating hours"
+        config: { inputType: "holding", address: 16573, dataType: "uint32", scale: 0.1, unitOfMeasurement: "h", scanInterval: 60 }
+      pv-energy-today:
+        type: generic-number
+        label: "PV energy today"
+        config: { inputType: "holding", address: 16575, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv-energy-month:
+        type: generic-number
+        label: "PV energy this month"
+        config: { inputType: "holding", address: 16577, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv-energy-year:
+        type: generic-number
+        label: "PV energy this year"
+        config: { inputType: "holding", address: 16579, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      pv-energy-total:
+        type: generic-number
+        label: "PV energy total"
+        config: { inputType: "holding", address: 16581, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      inverter-energy-today:
+        type: generic-number
+        label: "Inverter energy today"
+        config: { inputType: "holding", address: 16599, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      inverter-energy-month:
+        type: generic-number
+        label: "Inverter energy this month"
+        config: { inputType: "holding", address: 16601, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      inverter-energy-year:
+        type: generic-number
+        label: "Inverter energy this year"
+        config: { inputType: "holding", address: 16603, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      inverter-energy-total:
+        type: generic-number
+        label: "Inverter energy total"
+        config: { inputType: "holding", address: 16605, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      load-energy-today:
+        type: generic-number
+        label: "Load energy today"
+        config: { inputType: "holding", address: 16607, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      load-energy-month:
+        type: generic-number
+        label: "Load energy this month"
+        config: { inputType: "holding", address: 16609, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      load-energy-year:
+        type: generic-number
+        label: "Load energy this year"
+        config: { inputType: "holding", address: 16611, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      load-energy-total:
+        type: generic-number
+        label: "Load energy total"
+        config: { inputType: "holding", address: 16613, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      sell-energy-today:
+        type: generic-number
+        label: "Sold energy today"
+        config: { inputType: "holding", address: 16623, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      sell-energy-month:
+        type: generic-number
+        label: "Sold energy this month"
+        config: { inputType: "holding", address: 16625, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      sell-energy-year:
+        type: generic-number
+        label: "Sold energy this year"
+        config: { inputType: "holding", address: 16627, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      sell-energy-total:
+        type: generic-number
+        label: "Sold energy total"
+        config: { inputType: "holding", address: 16629, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      feed-in-energy-today:
+        type: generic-number
+        label: "Feed-in energy today"
+        config: { inputType: "holding", address: 16631, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      feed-in-energy-month:
+        type: generic-number
+        label: "Feed-in energy this month"
+        config: { inputType: "holding", address: 16633, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      feed-in-energy-year:
+        type: generic-number
+        label: "Feed-in energy this year"
+        config: { inputType: "holding", address: 16635, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      feed-in-energy-total:
+        type: generic-number
+        label: "Feed-in energy total"
+        config: { inputType: "holding", address: 16637, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+  modbus:generic:saj-r6-17-50k:
+    bridge: modbus:tcp:saj
+    label: SAJ R6 17-50K
+    config:
+      slave: 1
+      addressing: 0
+      scanInterval: 10
+      maxGap: 10
+      maxBlockRegisters: 100
+    channels:
+      device-type:
+        type: generic-number
+        label: "Device type"
+        config: { inputType: "holding", address: 36608, dataType: "uint16", scanInterval: 3600 }
+      rated-power:
+        type: generic-number
+        label: "Rated power"
+        config: { inputType: "holding", address: 36609, dataType: "uint16", unitOfMeasurement: "W", scanInterval: 3600 }
+      serial-number:
+        type: generic-string
+        label: "Serial number"
+        config: { inputType: "holding", address: 36611, dataType: "string", count: 10, scanInterval: 3600 }
+      energy-total:
+        type: generic-number
+        label: "Total energy"
+        config: { inputType: "holding", address: 24580, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      energy-year:
+        type: generic-number
+        label: "Energy this year"
+        config: { inputType: "holding", address: 24582, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      energy-month:
+        type: generic-number
+        label: "Energy this month"
+        config: { inputType: "holding", address: 24584, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      energy-today:
+        type: generic-number
+        label: "Energy today"
+        config: { inputType: "holding", address: 24586, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      hours-total:
+        type: generic-number
+        label: "Total operating hours"
+        config: { inputType: "holding", address: 24588, dataType: "uint32", scale: 0.1, unitOfMeasurement: "h", scanInterval: 60 }
+      hours-today:
+        type: generic-number
+        label: "Operating hours today"
+        config: { inputType: "holding", address: 24590, dataType: "uint16", scale: 0.1, unitOfMeasurement: "h", scanInterval: 60 }
+      error-count:
+        type: generic-number
+        label: "Error count"
+        config: { inputType: "holding", address: 24591, dataType: "uint16" }
+      working-mode:
+        type: generic-number
+        label: "Working mode"
+        config: { inputType: "holding", address: 24595, dataType: "uint16", options: "0=Not connected,1=Waiting,2=Normal,3=Error,4=Upgrading" }
+      energy-current-connection:
+        type: generic-number
+        label: "Energy since grid connection"
+        config: { inputType: "holding", address: 24603, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+      power:
+        type: generic-number
+        label: "Active power"
+        config: { inputType: "holding", address: 24605, dataType: "uint32", unitOfMeasurement: "W" }
+      reactive-power:
+        type: generic-number
+        label: "Reactive power"
+        config: { inputType: "holding", address: 24607, dataType: "int16", unitOfMeasurement: "var" }
+      reactive-power-2:
+        type: generic-number
+        label: "Reactive power (second register)"
+        config: { inputType: "holding", address: 24608, dataType: "int16", unitOfMeasurement: "var" }
+      power-factor:
+        type: generic-number
+        label: "Power factor"
+        config: { inputType: "holding", address: 24609, dataType: "int16", scale: 0.001 }
+      grid-voltage-l1:
+        type: generic-number
+        label: "Grid voltage L1"
+        config: { inputType: "holding", address: 24610, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l1:
+        type: generic-number
+        label: "Grid current L1"
+        config: { inputType: "holding", address: 24611, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l1:
+        type: generic-number
+        label: "Grid frequency L1"
+        config: { inputType: "holding", address: 24612, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l1:
+        type: generic-number
+        label: "Grid DC injection current L1"
+        config: { inputType: "holding", address: 24613, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l1:
+        type: generic-number
+        label: "Grid power L1"
+        config: { inputType: "holding", address: 24614, dataType: "uint16", unitOfMeasurement: "W" }
+      grid-power-factor-l1:
+        type: generic-number
+        label: "Grid power factor L1"
+        config: { inputType: "holding", address: 24615, dataType: "int16", scale: 0.001 }
+      grid-voltage-l2:
+        type: generic-number
+        label: "Grid voltage L2"
+        config: { inputType: "holding", address: 24616, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l2:
+        type: generic-number
+        label: "Grid current L2"
+        config: { inputType: "holding", address: 24617, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l2:
+        type: generic-number
+        label: "Grid frequency L2"
+        config: { inputType: "holding", address: 24618, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l2:
+        type: generic-number
+        label: "Grid DC injection current L2"
+        config: { inputType: "holding", address: 24619, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l2:
+        type: generic-number
+        label: "Grid power L2"
+        config: { inputType: "holding", address: 24620, dataType: "uint16", unitOfMeasurement: "W" }
+      grid-power-factor-l2:
+        type: generic-number
+        label: "Grid power factor L2"
+        config: { inputType: "holding", address: 24621, dataType: "int16", scale: 0.001 }
+      grid-voltage-l3:
+        type: generic-number
+        label: "Grid voltage L3"
+        config: { inputType: "holding", address: 24622, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      grid-current-l3:
+        type: generic-number
+        label: "Grid current L3"
+        config: { inputType: "holding", address: 24623, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      grid-frequency-l3:
+        type: generic-number
+        label: "Grid frequency L3"
+        config: { inputType: "holding", address: 24624, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      grid-dc-injection-l3:
+        type: generic-number
+        label: "Grid DC injection current L3"
+        config: { inputType: "holding", address: 24625, dataType: "int16", unitOfMeasurement: "mA" }
+      grid-power-l3:
+        type: generic-number
+        label: "Grid power L3"
+        config: { inputType: "holding", address: 24626, dataType: "uint16", unitOfMeasurement: "W" }
+      grid-power-factor-l3:
+        type: generic-number
+        label: "Grid power factor L3"
+        config: { inputType: "holding", address: 24627, dataType: "int16", scale: 0.001 }
+      neutral-earth-voltage:
+        type: generic-number
+        label: "Neutral-earth voltage"
+        config: { inputType: "holding", address: 24628, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      leakage-current:
+        type: generic-number
+        label: "Leakage current"
+        config: { inputType: "holding", address: 24629, dataType: "int16", unitOfMeasurement: "mA" }
+      bus-voltage:
+        type: generic-number
+        label: "DC bus voltage"
+        config: { inputType: "holding", address: 24630, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      inverter-temperature:
+        type: generic-number
+        label: "Inverter temperature"
+        config: { inputType: "holding", address: 24632, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      cavity-temperature:
+        type: generic-number
+        label: "Cavity temperature"
+        config: { inputType: "holding", address: 24636, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      pv-temperature:
+        type: generic-number
+        label: "PV module temperature"
+        config: { inputType: "holding", address: 24637, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      pv1-voltage:
+        type: generic-number
+        label: "PV1 voltage"
+        config: { inputType: "holding", address: 24645, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv1-current:
+        type: generic-number
+        label: "PV1 current"
+        config: { inputType: "holding", address: 24646, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv1-power:
+        type: generic-number
+        label: "PV1 power"
+        config: { inputType: "holding", address: 24647, dataType: "uint16", unitOfMeasurement: "W" }
+      pv2-voltage:
+        type: generic-number
+        label: "PV2 voltage"
+        config: { inputType: "holding", address: 24648, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv2-current:
+        type: generic-number
+        label: "PV2 current"
+        config: { inputType: "holding", address: 24649, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv2-power:
+        type: generic-number
+        label: "PV2 power"
+        config: { inputType: "holding", address: 24650, dataType: "uint16", unitOfMeasurement: "W" }
+      pv3-voltage:
+        type: generic-number
+        label: "PV3 voltage"
+        config: { inputType: "holding", address: 24651, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv3-current:
+        type: generic-number
+        label: "PV3 current"
+        config: { inputType: "holding", address: 24652, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv3-power:
+        type: generic-number
+        label: "PV3 power"
+        config: { inputType: "holding", address: 24653, dataType: "uint16", unitOfMeasurement: "W" }
+      pv4-voltage:
+        type: generic-number
+        label: "PV4 voltage"
+        config: { inputType: "holding", address: 24654, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv4-current:
+        type: generic-number
+        label: "PV4 current"
+        config: { inputType: "holding", address: 24655, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv4-power:
+        type: generic-number
+        label: "PV4 power"
+        config: { inputType: "holding", address: 24656, dataType: "uint16", unitOfMeasurement: "W" }
+      pv5-voltage:
+        type: generic-number
+        label: "PV5 voltage"
+        config: { inputType: "holding", address: 24657, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv5-current:
+        type: generic-number
+        label: "PV5 current"
+        config: { inputType: "holding", address: 24658, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv5-power:
+        type: generic-number
+        label: "PV5 power"
+        config: { inputType: "holding", address: 24659, dataType: "uint16", unitOfMeasurement: "W" }
+      pv6-voltage:
+        type: generic-number
+        label: "PV6 voltage"
+        config: { inputType: "holding", address: 24660, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv6-current:
+        type: generic-number
+        label: "PV6 current"
+        config: { inputType: "holding", address: 24661, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv6-power:
+        type: generic-number
+        label: "PV6 power"
+        config: { inputType: "holding", address: 24662, dataType: "uint16", unitOfMeasurement: "W" }
+      pv7-voltage:
+        type: generic-number
+        label: "PV7 voltage"
+        config: { inputType: "holding", address: 24675, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv7-current:
+        type: generic-number
+        label: "PV7 current"
+        config: { inputType: "holding", address: 24676, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv7-power:
+        type: generic-number
+        label: "PV7 power"
+        config: { inputType: "holding", address: 24677, dataType: "uint16", unitOfMeasurement: "W" }
+      pv8-voltage:
+        type: generic-number
+        label: "PV8 voltage"
+        config: { inputType: "holding", address: 24678, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv8-current:
+        type: generic-number
+        label: "PV8 current"
+        config: { inputType: "holding", address: 24679, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv8-power:
+        type: generic-number
+        label: "PV8 power"
+        config: { inputType: "holding", address: 24680, dataType: "uint16", unitOfMeasurement: "W" }
+      pv9-voltage:
+        type: generic-number
+        label: "PV9 voltage"
+        config: { inputType: "holding", address: 24681, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv9-current:
+        type: generic-number
+        label: "PV9 current"
+        config: { inputType: "holding", address: 24682, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv9-power:
+        type: generic-number
+        label: "PV9 power"
+        config: { inputType: "holding", address: 24683, dataType: "uint16", unitOfMeasurement: "W" }
+      pv10-voltage:
+        type: generic-number
+        label: "PV10 voltage"
+        config: { inputType: "holding", address: 24684, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv10-current:
+        type: generic-number
+        label: "PV10 current"
+        config: { inputType: "holding", address: 24685, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv10-power:
+        type: generic-number
+        label: "PV10 power"
+        config: { inputType: "holding", address: 24686, dataType: "uint16", unitOfMeasurement: "W" }
+      pv11-voltage:
+        type: generic-number
+        label: "PV11 voltage"
+        config: { inputType: "holding", address: 24687, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv11-current:
+        type: generic-number
+        label: "PV11 current"
+        config: { inputType: "holding", address: 24688, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv11-power:
+        type: generic-number
+        label: "PV11 power"
+        config: { inputType: "holding", address: 24689, dataType: "uint16", unitOfMeasurement: "W" }
+      pv12-voltage:
+        type: generic-number
+        label: "PV12 voltage"
+        config: { inputType: "holding", address: 24690, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      pv12-current:
+        type: generic-number
+        label: "PV12 current"
+        config: { inputType: "holding", address: 24691, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      pv12-power:
+        type: generic-number
+        label: "PV12 power"
+        config: { inputType: "holding", address: 24692, dataType: "uint16", unitOfMeasurement: "W" }

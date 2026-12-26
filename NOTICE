@@ -17,3 +17,7 @@ https://github.com/openhab/openhab-addons
 templates/marstek-venus-e-gen3.yaml uses register details from
 marstek_venus_modbus (https://github.com/ViperRNMC/marstek_venus_modbus)
 * License: MIT License, Copyright (c) 2025 Viper
+
+templates/saj-r6.yaml uses register details from
+saj-modbus (https://github.com/wimb0/saj-modbus)
+* License: MIT License, Copyright (c) 2026 wimb0
