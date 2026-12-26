@@ -1160,6 +1160,34 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void readsTheBlocksAgainWhenTheDeviceIsBack() {
+        RecordingHandler h = start(Map.of(), channel("fast", "number", Map.of("address", 1)),
+                channel("slow", "number", Map.of("inputType", "input", "address", 1, "scanInterval", 3600)));
+        Poll fast = h.polls.stream()
+                .filter(p -> p.request().getFunctionCode() == ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS)
+                .findFirst().orElseThrow();
+        Poll slow = h.polls.stream().filter(p -> p != fast).findFirst().orElseThrow();
+        fast.callback().handle(registers(fast.request(), 1));
+        slow.callback().handle(registers(slow.request(), 2));
+        for (int i = 0; i < 3; i++) {
+            fail(fast, new ModbusSlaveIOException());
+            fail(slow, new ModbusSlaveIOException());
+        }
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "slow")), eq(UnDefType.UNDEF));
+        assertTrue(h.oneTimePolls.isEmpty());
+
+        fast.callback().handle(registers(fast.request(), 1));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        assertEquals(1, h.oneTimePolls.size());
+        Poll again = h.oneTimePolls.getFirst();
+        assertEquals(slow.request().getFunctionCode(), again.request().getFunctionCode());
+        again.callback().handle(registers(again.request(), 3));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "slow")), eq(new DecimalType(3)));
+        assertEquals(1, h.oneTimePolls.size());
+    }
+
+    @Test
     void deviceThatDoesNotAnswerItsGatewayKeepsItsBlocks() {
         ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
         when(error.getExceptionCode())
