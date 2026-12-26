@@ -246,7 +246,8 @@
 			<advanced>true</advanced>
 			<label>Options</label>
 			<description>Values with a meaning, e.g. 1=Standby,3=Comfort, after scale and offset. The UI shows the labels,
-				the state stays the number. Commands may only write these values. Empty means any value.</description>
+				the
+				state stays the number. Commands may only write these values. Empty means any value.</description>
 		</parameter>
 		<parameter name="verify" type="boolean">
 			<label>Verify after Write</label>

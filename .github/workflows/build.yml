@@ -1,0 +1,70 @@
+# Builds the binding inside a current openhab-addons checkout, the way the openHAB CI does:
+# code style (spotless), default translations, compile, tests and static analysis (SAT).
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE: openhab-addons/bundles/org.openhab.binding.modbus.generic
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          path: generic
+
+      - name: Check out openhab-addons (poms only)
+        uses: actions/checkout@v4
+        with:
+          repository: openhab/openhab-addons
+          ref: main
+          path: openhab-addons
+          sparse-checkout: |
+            /pom.xml
+            /bundles/pom.xml
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Copy the binding into openhab-addons
+        run: |
+          mkdir -p "$BUNDLE"
+          cp -r generic/pom.xml generic/src generic/README.md generic/NOTICE "$BUNDLE"/
+
+      - name: Code style (spotless)
+        working-directory: ${{ env.BUNDLE }}
+        run: mvn -B spotless:check
+
+      - name: Default translations are up to date
+        working-directory: ${{ env.BUNDLE }}
+        run: |
+          mvn -B i18n:generate-default-translations
+          diff -u ../../../generic/src/main/resources/OH-INF/i18n/generic.properties src/main/resources/OH-INF/i18n/generic.properties
+
+      - name: Build, tests and static analysis
+        working-directory: ${{ env.BUNDLE }}
+        run: mvn -B clean verify
+
+      - name: Static analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sat-report
+          path: ${{ env.BUNDLE }}/target/code-analysis/
+          if-no-files-found: ignore
+
+      - name: Templates match the schema
+        run: |
+          pip install --quiet jsonschema pyyaml
+          python3 generic/schema/validate.py
