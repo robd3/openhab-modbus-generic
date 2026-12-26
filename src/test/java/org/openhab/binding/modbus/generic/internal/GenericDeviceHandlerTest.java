@@ -461,7 +461,7 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
-    void optionsLabelValuesAndLimitCommands() {
+    void optionsKeepTheNumberAndLimitCommands() {
         String options = "1=Standby, 3=Comfort, 4=Eco, 5";
         RecordingHandler h = start(Map.of(),
                 channel("mode", "number", Map.of("address", 1, "write", "always", "options", options)),
@@ -469,13 +469,13 @@ class GenericDeviceHandlerTest {
         Poll poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 3));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "mode")), eq(new DecimalType(3)));
-        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "text")), eq(new StringType("Comfort")));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "text")), eq(new StringType("3")));
 
         command(h, "mode", "2");
-        h.handleCommand(new ChannelUID(THING_UID, "text"), new StringType("Party"));
+        h.handleCommand(new ChannelUID(THING_UID, "text"), new StringType("Eco"));
         assertTrue(h.writes.isEmpty());
 
-        h.handleCommand(new ChannelUID(THING_UID, "text"), new StringType("eco"));
+        command(h, "mode", "4");
         command(h, "mode", "5");
         h.writes.getFirst().succeed();
         waitFor(() -> h.writes.size() == 2);

@@ -143,14 +143,11 @@ Devices often code a mode or state as a number.
 operating-mode:
   type: generic-number
   config: { address: 1500, dataType: uint16, write: on-change, options: "1=Standby,3=Comfort,4=Eco,5=DHW" }
-operating-mode-text:
-  type: generic-string
-  config: { address: 1500, dataType: uint16, options: "1=Standby,3=Comfort,4=Eco,5=DHW" }
 ```
 
-- A `generic-number` channel keeps the number as its state; the UI shows the labels, e.g. in a list to pick from.
-- A `generic-string` channel has the label as its state, or the number if it has no label.
-- Commands may only write one of the values. A `String` command can also name the label, so the string channel takes `Comfort` as a command.
+- The state stays the number; the UI shows the labels, e.g. in a list to pick from.
+- Rules should compare the number, not the label: labels are display text and may be changed or translated.
+- Commands may only write one of the values, as a number.
 - Values are compared after `scale` and `offset`. Use options only on channels without `unitOfMeasurement`, because the UI compares the labels with the state as text.
 
 ### Different Registers for State and Command
