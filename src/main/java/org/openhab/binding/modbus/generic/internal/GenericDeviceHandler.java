@@ -873,6 +873,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             refresh(p, ci);
             return;
         }
+        // the item may show the command now, so the next poll has to post the value even if it did not change
+        lastStateTime.remove(ci.uid().getId());
         if (ci.writeMode() == WriteMode.NEVER) {
             logger.debug("{}: channel is read-only, ignoring {}", channelUID, command);
             return;
@@ -912,9 +914,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                         : () -> submitWrite(p, ci, queue, write));
             }
         } catch (IllegalArgumentException | ArithmeticException e) {
-            writeErrors.incrementAndGet();
-            stamp(ci, Event.WRITE_ERROR);
             logger.warn("{}: cannot write {}: {}", channelUID, command, e.getMessage());
+            writeFailed(ci);
         }
     }
 
@@ -980,9 +981,21 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     private void notWritten(ChannelInfo ci, Exception cause) {
+        logger.debug("{}: not written: {}", ci.uid(), cause.getMessage());
+        writeFailed(ci);
+    }
+
+    /** Takes the command back from the item by posting the last known value. */
+    private void writeFailed(ChannelInfo ci) {
         writeErrors.incrementAndGet();
         stamp(ci, Event.WRITE_ERROR);
-        logger.debug("{}: not written: {}", ci.uid(), cause.getMessage());
+        String id = ci.uid().getId();
+        State state = lastState.get(id);
+        if (state != null) {
+            updateState(ci.uid(), state);
+            // a poll may have posted a newer value in the meantime
+            lastStateTime.remove(id);
+        }
     }
 
     private void scheduleVerify(Plan p, ChannelInfo ci) {

@@ -97,6 +97,7 @@ Devices often pack several values into one register, for example status flags, o
 A channel is writable if `write` is not `never`, and `inputType` is `holding` or `coil`.
 With `on-change`, the binding reads the channel just before writing and does not write a value that the device already holds.
 With `only`, the channel takes commands but never gets a state from the device.
+If a command cannot be written, the item gets the last known value of the device again.
 
 Modbus can only write complete registers.
 If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding also reads the register just before writing and keeps all other bits.

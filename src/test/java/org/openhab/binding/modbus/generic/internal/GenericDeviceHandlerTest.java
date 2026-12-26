@@ -787,6 +787,50 @@ class GenericDeviceHandlerTest {
         verify(callback, times(1)).stateUpdated(eq(new ChannelUID(THING_UID, "b")), eq(new DecimalType(1)));
     }
 
+    private void verifyPosted(String id, int value, int times) {
+        verify(callback, times(times)).stateUpdated(eq(new ChannelUID(THING_UID, id)), eq(new DecimalType(value)));
+    }
+
+    @Test
+    void failedCommandPostsTheLastValueAgain() {
+        RecordingHandler h = start(Map.of(),
+                channel("mode", "number", Map.of("address", 1, "bit", 12, "bitLength", 2, "write", "always")),
+                channel("value", "number", Map.of("address", 2, "write", "always")));
+        command(h, "mode", "5");
+        verify(callback, never()).stateUpdated(any(), any(State.class));
+
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x2000, 7));
+        command(h, "mode", "5");
+        verifyPosted("mode", 2, 2);
+
+        command(h, "mode", "3");
+        fail(h.oneTimePolls.getFirst(), new ModbusSlaveIOException());
+        verifyPosted("mode", 2, 3);
+
+        command(h, "value", "9");
+        Write write = h.writes.getFirst();
+        verifyPosted("value", 7, 1);
+        write.failure().handle(new AsyncModbusFailure<>(write.request(), new ModbusSlaveIOException()));
+        verifyPosted("value", 7, 2);
+    }
+
+    @Test
+    void firstPollAfterACommandPostsAnUnchangedValue() {
+        RecordingHandler h = start(Map.of(), channel("value", "number", Map.of("address", 1, "write", "always")),
+                channel("readOnly", "number", Map.of("address", 2)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 7, 8));
+        command(h, "value", "9");
+        h.writes.getFirst().succeed();
+        command(h, "readOnly", "9");
+        for (int i = 0; i < 2; i++) {
+            poll.callback().handle(registers(poll.request(), 7, 8));
+        }
+        verifyPosted("value", 7, 2);
+        verifyPosted("readOnly", 8, 2);
+    }
+
     @Test
     void functionsForSeveralAndTriesOfWrites() {
         RecordingHandler h = start(Map.of("writeMultiple", true, "maxTries", 3, "writeMaxTries", 1),
