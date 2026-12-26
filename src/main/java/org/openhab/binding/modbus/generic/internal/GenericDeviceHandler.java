@@ -182,8 +182,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param length number of registers, or bits for coils and discrete inputs
      * @param bits the configured part of the value, or null for the whole value
      * @param intervalMs 0 if the channel is not polled
-     */
-    /**
      * @param commandType the type that commands are written to: {@code inputType}, or holding or coil for a
      *            {@code commandAddress}
      * @param commandStart the protocol address that commands are written to
@@ -329,13 +327,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private final AtomicLong writesSkipped = new AtomicLong();
     private final AtomicLong writeErrors = new AtomicLong();
 
-    private final @Nullable GenericStateDescriptionProvider stateDescriptions;
+    private final GenericStateDescriptionProvider stateDescriptions;
 
-    public GenericDeviceHandler(Thing thing) {
-        this(thing, null);
-    }
-
-    public GenericDeviceHandler(Thing thing, @Nullable GenericStateDescriptionProvider stateDescriptions) {
+    public GenericDeviceHandler(Thing thing, GenericStateDescriptionProvider stateDescriptions) {
         super(thing);
         this.stateDescriptions = stateDescriptions;
     }
@@ -478,10 +472,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             verifyJobs.clear();
         }
         writeQueue.close();
-        GenericStateDescriptionProvider descriptions = stateDescriptions;
-        if (descriptions != null) {
-            descriptions.removeThing(thing.getUID());
-        }
+        stateDescriptions.removeThing(thing.getUID());
         lastState.clear();
         lastStateTime.clear();
         unexpected.clear();
@@ -615,12 +606,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: ignoring invalid channels: {}", thing.getUID(), newPlan.configErrors);
         }
         logger.debug("{}: {} blocks: {}", thing.getUID(), blocks.size(), blocks);
-        GenericStateDescriptionProvider descriptions = stateDescriptions;
-        if (descriptions != null) {
-            descriptions.removeThing(thing.getUID());
-            newPlan.channels.values()
-                    .forEach(ci -> descriptions.set(ci.uid(), stateDescription(ci.cfg(), ci.options())));
-        }
+        stateDescriptions.removeThing(thing.getUID());
+        newPlan.channels.values()
+                .forEach(ci -> stateDescriptions.set(ci.uid(), stateDescription(ci.cfg(), ci.options())));
         // a new or edited item has no value yet, although the channel may be polled for a long time
         newPlan.channels.values().forEach(ci -> repeatState(ci.uid()));
         // channels that are not polled get their first value

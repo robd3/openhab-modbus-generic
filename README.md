@@ -96,7 +96,7 @@ All channel types except `generic-timestamp` share these parameters:
 | `step`              | decimal |         | Commands are rounded to a multiple of `step`, counted from `minValue` or 0, in the same units. If empty, no rounding. |
 | `options`           | text    |         | Values with a meaning, e.g. `1=Standby,3=Comfort`, after `scale` and `offset`, see [Options](#options). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
-| `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone.                             |
+| `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
 
 ### Parts of a Register
 

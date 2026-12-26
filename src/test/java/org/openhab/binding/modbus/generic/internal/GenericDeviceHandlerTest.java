@@ -119,7 +119,7 @@ class GenericDeviceHandlerTest {
         final Map<PollTask, Poll> tasks = new ConcurrentHashMap<>();
 
         RecordingHandler(Thing thing) {
-            super(thing);
+            super(thing, new GenericStateDescriptionProvider());
         }
 
         @Override
