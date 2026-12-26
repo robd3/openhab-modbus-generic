@@ -10,8 +10,12 @@ Highlights:
 - parameter names follow the Home Assistant Modbus integration, so existing register lists are easy to transfer
 - automatic or manual grouping of registers into read blocks, with an individual poll interval per channel
 - adaptive splitting: if a device rejects a block (illegal data address), the block is split and the split point is remembered
-- scaling, offset, NaN value and units of measurement per channel
-- write modes `never`, `always` and `on-change` (skips writes of values the register already holds) with optional read-back
+- scaling, offset, NaN values, units of measurement, bit fields and split counters per channel
+- write modes `never`, `always`, `on-change` (skips writes of values the register already holds) and `only`, with limits, step, options, read-back and a separate command register
+- fast `OFFLINE` detection after 3 failed reads and a failed check, not delayed by rarely polled blocks
+
+The `poller` and `data` Things of the Modbus Binding remain the better choice for single registers that need transformations or a custom read/write layout.
+This binding is meant for devices with many registers, where one `poller` and one `data` Thing per value would be hard to maintain.
 
 ## Supported Things
 
@@ -20,6 +24,12 @@ Highlights:
 | `generic`  | A Modbus device whose registers are defined as channels on the Thing. |
 
 The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds the connection settings (host, port, baud rate, parity, ...).
+
+## Discovery
+
+There is no discovery: a Modbus device does not tell which registers it has.
+Create the Thing in a file or in the UI, or start from a [device template](#device-templates).
+With `expect`, a template checks after the start that it fits the connected device, e.g. by its model number, and the Thing status reports a mismatch.
 
 ## Thing Configuration
 
@@ -75,7 +85,7 @@ All channel types except `generic-timestamp` share these parameters:
 | `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                            |
 | `commandOn`         | decimal |         | Raw value written for `ON`. If empty, `1`.                                                                                       |
 | `commandOff`        | decimal |         | Raw value written for `OFF`. If empty, `0`.                                                                                      |
-| `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set, otherwise every value except `0`. |
+| `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set and there is no `commandAddress`, otherwise every value except `0`. |
 | `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
 | `commandAddress`    | integer |         | Address that commands are written to, if it differs from `address`, see [Different Registers for State and Command](#different-registers-for-state-and-command). |
@@ -120,7 +130,7 @@ A `nanValue` is compared with both registers together, e.g. `0x80008000`.
 
 ### Writing
 
-A channel is writable if `write` is not `never`, and `inputType` is `holding` or `coil`.
+A channel is writable if `write` is not `never`, and `inputType` is `holding` or `coil`, or if it has a [`commandAddress`](#different-registers-for-state-and-command).
 With `on-change`, the binding reads the channel just before writing and does not write a value that the device already holds.
 With `only`, the channel takes commands but never gets a state from the device.
 If a command cannot be written, the item gets the last known value of the device again.
@@ -196,8 +206,8 @@ outdoor-temperature:
   config: { inputType: input, address: 506, dataType: int16, scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", expectAvailable: true }
 ```
 
-Templates are in [templates/](templates/); [Writing a Device Template](docs/writing-templates.md) explains how to make one, and `schema/template.schema.json` lets editors and `schema/validate.py` check it.
-A configuration of the Home Assistant Modbus integration can be converted into a template with [Porting a Home Assistant Modbus Configuration](docs/home-assistant-modbus.md).
+Templates for several devices are in the [project repository](https://github.com/robd3/openhab-modbus-generic/tree/main/templates); [Writing a Device Template](https://github.com/robd3/openhab-modbus-generic/blob/main/docs/writing-templates.md) explains how to make one, and a [JSON schema](https://github.com/robd3/openhab-modbus-generic/blob/main/schema/template.schema.json) lets editors check it.
+A configuration of the Home Assistant Modbus integration can be converted into a template with [Porting a Home Assistant Modbus Configuration](https://github.com/robd3/openhab-modbus-generic/blob/main/docs/home-assistant-modbus.md).
 
 ### Statistics
 
