@@ -446,6 +446,27 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void commandThatIsNotWrittenRestoresTheLastState() {
+        RecordingHandler h = start(Map.of(),
+                channel("mode", "number", Map.of("address", 10, "bit", 12, "bitLength", 2, "write", "always")),
+                channel("power", "number", Map.of("address", 11, "write", "always")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x1000, 7));
+        ChannelUID mode = new ChannelUID(THING_UID, "mode");
+        ChannelUID power = new ChannelUID(THING_UID, "power");
+        verify(callback).stateUpdated(eq(mode), eq(new DecimalType(1)));
+        verify(callback).stateUpdated(eq(power), eq(new DecimalType(7)));
+
+        command(h, "mode", "5");
+        verify(callback, times(2)).stateUpdated(eq(mode), eq(new DecimalType(1)));
+
+        command(h, "power", "9");
+        h.writes.getFirst().failure().handle(new AsyncModbusFailure<>(h.writes.getFirst().request(),
+                new ModbusSlaveIOException()));
+        verify(callback, times(2)).stateUpdated(eq(power), eq(new DecimalType(7)));
+    }
+
+    @Test
     void failedReadWritesNothingAndLetsTheNextWritePass() {
         RecordingHandler h = start(Map.of(),
                 channel("bit", "switch", Map.of("address", 10, "bit", 0, "write", "always")),

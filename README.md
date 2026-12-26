@@ -90,6 +90,7 @@ With `on-change`, the binding reads the channel just before writing and does not
 Modbus can only write complete registers.
 If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding also reads the register just before writing and keeps all other bits.
 If that read fails, nothing is written.
+If a command is not written, because it does not fit the channel or the request failed, the channel shows the last value read from the device again.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
 

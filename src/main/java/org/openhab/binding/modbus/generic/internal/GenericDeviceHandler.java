@@ -828,6 +828,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         } catch (IllegalArgumentException | ArithmeticException e) {
             writeErrors.incrementAndGet();
             logger.warn("{}: cannot write {}: {}", channelUID, command, e.getMessage());
+            restoreState(ci);
         }
     }
 
@@ -848,6 +849,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 writeErrors.incrementAndGet();
                 logger.debug("{}: not written, unexpected answer: {}", ci.uid(), e.getMessage());
                 queue.next();
+                restoreState(ci);
                 return;
             }
             if (write != null) {
@@ -865,6 +867,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             writeErrors.incrementAndGet();
             logger.debug("{}: not written, reading the other bits failed: {}", ci.uid(), f.getCause().getMessage());
             queue.next();
+            restoreState(ci);
         });
     }
 
@@ -879,7 +882,19 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             queue.next();
             writeErrors.incrementAndGet();
             logger.debug("{}: writing failed: {}", ci.uid(), f.getCause().getMessage());
+            restoreState(ci);
         });
+    }
+
+    /**
+     * Posts the last known state again after a command that was not written, so that the item does not keep showing
+     * the command until the device value changes or the next forced update.
+     */
+    private void restoreState(ChannelInfo ci) {
+        State last = lastState.get(ci.uid().getId());
+        if (last != null) {
+            updateState(ci.uid(), last);
+        }
     }
 
     private void onWriteRejected(IllegalStateException e) {
