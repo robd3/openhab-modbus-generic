@@ -59,6 +59,18 @@ class ValueCodecTest {
     }
 
     @Test
+    void allIntegerTypes() {
+        assertEquals(new BigDecimal("-2"), ValueCodec.decodeRaw(regs(0x12FE), DataType.INT8));
+        assertEquals(new BigDecimal("254"), ValueCodec.decodeRaw(regs(0x12FE), DataType.UINT8));
+        assertEquals(new BigDecimal("4294967295"), ValueCodec.decodeRaw(regs(0xFFFF, 0xFFFF), DataType.UINT32));
+        assertEquals(new BigDecimal("-2"), ValueCodec.decodeRaw(regs(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFE), DataType.INT64));
+        assertEquals(new BigDecimal("18446744073709551614"),
+                ValueCodec.decodeRaw(regs(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFE), DataType.UINT64));
+        assertEquals(new BigDecimal("1.5"), ValueCodec.decodeRaw(regs(0x3E00), DataType.FLOAT16));
+        assertEquals(new BigDecimal("1.5"), ValueCodec.decodeRaw(regs(0x3FF8, 0, 0, 0), DataType.FLOAT64));
+    }
+
+    @Test
     void floatAndString() {
         assertEquals(1.5f, ValueCodec.decodeRaw(regs(0x3FC0, 0x0000), DataType.FLOAT32).floatValue());
         assertThrows(ArithmeticException.class, () -> ValueCodec.decodeRaw(regs(0x7FC0, 0), DataType.FLOAT32));
