@@ -28,6 +28,7 @@ jobs:
           sparse-checkout: |
             /pom.xml
             /bundles/pom.xml
+            /.github/markdownlint.yaml
           sparse-checkout-cone-mode: false
 
       - name: Set up Java
@@ -45,6 +46,9 @@ jobs:
       - name: Code style (spotless)
         working-directory: ${{ env.BUNDLE }}
         run: mvn -B spotless:check
+
+      - name: README (markdownlint with the openHAB rules)
+        run: npx --yes markdownlint-cli@0.45.0 -c openhab-addons/.github/markdownlint.yaml generic/README.md
 
       - name: Default translations are up to date
         working-directory: ${{ env.BUNDLE }}

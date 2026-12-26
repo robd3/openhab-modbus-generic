@@ -1162,8 +1162,9 @@ class GenericDeviceHandlerTest {
     @Test
     void writesCommandsToTheCommandAddressAndComparesWithTheState() {
         RecordingHandler h = start(Map.of(),
-                channel("relay", "switch", Map.of("address", 100, "bit", 0, "commandAddress", 101, "commandOn", 2,
-                        "commandOff", 1, "write", "on-change")),
+                channel("relay", "switch",
+                        Map.of("address", 100, "bit", 0, "commandAddress", 101, "commandOn", 2, "commandOff", 1,
+                                "write", "on-change")),
                 channel("setpoint", "number", Map.of("inputType", "input", "address", 200, "commandAddress", 300,
                         "scale", new BigDecimal("0.1"), "write", "always")));
         assertEquals(2, h.polls.size());
