@@ -585,7 +585,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         if (descriptions != null) {
             descriptions.removeThing(thing.getUID());
             newPlan.channels.values().forEach(ci -> descriptions.set(ci.uid(),
-                    stateDescription(ci.cfg(), ci.kind() == Kind.STRING ? Map.of() : ci.options())));
+                    stateDescription(ci.cfg(), ci.options())));
         }
         // a new or edited item has no value yet, although the channel may be polled for a long time
         newPlan.channels.values().forEach(ci -> repeatState(ci.uid()));
@@ -765,8 +765,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             case SWITCH -> OnOffType.from(isOn(rc, rawValue));
             case CONTACT -> isOn(rc, rawValue) ? OpenClosedType.OPEN : OpenClosedType.CLOSED;
             case DIMMER, ROLLERSHUTTER -> new PercentType(value);
-            case STRING -> new StringType(
-                    Objects.requireNonNullElse(ci.options().get(value.stripTrailingZeros()), value.toPlainString()));
+            case STRING -> new StringType(value.toPlainString());
             case NUMBER -> unit != null ? new QuantityType<>(value, unit) : new DecimalType(value);
         };
     }
@@ -1188,9 +1187,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         BigDecimal value;
         Unit<?> unit = ci.unit();
-        if (command instanceof StringType text && !ci.options().isEmpty()) {
-            value = optionValue(ci.options(), text.toFullString());
-        } else if (command instanceof QuantityType<?> quantity) {
+        if (command instanceof QuantityType<?> quantity) {
             value = (unit != null ? toUnit(quantity, unit) : quantity).toBigDecimal();
         } else if (command instanceof DecimalType decimal) {
             value = decimal.toBigDecimal();
@@ -1234,21 +1231,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         return result;
-    }
-
-    /** Finds the value of an option by its label, ignoring case, or by its value. */
-    private static BigDecimal optionValue(Map<BigDecimal, String> options, String text) {
-        String t = text.trim();
-        for (Map.Entry<BigDecimal, String> e : options.entrySet()) {
-            if (e.getValue().equalsIgnoreCase(t)) {
-                return e.getKey();
-            }
-        }
-        try {
-            return new BigDecimal(t);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(t + " is not in options", e);
-        }
     }
 
     /** Rounds a value to the nearest multiple of {@code step}, counted from {@code minValue} or 0. */
