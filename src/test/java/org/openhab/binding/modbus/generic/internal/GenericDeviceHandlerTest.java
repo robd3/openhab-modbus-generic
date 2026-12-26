@@ -286,6 +286,31 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void unexpectedValuesAreShownInTheStatus() {
+        RecordingHandler h = start(Map.of(),
+                channel("controller", "number", Map.of("address", 1, "expect", "390, 391,449")),
+                channel("outdoor", "number",
+                        Map.of("address", 2, "scale", 0.1, "unitOfMeasurement", "°C", "nanValue", "0x8000",
+                                "expectAvailable", true)),
+                channel("mode", "contact", Map.of("address", 3, "bit", 0, "expect", "OPEN")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 449, 66, 1));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        assertNull(h.getThing().getStatusInfo().getDescription());
+
+        poll.callback().handle(registers(poll.request(), 450, 0x8000, 0));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("status.unexpected-values"), description);
+        assertTrue(description.contains("controller: 450 not in 390, 391,449"), description);
+        assertTrue(description.contains("outdoor: no value"), description);
+        assertTrue(description.contains("mode: CLOSED not in OPEN"), description);
+
+        poll.callback().handle(registers(poll.request(), 390, 70, 1));
+        assertNull(h.getThing().getStatusInfo().getDescription());
+    }
+
+    @Test
     void statisticsChannelsAreNoRegisters() {
         Channel reads = ChannelBuilder.create(new ChannelUID(THING_UID, "reads"), "Number")
                 .withType(new ChannelTypeUID("modbus", "generic-counter")).build();
