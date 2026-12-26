@@ -205,6 +205,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         private long ok;
         private long failed;
         private String lastError = "";
+        /** The Thing went OFFLINE since this block was last read. */
+        private boolean stale;
 
         BlockState(Block block) {
             this.block = block;
@@ -213,7 +215,16 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         synchronized void success() {
             consecutiveFailures = 0;
             rejected = false;
+            stale = false;
             ok++;
+        }
+
+        synchronized void markStale() {
+            stale = true;
+        }
+
+        synchronized boolean isStale() {
+            return stale;
         }
 
         synchronized int failure(boolean illegalAddress, String error, long totalReads) {
@@ -921,6 +932,42 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 updateStatus(status, description);
             } else {
                 updateStatus(detail, description);
+            }
+        }
+        boolean wasLost = current.getStatus() == ThingStatus.OFFLINE
+                && current.getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR;
+        if (detail == ThingStatusDetail.COMMUNICATION_ERROR && !wasLost) {
+            deviceLost(p);
+        } else if (status == ThingStatus.ONLINE && wasLost) {
+            deviceBack(p);
+        }
+    }
+
+    /**
+     * The device stopped answering: with {@code errorPolicy: undef} all polled channels become UNDEF, also those of
+     * blocks that are read rarely and have not failed yet.
+     */
+    private void deviceLost(Plan p) {
+        for (BlockState bs : p.blocks.values()) {
+            bs.markStale();
+            if (errorPolicy == ErrorPolicy.UNDEF) {
+                for (Spec s : bs.block.specs()) {
+                    ChannelInfo ci = p.channels.get(s.id());
+                    if (ci != null) {
+                        publish(ci.uid(), UnDefType.UNDEF);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The device answers again: reads the blocks at once that were not read since, instead of at their interval. */
+    private void deviceBack(Plan p) {
+        for (BlockState bs : p.blocks.values()) {
+            if (bs.isStale()) {
+                Block b = bs.block;
+                submitOneTimePoll(new ModbusReadRequestBlueprint(slaveId, functionCode(b.inputType()), b.start(),
+                        b.length(), config.maxTries), r -> onRead(bs, r), f -> onFailure(bs, f));
             }
         }
     }
