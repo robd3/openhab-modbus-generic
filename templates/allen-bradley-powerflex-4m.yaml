@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Allen-Bradley PowerFlex 4M (22F-...) variable frequency drive, e.g. 22F-D2P5N113, on the RS485 (DSI) port
+# Modbus RTU. Drive defaults: C302 9600 baud, C306 RTU 8-N-1, C303 node address 100.
+# Registers from the PowerFlex 4M user manual 22F-UM001D-EN-E, appendix C "RS485 (DSI) Protocol". Holding registers;
+# the manual gives the addresses 0-based, some masters need them +1 (then set addressing: 1).
+# Parameters: register = parameter number (d001 Output Freq = 1, P109 Accel Time 1 = 39).
+# P106 [Start Source] and P108 [Speed Reference] must be 5 "RS485 (DSI) Port" for start/stop and the reference.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:powerflex4m:
+    bridge: modbus:serial:rs485
+    label: PowerFlex 4M
+    config:
+      slave: 100
+      addressing: 0
+      scanInterval: 5
+      maxGap: 4
+      maxBlockRegisters: 8
+    channels:
+      run:
+        type: generic-switch
+        label: "Run forward / stop"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 1, write: "always", commandAddress: 8192, commandOn: 18, commandOff: 1 }
+      logic-command:
+        type: generic-number
+        label: "Logic command"
+        config: { inputType: "holding", address: 8192, dataType: "uint16", options: "1=Stop,18=Start forward,34=Start reverse,8=Clear faults,4=Jog", write: "only" }
+      frequency-reference:
+        type: generic-number
+        label: "Frequency reference"
+        config: { inputType: "holding", address: 8193, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz", write: "on-change", minValue: 0, maxValue: 400, step: 0.1 }
+      output-frequency:
+        type: generic-number
+        label: "Output frequency"
+        config: { inputType: "holding", address: 8451, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz" }
+      error-code:
+        type: generic-number
+        label: "Drive error"
+        config: { inputType: "holding", address: 8449, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail" }
+      ready:
+        type: generic-contact
+        label: "Ready"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 0 }
+      running:
+        type: generic-contact
+        label: "Running"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 1 }
+      command-forward:
+        type: generic-contact
+        label: "Commanded forward"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 2 }
+      rotating-forward:
+        type: generic-contact
+        label: "Rotating forward"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 3 }
+      accelerating:
+        type: generic-contact
+        label: "Accelerating"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 4 }
+      decelerating:
+        type: generic-contact
+        label: "Decelerating"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 5 }
+      alarm:
+        type: generic-contact
+        label: "Alarm"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 6 }
+      faulted:
+        type: generic-contact
+        label: "Faulted"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 7 }
+      at-reference:
+        type: generic-contact
+        label: "At reference"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 8 }
+      reference-by-comm:
+        type: generic-contact
+        label: "Reference controlled by comm"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 9 }
+      operation-by-comm:
+        type: generic-contact
+        label: "Operation controlled by comm"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 10 }
+      parameters-locked:
+        type: generic-contact
+        label: "Parameters locked"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 11 }
+      digital-input-1:
+        type: generic-contact
+        label: "Digital input 1"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 12 }
+      digital-input-2:
+        type: generic-contact
+        label: "Digital input 2"
+        config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 13 }
+      accel-time:
+        type: generic-number
+        label: "Accel time 1 (P109)"
+        config: { inputType: "holding", address: 39, dataType: "uint16", scale: 0.1, unitOfMeasurement: "s", write: "on-change", minValue: 0, maxValue: 600, scanInterval: 300 }
+      decel-time:
+        type: generic-number
+        label: "Decel time 1 (P110)"
+        config: { inputType: "holding", address: 40, dataType: "uint16", scale: 0.1, unitOfMeasurement: "s", write: "on-change", minValue: 0, maxValue: 600, scanInterval: 300 }
