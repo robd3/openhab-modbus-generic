@@ -618,8 +618,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         GenericStateDescriptionProvider descriptions = stateDescriptions;
         if (descriptions != null) {
             descriptions.removeThing(thing.getUID());
-            newPlan.channels.values().forEach(ci -> descriptions.set(ci.uid(),
-                    stateDescription(ci.cfg(), ci.options())));
+            newPlan.channels.values()
+                    .forEach(ci -> descriptions.set(ci.uid(), stateDescription(ci.cfg(), ci.options())));
         }
         // a new or edited item has no value yet, although the channel may be polled for a long time
         newPlan.channels.values().forEach(ci -> repeatState(ci.uid()));
