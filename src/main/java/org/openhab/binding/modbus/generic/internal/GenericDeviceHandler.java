@@ -243,8 +243,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     /**
-     * A complete set of resolved channels and active polls. It is replaced as a whole on every re-plan, so a
-     * callback can tell from the plan it captured whether its result is still wanted.
+     * A complete set of resolved channels and active polls. It is replaced as a whole on every re-plan and takes over
+     * the polls of the blocks that did not change.
      */
     private static final class Plan {
         private final Map<String, ChannelInfo> channels;
@@ -459,6 +459,10 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     @Override
     public void channelUnlinked(ChannelUID channelUID) {
+        if (!isLinked(channelUID)) {
+            lastState.remove(channelUID.getId());
+            lastStateTime.remove(channelUID.getId());
+        }
         scheduleReplan(REPLAN_DELAY_MS);
     }
 
@@ -475,8 +479,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     // ---------------------------------------------------------------- planning
 
     /**
-     * Replaces the polls: resolves all channels, plans the blocks for the linked ones and registers one poll per
-     * block. Invalid channels are skipped and reported in the Thing status.
+     * Resolves all channels, plans the blocks for the linked ones and registers one poll per block. Polls of blocks
+     * that did not change go on, because saving an items file reports every link as new. Invalid channels are skipped
+     * and reported in the Thing status.
      */
     private void replan() {
         DeviceConfig cfg = config;
@@ -485,15 +490,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         synchronized (planLock) {
             if (!active) {
                 return;
-            }
-            Plan old = plan;
-            if (old != null) {
-                for (BlockState bs : old.blocks.values()) {
-                    PollTask task = bs.task;
-                    if (task != null) {
-                        unregisterRegularPoll(task);
-                    }
-                }
             }
             Map<String, ChannelInfo> channels = new HashMap<>();
             List<Timestamp> timestamps = new ArrayList<>();
@@ -535,18 +531,33 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             blocks = BlockPlanner.plan(specs, blockMode, cfg.maxBlockRegisters, cfg.maxGap,
                     cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
             newPlan = new Plan(Map.copyOf(channels), List.copyOf(timestamps), !wanted.isEmpty(), List.copyOf(errors));
-            // publish the plan before registering, so that the first results find it
+            Plan old = plan;
+            Map<Block, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
+            List<BlockState> added = new ArrayList<>();
+            for (Block b : blocks) {
+                BlockState bs = obsolete.remove(b);
+                if (bs == null) {
+                    bs = new BlockState(b);
+                    added.add(bs);
+                }
+                newPlan.blocks.put(b, bs);
+            }
+            // results of the obsolete polls are ignored from here on, and those of the new ones find their block
             plan = newPlan;
             unexpected.keySet().retainAll(newPlan.channels.keySet());
-            long offset = 0;
-            for (Block b : blocks) {
-                BlockState bs = new BlockState(b);
-                newPlan.blocks.put(b, bs);
-                Plan p = newPlan;
+            for (BlockState bs : obsolete.values()) {
+                PollTask task = bs.task;
+                if (task != null) {
+                    unregisterRegularPoll(task);
+                }
+            }
+            // without a delay, core can run a poll before it is registered and then drops it
+            long offset = POLL_OFFSET_MS;
+            for (BlockState bs : added) {
+                Block b = bs.block;
                 ModbusReadRequestBlueprint req = new ModbusReadRequestBlueprint(slaveId, functionCode(b.inputType()),
                         b.start(), b.length(), cfg.maxTries);
-                bs.task = registerRegularPoll(req, b.intervalMs(), offset, r -> onRead(p, b, r),
-                        f -> onFailure(p, b, f));
+                bs.task = registerRegularPoll(req, b.intervalMs(), offset, r -> onRead(bs, r), f -> onFailure(bs, f));
                 offset += POLL_OFFSET_MS;
             }
         }
@@ -554,6 +565,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: ignoring invalid channels: {}", thing.getUID(), newPlan.configErrors);
         }
         logger.debug("{}: {} blocks: {}", thing.getUID(), blocks.size(), blocks);
+        // a new or edited item has no value yet, although the channel may be polled for a long time
+        newPlan.channels.values().forEach(ci -> repeatState(ci.uid()));
         // channels that are not polled get their first value
         for (ChannelInfo ci : newPlan.channels.values()) {
             if (ci.intervalMs() == 0 && isLinked(ci.uid()) && !lastState.containsKey(ci.uid().getId())) {
@@ -644,17 +657,22 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         return p.equals(plan);
     }
 
+    /** Returns the plan if it still contains the poll of a callback. */
+    private @Nullable Plan planOf(BlockState bs) {
+        Plan p = plan;
+        return p != null && bs.equals(p.blocks.get(bs.block)) ? p : null;
+    }
+
     // ---------------------------------------------------------------- reading
 
-    private void onRead(Plan p, Block b, AsyncModbusReadResult result) {
-        if (!isCurrent(p)) {
+    private void onRead(BlockState bs, AsyncModbusReadResult result) {
+        Plan p = planOf(bs);
+        if (p == null) {
             return;
         }
+        Block b = bs.block;
         reads.incrementAndGet();
-        BlockState bs = p.blocks.get(b);
-        if (bs != null) {
-            bs.success();
-        }
+        bs.success();
         for (Spec s : b.specs()) {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
@@ -772,24 +790,24 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * request per channel. A block with a single channel cannot be split; its channel becomes UNDEF instead, unless
      * {@link DeviceConfig#errorPolicy} keeps the last value.
      */
-    private void onFailure(Plan p, Block b, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
-        if (!isCurrent(p)) {
+    private void onFailure(BlockState bs, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
+        Plan p = planOf(bs);
+        if (p == null) {
             return;
         }
+        Block b = bs.block;
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
         boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException;
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
-        BlockState bs = p.blocks.get(b);
-        int consecutive = bs != null
-                ? bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(), reads.get())
-                : 0;
+        int consecutive = bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(),
+                reads.get());
         logger.debug("{}: reading {} failed: {}", thing.getUID(), b, cause.getMessage());
         b.specs().stream().map(s -> p.channels.get(s.id())).filter(Objects::nonNull)
                 .forEach(ci -> stamp(ci, Event.READ_ERROR));
         boolean failing = illegalAddress || consecutive >= FAILURES_BEFORE_SPLIT;
-        boolean deviceAnswers = errorResponse || (bs != null && bs.othersAnswered(reads.get()));
+        boolean deviceAnswers = errorResponse || bs.othersAnswered(reads.get());
         if (failing && deviceAnswers && config.adaptive) {
             String key = BlockPlanner.splitPointFor(b);
             if (key != null && splitPoints.add(key)) {
@@ -913,7 +931,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         // invalid channels matter more, and one status text can refer to only one translation
         return configText != null ? configText
-                : text("status.unexpected-values", unexpected.values().stream().sorted().collect(Collectors.joining("; ")));
+                : text("status.unexpected-values",
+                        unexpected.values().stream().sorted().collect(Collectors.joining("; ")));
     }
 
     /** Refers to a translated text with one argument. */
@@ -1069,12 +1088,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private void writeFailed(ChannelInfo ci) {
         writeErrors.incrementAndGet();
         stamp(ci, Event.WRITE_ERROR);
-        String id = ci.uid().getId();
-        State state = lastState.get(id);
+        repeatState(ci.uid());
+    }
+
+    /** Posts the last known value again, and once more after the next poll in case it is outdated. */
+    private void repeatState(ChannelUID uid) {
+        State state = lastState.get(uid.getId());
         if (state != null) {
-            updateState(ci.uid(), state);
-            // a poll may have posted a newer value in the meantime
-            lastStateTime.remove(id);
+            updateState(uid, state);
+            lastStateTime.remove(uid.getId());
         }
     }
 
