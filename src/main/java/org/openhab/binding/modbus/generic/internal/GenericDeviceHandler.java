@@ -684,9 +684,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         } else {
             byte[] b = valueBytes(ci, blockStart, result);
             String nan = rc.nanValue;
-            BitField part = Objects.requireNonNullElse(ci.ownBits(), new BitField(0, b.length * 8));
-            if (nan != null && !nan.isBlank()
-                    && ValueCodec.decodeBits(b, part).equals(ValueCodec.parseNan(nan, part.length()))) {
+            if (nan != null && !nan.isBlank() && isNan(b, ci.ownBits(), nan)) {
                 return UnDefType.UNDEF;
             }
             if (ci.type() == DataType.STRING) {
@@ -713,6 +711,22 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             on = Objects.requireNonNullElse(rc.commandOn, BigDecimal.ONE);
         }
         return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;
+    }
+
+    /**
+     * Compares {@code nanValue} with the part of the registers that the channel uses. A value that does not fit into
+     * that part, e.g. {@code 0x8000} for a single bit, is compared with all registers of the channel instead, because
+     * devices mark a register that has no value as a whole.
+     */
+    private static boolean isNan(byte[] b, @Nullable BitField part, String nan) {
+        BitField whole = new BitField(0, b.length * 8);
+        BitField used = part != null ? part : whole;
+        BigInteger expected = ValueCodec.parseNan(nan, used.length());
+        if (expected.bitLength() > used.length()) {
+            used = whole;
+            expected = ValueCodec.parseNan(nan, whole.length());
+        }
+        return ValueCodec.decodeBits(b, used).equals(expected);
     }
 
     /** Cuts the registers of a channel out of a read result, in big-endian order. */

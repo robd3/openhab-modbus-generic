@@ -67,7 +67,7 @@ All channel types except `generic-timestamp` share these parameters:
 | `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                                 |
 | `offset`            | decimal | 0       | Added after scaling.                                                                                                             |
 | `precision`         | integer |         | Number of decimals.                                                                                                              |
-| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`. With `bit`, the value of these bits.                |
+| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`. With `bit`, the value of these bits, or of the whole register if it does not fit into them.|
 | `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                                   |
 | `count`             | integer |         | Number of registers for `string`, at most 125.                                                                                   |
 | `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.                  |
@@ -91,6 +91,8 @@ Devices often pack several values into one register, for example status flags, o
 | an operating mode in bits 12-15 | 12    | 4           |
 | the high byte                   | 8     | 8           |
 | the low byte                    | 0     | 8           |
+
+A `nanValue` that does not fit into these bits, such as `0x8000` for a single bit, is compared with the whole register, because devices usually mark a register without a value as a whole.
 
 ### Writing
 
