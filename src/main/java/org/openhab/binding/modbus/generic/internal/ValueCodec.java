@@ -23,11 +23,13 @@ import java.util.Locale;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.core.io.transport.modbus.ModbusBitUtilities;
 
 /**
  * Converts between register contents and values. Reading applies the {@link Swap}, decodes the {@link DataType}
  * and scales with {@code value = raw * scale + offset} (the Home Assistant rule); writing runs the same steps in
- * reverse.
+ * reverse. The integer types and float32 are decoded with {@link ModbusBitUtilities} of the core Modbus transport,
+ * which has no float16, float64, byte swap, bit fields or {@code registerFactor}.
  *
  * @author Robert Danzmayr - Initial contribution
  */
@@ -171,20 +173,20 @@ final class ValueCodec {
      * @throws ArithmeticException for floating point NaN or infinity
      */
     static BigDecimal decodeRaw(byte[] b, DataType type) {
-        ByteBuffer bb = ByteBuffer.wrap(b);
         return switch (type) {
             // 8-bit types use the low byte of the register
-            case INT8 -> BigDecimal.valueOf(b[1]);
-            case UINT8 -> BigDecimal.valueOf(b[1] & 0xff);
-            case INT16 -> BigDecimal.valueOf(bb.getShort());
-            case UINT16 -> BigDecimal.valueOf(bb.getShort() & 0xffff);
-            case INT32 -> BigDecimal.valueOf(bb.getInt());
-            case UINT32 -> BigDecimal.valueOf(bb.getInt() & 0xffffffffL);
-            case INT64 -> BigDecimal.valueOf(bb.getLong());
-            case UINT64 -> new BigDecimal(new BigInteger(1, b));
-            case FLOAT16 -> finite(Float.float16ToFloat(bb.getShort()));
-            case FLOAT32 -> finite(bb.getFloat());
-            case FLOAT64 -> finite(bb.getDouble());
+            case INT8 -> BigDecimal.valueOf(ModbusBitUtilities.extractSInt8(b, 1));
+            case UINT8 -> BigDecimal.valueOf(ModbusBitUtilities.extractUInt8(b, 1));
+            case INT16 -> BigDecimal.valueOf(ModbusBitUtilities.extractSInt16(b, 0));
+            case UINT16 -> BigDecimal.valueOf(ModbusBitUtilities.extractUInt16(b, 0));
+            case INT32 -> BigDecimal.valueOf(ModbusBitUtilities.extractSInt32(b, 0));
+            case UINT32 -> BigDecimal.valueOf(ModbusBitUtilities.extractUInt32(b, 0));
+            case INT64 -> BigDecimal.valueOf(ModbusBitUtilities.extractSInt64(b, 0));
+            case UINT64 -> new BigDecimal(ModbusBitUtilities.extractUInt64(b, 0));
+            // not in ModbusBitUtilities
+            case FLOAT16 -> finite(Float.float16ToFloat(ByteBuffer.wrap(b).getShort()));
+            case FLOAT32 -> finite(ModbusBitUtilities.extractFloat32(b, 0));
+            case FLOAT64 -> finite(ByteBuffer.wrap(b).getDouble());
             case STRING -> throw new IllegalArgumentException("string is not numeric");
         };
     }
