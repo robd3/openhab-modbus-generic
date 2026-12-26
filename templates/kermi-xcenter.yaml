@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Kermi x-center heat pump controller (x-change dynamic), Modbus TCP
+# Registers from the openHAB Kermi binding (org.openhab.binding.modbus.kermi). Holding registers,
+# protocol addresses as the binding sends them (addressing 0). Unit id 40 (cascade: 41, 42, ...). Read only.
+# The PV modulation registers (300-303) exist only when PV modulation is set up in the x-center; delete them otherwise.
+# Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:kermi:
+    bridge: modbus:tcp:kermi
+    label: Kermi x-center
+    config:
+      slave: 40
+      addressing: 0
+      scanInterval: 30
+      maxGap: 0
+    channels:
+      exit-temperature:
+        type: generic-number
+        label: "Energy source exit temperature"
+        config: { inputType: "holding", address: 1, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      incoming-temperature:
+        type: generic-number
+        label: "Energy source incoming temperature"
+        config: { inputType: "holding", address: 2, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      temperature-sensor-outside:
+        type: generic-number
+        label: "Outside temperature"
+        config: { inputType: "holding", address: 3, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      flow-temperature:
+        type: generic-number
+        label: "Charging circuit flow temperature"
+        config: { inputType: "holding", address: 50, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      return-temperature:
+        type: generic-number
+        label: "Charging circuit return temperature"
+        config: { inputType: "holding", address: 51, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      flow-speed:
+        type: generic-number
+        label: "Charging circuit flow speed"
+        config: { inputType: "holding", address: 52, dataType: "int16", scale: 0.1, unitOfMeasurement: "l/min" }
+      cop:
+        type: generic-number
+        label: "COP"
+        config: { inputType: "holding", address: 100, dataType: "uint16", scale: 0.1 }
+      cop-heating:
+        type: generic-number
+        label: "COP heating"
+        config: { inputType: "holding", address: 101, dataType: "uint16", scale: 0.1 }
+      cop-drinkingwater:
+        type: generic-number
+        label: "COP drinking water"
+        config: { inputType: "holding", address: 102, dataType: "uint16", scale: 0.1 }
+      cop-cooling:
+        type: generic-number
+        label: "COP cooling"
+        config: { inputType: "holding", address: 103, dataType: "uint16", scale: 0.1 }
+      power:
+        type: generic-number
+        label: "Thermal power"
+        config: { inputType: "holding", address: 104, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      power-heating:
+        type: generic-number
+        label: "Thermal power heating"
+        config: { inputType: "holding", address: 105, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      power-drinkingwater:
+        type: generic-number
+        label: "Thermal power drinking water"
+        config: { inputType: "holding", address: 106, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      power-cooling:
+        type: generic-number
+        label: "Thermal power cooling"
+        config: { inputType: "holding", address: 107, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      electric-power:
+        type: generic-number
+        label: "Electric power"
+        config: { inputType: "holding", address: 108, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      electric-power-heating:
+        type: generic-number
+        label: "Electric power heating"
+        config: { inputType: "holding", address: 109, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      electric-power-drinkingwater:
+        type: generic-number
+        label: "Electric power drinking water"
+        config: { inputType: "holding", address: 110, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      electric-power-cooling:
+        type: generic-number
+        label: "Electric power cooling"
+        config: { inputType: "holding", address: 111, dataType: "uint16", scale: 100, unitOfMeasurement: "W" }
+      workhours-fan:
+        type: generic-number
+        label: "Fan working hours"
+        config: { inputType: "holding", address: 150, dataType: "uint16", scale: 0.1, unitOfMeasurement: "h", scanInterval: 3600 }
+      workhours-storage-loading-pump:
+        type: generic-number
+        label: "Storage loading pump working hours"
+        config: { inputType: "holding", address: 151, dataType: "uint16", scale: 0.1, unitOfMeasurement: "h", scanInterval: 3600 }
+      workhours-compressor:
+        type: generic-number
+        label: "Compressor working hours"
+        config: { inputType: "holding", address: 152, dataType: "uint16", scale: 0.1, unitOfMeasurement: "h", scanInterval: 3600 }
+      global-state-id:
+        type: generic-number
+        label: "Global state"
+        config: { inputType: "holding", address: 200, dataType: "uint16", options: "0=Standby,1=Alarm,2=Drinking water,4=Heating,5=Defrost,6=Preparing,7=Blocked,8=EVU block time,9=Unavailable" }
+      alarm-state:
+        type: generic-contact
+        label: "Alarm active"
+        config: { inputType: "holding", address: 250, dataType: "uint16" }
+      pv-state:
+        type: generic-contact
+        label: "PV modulation active"
+        config: { inputType: "holding", address: 300, dataType: "uint16" }
+      pv-power:
+        type: generic-number
+        label: "PV modulation power"
+        config: { inputType: "holding", address: 301, dataType: "uint16", scale: 0.1, unitOfMeasurement: "W" }
+      pv-target-temperature-heating:
+        type: generic-number
+        label: "PV target temperature heating"
+        config: { inputType: "holding", address: 302, dataType: "uint16", scale: 0.1, unitOfMeasurement: "°C" }
+      pv-target-temperature-drinkingwater:
+        type: generic-number
+        label: "PV target temperature drinking water"
+        config: { inputType: "holding", address: 303, dataType: "uint16", scale: 0.1, unitOfMeasurement: "°C" }

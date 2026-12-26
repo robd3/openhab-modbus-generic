@@ -1,0 +1,283 @@
+# yaml-language-server: $schema=../schema/template.schema.json
+# Lambda Eureka heat pump (EU-L series) with the Lambda Modbus TCP interface
+# Registers from the openHAB Lambda binding (org.openhab.binding.modbus.lambda): ambient, E-Manager and the first
+# heat pump, boiler, buffer, solar and heating circuit (index 0). For module n add n*100 to the address.
+# Holding registers, protocol addresses (addressing 0). Unit id 1. Writable registers are marked with write.
+# Lambda wants the PV surplus (E-Manager actual power, 102) and room temperatures written regularly, hence write: always.
+# Delete the channels of modules you do not have. Not tested on a device. Setup and notes: see the .md file next to this file.
+version: 1
+things:
+  modbus:generic:lambda:
+    bridge: modbus:tcp:lambda
+    label: Lambda heat pump
+    config:
+      slave: 1
+      addressing: 0
+      scanInterval: 30
+      maxGap: 10
+      maxBlockRegisters: 60
+    channels:
+      ambient-error-number:
+        type: generic-number
+        label: "Ambient error number"
+        config: { inputType: "holding", address: 0, dataType: "int16" }
+      ambient-operating-state:
+        type: generic-number
+        label: "Ambient operating state"
+        config: { inputType: "holding", address: 1, dataType: "uint16" }
+      actual-ambient-temperature:
+        type: generic-number
+        label: "Actual ambient temperature"
+        config: { inputType: "holding", address: 2, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      average-ambient-temperature:
+        type: generic-number
+        label: "Average ambient temperature"
+        config: { inputType: "holding", address: 3, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      calculated-ambient-temperature:
+        type: generic-number
+        label: "Calculated ambient temperature"
+        config: { inputType: "holding", address: 4, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      emanager-error-number:
+        type: generic-number
+        label: "Emanager error number"
+        config: { inputType: "holding", address: 100, dataType: "int16" }
+      emanager-operating-state:
+        type: generic-number
+        label: "Emanager operating state"
+        config: { inputType: "holding", address: 101, dataType: "uint16" }
+      emanager-actual-power-consumption:
+        type: generic-number
+        label: "Emanager actual power consumption"
+        config: { inputType: "holding", address: 103, dataType: "int16", unitOfMeasurement: "W" }
+      emanager-actual-power:
+        type: generic-number
+        label: "E-Manager actual power (PV surplus)"
+        config: { inputType: "holding", address: 102, dataType: "int16", unitOfMeasurement: "W", write: "always" }
+      emanager-power-consumption-setpoint:
+        type: generic-number
+        label: "Emanager power consumption setpoint"
+        config: { inputType: "holding", address: 104, dataType: "int16", unitOfMeasurement: "W" }
+      heat-pump-error-state:
+        type: generic-number
+        label: "Heat pump error state"
+        config: { inputType: "holding", address: 1000, dataType: "uint16" }
+      heat-pump-error-number:
+        type: generic-number
+        label: "Heat pump error number"
+        config: { inputType: "holding", address: 1001, dataType: "int16" }
+      heat-pump-operating-state:
+        type: generic-number
+        label: "Heat pump operating state"
+        config: { inputType: "holding", address: 1003, dataType: "uint16" }
+      heat-pump-state:
+        type: generic-number
+        label: "Heat pump state"
+        config: { inputType: "holding", address: 1002, dataType: "uint16" }
+      heat-pump-t-flow:
+        type: generic-number
+        label: "Heat pump flow temperature"
+        config: { inputType: "holding", address: 1004, dataType: "int16", scale: 0.01, unitOfMeasurement: "°C" }
+      heat-pump-t-return:
+        type: generic-number
+        label: "Heat pump return temperature"
+        config: { inputType: "holding", address: 1005, dataType: "int16", scale: 0.01, unitOfMeasurement: "°C" }
+      heat-pump-vol-sink:
+        type: generic-number
+        label: "Heat pump flow rate heat sink"
+        config: { inputType: "holding", address: 1006, dataType: "int16", scale: 0.001, unitOfMeasurement: "m³/h" }
+      heat-pump-t-eqin:
+        type: generic-number
+        label: "Heat pump energy source inlet temperature"
+        config: { inputType: "holding", address: 1007, dataType: "int16", scale: 0.01, unitOfMeasurement: "°C" }
+      heat-pump-t-eqout:
+        type: generic-number
+        label: "Heat pump energy source outlet temperature"
+        config: { inputType: "holding", address: 1008, dataType: "int16", scale: 0.01, unitOfMeasurement: "°C" }
+      heat-pump-vol-source:
+        type: generic-number
+        label: "Heat pump flow rate energy source"
+        config: { inputType: "holding", address: 1009, dataType: "int16", scale: 0.001, unitOfMeasurement: "m³/h" }
+      heat-pump-compressor-rating:
+        type: generic-number
+        label: "Heat pump compressor rating"
+        config: { inputType: "holding", address: 1010, dataType: "uint16", scale: 0.01, unitOfMeasurement: "%" }
+      heat-pump-qp-heating:
+        type: generic-number
+        label: "Heat pump heating power (QP)"
+        config: { inputType: "holding", address: 1011, dataType: "int16", scale: 100, unitOfMeasurement: "W" }
+      heat-pump-fi-power-consumption:
+        type: generic-number
+        label: "Heat pump inverter power consumption"
+        config: { inputType: "holding", address: 1012, dataType: "int16", unitOfMeasurement: "W" }
+      heat-pump-cop:
+        type: generic-number
+        label: "Heat pump COP"
+        config: { inputType: "holding", address: 1013, dataType: "int16", scale: 0.01 }
+      heat-pump-request-password:
+        type: generic-number
+        label: "Heat pump request password"
+        config: { inputType: "holding", address: 1014, dataType: "uint16" }
+      heat-pump-request-type:
+        type: generic-number
+        label: "Heat pump request type"
+        config: { inputType: "holding", address: 1015, dataType: "int16", write: "always" }
+      heat-pump-request-t-flow:
+        type: generic-number
+        label: "Heat pump request flow temperature"
+        config: { inputType: "holding", address: 1016, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      heat-pump-request-t-return:
+        type: generic-number
+        label: "Heat pump request return temperature"
+        config: { inputType: "holding", address: 1017, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      heat-pump-request-heat-sink:
+        type: generic-number
+        label: "Heat pump request heat sink temperature difference"
+        config: { inputType: "holding", address: 1018, dataType: "int16", scale: 0.1, unitOfMeasurement: "K", write: "always" }
+      heat-pump-relais-state:
+        type: generic-number
+        label: "Heat pump relay state"
+        config: { inputType: "holding", address: 1019, dataType: "int16" }
+      heat-pump-vdae:
+        type: generic-number
+        label: "Heat pump electrical energy (VdAE)"
+        config: { inputType: "holding", address: 1020, dataType: "int32", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 60 }
+      heat-pump-vdaq:
+        type: generic-number
+        label: "Heat pump heat energy (VdAQ)"
+        config: { inputType: "holding", address: 1022, dataType: "int32", scale: 0.001, unitOfMeasurement: "kWh", scanInterval: 60 }
+      boiler-error-number:
+        type: generic-number
+        label: "Boiler error number"
+        config: { inputType: "holding", address: 2000, dataType: "uint16" }
+      boiler-operating-state:
+        type: generic-number
+        label: "Boiler operating state"
+        config: { inputType: "holding", address: 2001, dataType: "int16" }
+      boiler-actual-high-temperature:
+        type: generic-number
+        label: "Boiler actual high temperature"
+        config: { inputType: "holding", address: 2002, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      boiler-actual-low-temperature:
+        type: generic-number
+        label: "Boiler actual low temperature"
+        config: { inputType: "holding", address: 2003, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      maximum-boiler-temperature:
+        type: generic-number
+        label: "Maximum boiler temperature"
+        config: { inputType: "holding", address: 2050, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      buffer-error-number:
+        type: generic-number
+        label: "Buffer error number"
+        config: { inputType: "holding", address: 3000, dataType: "int16" }
+      buffer-operating-state:
+        type: generic-number
+        label: "Buffer operating state"
+        config: { inputType: "holding", address: 3001, dataType: "uint16" }
+      buffer-actual-high-temperature:
+        type: generic-number
+        label: "Buffer actual high temperature"
+        config: { inputType: "holding", address: 3002, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      buffer-actual-low-temperature:
+        type: generic-number
+        label: "Buffer actual low temperature"
+        config: { inputType: "holding", address: 3003, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      buffer-actual-modbus-temperature:
+        type: generic-number
+        label: "Buffer actual temperature via Modbus"
+        config: { inputType: "holding", address: 3004, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      buffer-request-type:
+        type: generic-number
+        label: "Buffer request type"
+        config: { inputType: "holding", address: 3005, dataType: "int16", write: "always" }
+      buffer-request-flow-line-temperature:
+        type: generic-number
+        label: "Buffer request flow line temperature"
+        config: { inputType: "holding", address: 3006, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      buffer-request-return-line-temperature:
+        type: generic-number
+        label: "Buffer request return line temperature"
+        config: { inputType: "holding", address: 3007, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      buffer-request-heat-sink-temperature-difference:
+        type: generic-number
+        label: "Buffer request heat sink temperature difference temperature difference"
+        config: { inputType: "holding", address: 3008, dataType: "int16", scale: 0.1, unitOfMeasurement: "K", write: "always" }
+      buffer-request-heating-capacity:
+        type: generic-number
+        label: "Buffer request heating capacity"
+        config: { inputType: "holding", address: 3009, dataType: "int16", scale: 100, unitOfMeasurement: "W", write: "always" }
+      maximum-buffer-temperature:
+        type: generic-number
+        label: "Maximum buffer temperature"
+        config: { inputType: "holding", address: 3050, dataType: "uint16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      solar-error-number:
+        type: generic-number
+        label: "Solar error number"
+        config: { inputType: "holding", address: 4000, dataType: "uint16" }
+      solar-operating-state:
+        type: generic-number
+        label: "Solar operating state"
+        config: { inputType: "holding", address: 4001, dataType: "uint16" }
+      solar-collector-temperature:
+        type: generic-number
+        label: "Solar collector temperature"
+        config: { inputType: "holding", address: 4002, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      solar-buffer1-temperature:
+        type: generic-number
+        label: "Solar buffer 1 temperature"
+        config: { inputType: "holding", address: 4003, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      solar-buffer2-temperature:
+        type: generic-number
+        label: "Solar buffer 2 temperature"
+        config: { inputType: "holding", address: 4004, dataType: "uint16", scale: 0.1, unitOfMeasurement: "°C" }
+      solar-maximum-buffer-temperature:
+        type: generic-number
+        label: "Solar maximum buffer temperature"
+        config: { inputType: "holding", address: 4050, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      solar-buffer-changeover-temperature:
+        type: generic-number
+        label: "Solar buffer changeover temperature"
+        config: { inputType: "holding", address: 4051, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      heating-circuit-error-number:
+        type: generic-number
+        label: "Heating circuit error number"
+        config: { inputType: "holding", address: 5000, dataType: "int16" }
+      heating-circuit-operating-state:
+        type: generic-number
+        label: "Heating circuit operating state"
+        config: { inputType: "holding", address: 5001, dataType: "uint16" }
+      heating-circuit-flow-line-temperature:
+        type: generic-number
+        label: "Heating circuit flow line temperature"
+        config: { inputType: "holding", address: 5002, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      heating-circuit-return-line-temperature:
+        type: generic-number
+        label: "Heating circuit return line temperature"
+        config: { inputType: "holding", address: 5003, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      heating-circuit-room-device-temperature:
+        type: generic-number
+        label: "Heating circuit room device temperature"
+        config: { inputType: "holding", address: 5004, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      heating-circuit-setpoint-flow-line-temperature:
+        type: generic-number
+        label: "Heating circuit setpoint flow line temperature"
+        config: { inputType: "holding", address: 5005, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "always" }
+      heating-circuit-operating-mode:
+        type: generic-number
+        label: "Heating circuit operating mode"
+        config: { inputType: "holding", address: 5006, dataType: "int16", write: "on-change" }
+      heating-circuit-target-temperature-flow-line:
+        type: generic-number
+        label: "Heating circuit target temperature flow line"
+        config: { inputType: "holding", address: 5007, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+      heating-circuit-offset-flow-line-temperature:
+        type: generic-number
+        label: "Heating circuit offset flow line temperature"
+        config: { inputType: "holding", address: 5050, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      heating-circuit-room-heating-temperature:
+        type: generic-number
+        label: "Heating circuit room heating temperature"
+        config: { inputType: "holding", address: 5051, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
+      heating-circuit-room-cooling-temperature:
+        type: generic-number
+        label: "Heating circuit room cooling temperature"
+        config: { inputType: "holding", address: 5052, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", write: "on-change" }
