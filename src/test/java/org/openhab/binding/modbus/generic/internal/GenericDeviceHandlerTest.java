@@ -1200,11 +1200,9 @@ class GenericDeviceHandlerTest {
     @Test
     void readsTheBlocksAgainWhenTheDeviceIsBack() {
         RecordingHandler h = start(Map.of(), channel("fast", "number", Map.of("address", 1)),
-                channel("slow", "number", Map.of("inputType", "input", "address", 1, "scanInterval", 3600)));
-        Poll fast = h.polls.stream()
-                .filter(p -> p.request().getFunctionCode() == ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS)
-                .findFirst().orElseThrow();
-        Poll slow = h.polls.stream().filter(p -> p != fast).findFirst().orElseThrow();
+                channel("slow", "number", Map.of("inputType", "input", "address", 2, "scanInterval", 3600)));
+        Poll fast = pollAt(h, 1);
+        Poll slow = pollAt(h, 2);
         fast.callback().handle(registers(fast.request(), 1));
         slow.callback().handle(registers(slow.request(), 2));
         for (int i = 0; i < 3; i++) {

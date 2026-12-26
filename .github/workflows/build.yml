@@ -60,6 +60,12 @@ jobs:
         working-directory: ${{ env.BUNDLE }}
         run: mvn -B clean verify
 
+      - name: Static analysis findings
+        if: always()
+        run: |
+          f="$BUNDLE/target/code-analysis/report.html"
+          [ -f "$f" ] && python3 -c "import html,re,sys; t=re.sub(r'<[^>]+>',' ',open(sys.argv[1]).read()); print(re.sub(r'\s+',' ',html.unescape(t)))" "$f" | fold -w 200 || true
+
       - name: Static analysis report
         if: always()
         uses: actions/upload-artifact@v4
