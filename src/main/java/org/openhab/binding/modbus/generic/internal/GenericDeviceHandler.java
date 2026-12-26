@@ -860,7 +860,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         Block b = bs.block;
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
-        boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException;
+        boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException e && !isGatewayError(e);
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
         int consecutive = bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(),
@@ -888,6 +888,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         updateOverallStatus(p);
+    }
+
+    /** A gateway answers with these codes in place of a device that it cannot reach. */
+    private static boolean isGatewayError(ModbusSlaveErrorResponseException e) {
+        return e.getExceptionCode() == ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
+                || e.getExceptionCode() == ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND;
     }
 
     /**
