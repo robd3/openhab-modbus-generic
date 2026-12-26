@@ -1160,6 +1160,22 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void deviceThatDoesNotAnswerItsGatewayKeepsItsBlocks() {
+        ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
+        when(error.getExceptionCode())
+                .thenReturn(ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 2)));
+        Poll poll = h.polls.getFirst();
+        for (int i = 0; i < 3; i++) {
+            fail(poll, error);
+        }
+        assertEquals(ThingStatus.OFFLINE, h.getThing().getStatus());
+        assertNull(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_SPLIT_POINTS));
+        assertEquals(1, h.polls.size());
+    }
+
+    @Test
     void keepsTheLastValueIfConfigured() {
         RecordingHandler h = start(Map.of("errorPolicy", "keepLast"), channel("a", "number", Map.of("address", 1)));
         Poll poll = h.polls.getFirst();
