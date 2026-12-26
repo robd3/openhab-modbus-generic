@@ -23,52 +23,62 @@ The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds th
 
 ## Thing Configuration
 
-| Parameter           | Type    | Default | Description                                                                           |
-|---------------------|---------|---------|---------------------------------------------------------------------------------------|
-| `slave`             | integer |         | Unit ID. If empty, the ID of the bridge is used.                                      |
-| `scanInterval`      | integer | 30      | Default poll interval in seconds.                                                     |
-| `addressing`        | integer | 0       | `0`: protocol address (as in Home Assistant), `1`: register number from a data sheet. |
-| `swap`              | text    | none    | Default byte/word order: `none`, `byte`, `word`, `word_byte`.                         |
-| `blocks`            | text    | auto    | `auto`, `manual` (only channels with the same `block` are merged), `off`.             |
-| `maxBlockRegisters` | integer | 120     | Maximum number of registers in one read request.                                      |
-| `maxGap`            | integer | 0       | Maximum number of unused registers that may be read to join two channels.             |
-| `adaptive`          | boolean | true    | Split a block that the device rejects, or that times out while other blocks answer.   |
-| `maxTries`          | integer | 3       | Tries per request.                                                                    |
+| Parameter                 | Type    | Default | Description                                                                                                  |
+|---------------------------|---------|---------|--------------------------------------------------------------------------------------------------------------|
+| `slave`                   | integer |         | Unit ID. If empty, the ID of the bridge is used.                                                             |
+| `scanInterval`            | decimal | 30      | Default poll interval in seconds, for example `0.5`. `0`: read once at the start and on a `REFRESH` command. |
+| `addressing`              | integer | 0       | `0`: protocol address (as in Home Assistant), `1`: register number from a data sheet.                        |
+| `swap`                    | text    | none    | Default byte/word order: `none`, `byte`, `word`, `word_byte`.                                                |
+| `blocks`                  | text    | auto    | `auto`, `manual` (only channels with the same `block` are merged), `off`.                                    |
+| `maxBlockRegisters`       | integer | 120     | Maximum number of registers in one read request.                                                             |
+| `maxGap`                  | integer | 0       | Maximum number of unused registers that may be read to join two channels.                                    |
+| `adaptive`                | boolean | true    | Split a block that the device rejects, or that times out while other blocks answer.                          |
+| `maxTries`                | integer | 3       | Tries per request.                                                                                           |
+| `writeMaxTries`           | integer |         | Tries per write. If empty, `maxTries` is used.                                                               |
+| `writeMultiple`           | boolean | false   | Write single coils and registers with function 15 and 16 instead of 5 and 6.                                 |
+| `errorPolicy`             | text    | undef   | Value of a channel that cannot be read: `undef` or `keepLast`.                                               |
+| `updateUnchangedInterval` | decimal | 600     | Seconds after which an unchanged value is posted again. `0`: after every poll.                               |
 
 ## Channels
 
 The user adds one channel for each value of the device.
 The channel type defines the item type:
 
-| Channel type      | Item type | Description                                                  |
-|-------------------|-----------|--------------------------------------------------------------|
-| `generic-number`  | Number    | Numeric value; `Number:<dimension>` if a unit is configured. |
-| `generic-switch`  | Switch    | Non-zero value or set bit is `ON`.                           |
-| `generic-contact` | Contact   | Non-zero value or set bit is `OPEN`.                         |
-| `generic-string`  | String    | Text from `count` registers (ASCII).                         |
+| Channel type            | Item type     | Description                                                              |
+|-------------------------|---------------|--------------------------------------------------------------------------|
+| `generic-number`        | Number        | Numeric value; `Number:<dimension>` if a unit is configured.             |
+| `generic-switch`        | Switch        | Non-zero value or set bit is `ON`.                                       |
+| `generic-contact`       | Contact       | Non-zero value or set bit is `OPEN`.                                     |
+| `generic-dimmer`        | Dimmer        | Value from 0 to 100 after scaling; `ON` is written as 100, `OFF` as 0.   |
+| `generic-rollershutter` | Rollershutter | Value from 0 to 100 after scaling; `UP` is written as 0, `DOWN` as 100.  |
+| `generic-string`        | String        | Text from `count` registers (ASCII).                                     |
+| `generic-timestamp`     | DateTime      | When another channel was read or written, see [Timestamps](#timestamps). |
 
 In a file, a channel can also be declared with one of these item types instead of the channel type, see the [YAML example](#yaml-file).
 
-All channel types share these parameters:
+All channel types except `generic-timestamp` share these parameters:
 
-| Parameter           | Type    | Default | Description                                                                                                          |
-|---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------|
-| `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                        |
-| `address`           | integer |         | Register address (required), interpreted according to `addressing`.                                                  |
-| `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`. |
-| `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                        |
-| `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                     |
-| `offset`            | decimal | 0       | Added after scaling.                                                                                                 |
-| `precision`         | integer |         | Number of decimals.                                                                                                  |
-| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`. With `bit`, the value of these bits.    |
-| `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                       |
-| `count`             | integer |         | Number of registers for `string`, at most 125.                                                                       |
-| `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.      |
-| `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                |
-| `scanInterval`      | integer |         | Poll interval in seconds; overrides the Thing's value.                                                               |
-| `write`             | text    | never   | `never`, `always`, `on-change`.                                                                                      |
-| `verify`            | boolean | false   | Read the register again after a write.                                                                               |
-| `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone.                 |
+| Parameter           | Type    | Default | Description                                                                                                                      |
+|---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
+| `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
+| `address`           | integer |         | Register address (required), interpreted according to `addressing`.                                                              |
+| `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`.             |
+| `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
+| `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                                 |
+| `offset`            | decimal | 0       | Added after scaling.                                                                                                             |
+| `precision`         | integer |         | Number of decimals.                                                                                                              |
+| `nanValue`          | text    |         | Raw value that means "no value", e.g. `0x8000`; the channel becomes `UNDEF`. With `bit`, the value of these bits.                |
+| `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                                   |
+| `count`             | integer |         | Number of registers for `string`, at most 125.                                                                                   |
+| `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.                  |
+| `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                            |
+| `commandOn`         | decimal |         | Raw value written for `ON`. If empty, `1`.                                                                                       |
+| `commandOff`        | decimal |         | Raw value written for `OFF`. If empty, `0`.                                                                                      |
+| `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set, otherwise every value except `0`. |
+| `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
+| `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
+| `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
+| `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone.                             |
 
 ### Parts of a Register
 
@@ -84,8 +94,10 @@ Devices often pack several values into one register, for example status flags, o
 
 ### Writing
 
-A channel is writable if `write` is `always` or `on-change`, and `inputType` is `holding` or `coil`.
+A channel is writable if `write` is not `never`, and `inputType` is `holding` or `coil`.
 With `on-change`, the binding reads the channel just before writing and does not write a value that the device already holds.
+With `only`, the channel takes commands but never gets a state from the device.
+If a command cannot be written, the item gets the last known value of the device again.
 
 Modbus can only write complete registers.
 If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding also reads the register just before writing and keeps all other bits.
@@ -93,18 +105,48 @@ If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
 
+### Different Registers for State and Command
+
+Some devices report a state in one register and take commands in another one.
+Use two channels and link both to the same item.
+The command channel is never read:
+
+```java
+Type generic-switch : relay "Relay State" [ address=14240, bit=0 ]
+Type generic-switch : relay-order "Relay Order" [ address=14241, commandOn=2, commandOff=1, write="only" ]
+```
+
+```java
+Switch Relay "Relay" { channel="modbus:generic:panel:breakers:relay", channel="modbus:generic:panel:breakers:relay-order", autoupdate="false" }
+```
+
+### Transformations
+
+Scaling, units and values for `ON` and `OFF` are parameters of the channel.
+For anything else, use a [transformation profile](https://www.openhab.org/docs/configuration/transformations.html) on the link between the channel and the item.
+
+### Timestamps
+
+A `generic-timestamp` channel shows when something happened to another channel of the Thing.
+The other channel is polled for `read-success` and `read-error`, even if it is not linked.
+
+| Parameter | Type | Default      | Description                                                   |
+|-----------|------|--------------|---------------------------------------------------------------|
+| `channel` | text |              | ID of the other channel (required).                           |
+| `event`   | text | read-success | `read-success`, `read-error`, `write-success`, `write-error`. |
+
 ### Statistics
 
 Every new Thing has these channels, they are updated once a minute.
 The numbers count from the start of the Thing.
 
-| Channel          | Item type | Description                                                                      |
-|------------------|-----------|----------------------------------------------------------------------------------|
-| `reads`          | Number    | Successful read requests.                                                        |
-| `read-errors`    | Number    | Failed read requests.                                                            |
-| `writes`         | Number    | Successful write requests.                                                       |
-| `writes-skipped` | Number    | Writes that were not sent because the device already held the value.             |
-| `write-errors`   | Number    | Commands that could not be written.                                              |
+| Channel          | Item type | Description                                                                       |
+|------------------|-----------|-----------------------------------------------------------------------------------|
+| `reads`          | Number    | Successful read requests.                                                         |
+| `read-errors`    | Number    | Failed read requests.                                                             |
+| `writes`         | Number    | Successful write requests.                                                        |
+| `writes-skipped` | Number    | Writes that were not sent because the device already held the value.              |
+| `write-errors`   | Number    | Commands that could not be written.                                               |
 | `block-errors`   | String    | Failed and total requests with the last error of each read block that has failed. |
 
 The Thing properties `blocks`, `requestsPerMinute` and `splitPoints` show how the channels were grouped into read requests.

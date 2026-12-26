@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import java.math.BigDecimal;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
@@ -25,8 +27,8 @@ import org.eclipse.jdt.annotation.Nullable;
 public class DeviceConfig {
     /** Unit id; null means the id of the bridge. */
     public @Nullable Integer slave;
-    /** Default poll interval in seconds. */
-    public int scanInterval = 30;
+    /** Default poll interval in seconds, 0 polls only on a refresh command. */
+    public BigDecimal scanInterval = BigDecimal.valueOf(30);
     /** 0: addresses are protocol addresses, 1: addresses are 1-based register numbers. */
     public int addressing = 0;
     public String swap = "none";
@@ -36,4 +38,12 @@ public class DeviceConfig {
     /** Split blocks that the device rejects and remember the split point. */
     public boolean adaptive = true;
     public int maxTries = 3;
+    /** Null means {@link #maxTries}. */
+    public @Nullable Integer writeMaxTries;
+    /** Write single registers and coils with the functions for several (15 and 16). */
+    public boolean writeMultiple = false;
+    /** What happens to a value that cannot be read: undef or keepLast. */
+    public String errorPolicy = "undef";
+    /** Seconds after which an unchanged value is posted again, 0 posts the result of every poll. */
+    public BigDecimal updateUnchangedInterval = BigDecimal.valueOf(600);
 }

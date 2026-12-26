@@ -45,9 +45,15 @@ public class RegisterConfig {
     public @Nullable Integer bit;
     /** Number of bits starting at {@link #bit}, an unsigned number. */
     public int bitLength = 1;
-    /** Poll interval in seconds; null means the Thing default. */
-    public @Nullable Integer scanInterval;
-    /** never, always or on-change. */
+    /** Raw value written for ON; null means 1. */
+    public @Nullable BigDecimal commandOn;
+    /** Raw value written for OFF; null means 0. */
+    public @Nullable BigDecimal commandOff;
+    /** Raw value that is read as ON or OPEN; null means {@link #commandOn}, or everything but 0 without it. */
+    public @Nullable BigDecimal stateOn;
+    /** Poll interval in seconds, 0 polls only on a refresh command; null means the Thing default. */
+    public @Nullable BigDecimal scanInterval;
+    /** never, always, on-change or only. */
     public String write = "never";
     /** Read the value back after a successful write. */
     public boolean verify = false;

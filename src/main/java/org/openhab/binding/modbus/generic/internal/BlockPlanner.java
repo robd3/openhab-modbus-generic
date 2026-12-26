@@ -14,6 +14,7 @@ package org.openhab.binding.modbus.generic.internal;
 
 import static org.openhab.core.io.transport.modbus.ModbusConstants.MAX_REGISTERS_READ_COUNT;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -64,7 +65,8 @@ final class BlockPlanner {
     record Block(String name, String inputType, int start, int length, long intervalMs, List<Spec> specs) {
         @Override
         public String toString() {
-            return name + "=" + inputType + " " + start + "+" + length + " @" + (intervalMs / 1000) + "s "
+            return name + "=" + inputType + " " + start + "+" + length + " @"
+                    + BigDecimal.valueOf(intervalMs, 3).stripTrailingZeros().toPlainString() + "s "
                     + specs.stream().map(Spec::id).toList();
         }
     }

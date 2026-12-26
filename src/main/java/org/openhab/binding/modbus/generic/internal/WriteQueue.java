@@ -15,7 +15,6 @@ package org.openhab.binding.modbus.generic.internal;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.Future;
-import java.util.function.Consumer;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -35,17 +34,9 @@ final class WriteQueue {
         Future<?> submit();
     }
 
-    private final Consumer<IllegalStateException> rejected;
     private final Deque<Step> waiting = new ArrayDeque<>();
     private @Nullable Future<?> running;
     private boolean closed;
-
-    /**
-     * @param rejected called when a request cannot be submitted, e.g. because the bridge is gone
-     */
-    WriteQueue(Consumer<IllegalStateException> rejected) {
-        this.rejected = rejected;
-    }
 
     /** Runs the step after all earlier writes. */
     synchronized void add(Step step) {
@@ -67,11 +58,7 @@ final class WriteQueue {
     synchronized void next() {
         running = null;
         while (running == null && !closed && !waiting.isEmpty()) {
-            try {
-                running = waiting.removeFirst().submit();
-            } catch (IllegalStateException e) {
-                rejected.accept(e);
-            }
+            running = waiting.removeFirst().submit();
         }
     }
 

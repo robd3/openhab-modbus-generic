@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -59,11 +60,14 @@ import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
 import org.openhab.core.items.ItemUtil;
 import org.openhab.core.library.CoreItemFactory;
+import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
+import org.openhab.core.library.types.PercentType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.library.types.UpDownType;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
@@ -92,23 +96,24 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public class GenericDeviceHandler extends BaseModbusThingHandler {
 
-    /** Unchanged states are posted again after this time so that persistence and rules see the value alive. */
-    private static final long FORCE_UPDATE_MS = TimeUnit.MINUTES.toMillis(10);
     /** Consecutive failures after which a block counts as not responding. */
     private static final int FAILURES_BEFORE_SPLIT = 3;
     /** Collects several link changes, e.g. while a file is loaded, into one re-plan. */
     private static final long REPLAN_DELAY_MS = 2000;
     private static final long VERIFY_DELAY_MS = 500;
+    private static final long MIN_INTERVAL_MS = 10;
     /** Spreads the first requests of the blocks a little. */
     private static final long POLL_OFFSET_MS = 50;
 
     private static final Set<String> ITEM_TYPES = Set.of(CoreItemFactory.NUMBER, CoreItemFactory.SWITCH,
-            CoreItemFactory.CONTACT, CoreItemFactory.STRING);
+            CoreItemFactory.CONTACT, CoreItemFactory.DIMMER, CoreItemFactory.ROLLERSHUTTER, CoreItemFactory.STRING);
 
     enum Kind {
         NUMBER,
         SWITCH,
         CONTACT,
+        DIMMER,
+        ROLLERSHUTTER,
         STRING;
 
         static Kind of(@Nullable ChannelTypeUID type) {
@@ -122,10 +127,41 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     enum WriteMode {
         NEVER,
         ALWAYS,
-        ON_CHANGE;
+        ON_CHANGE,
+        /** Like ALWAYS, and the channel never gets a state from the device. */
+        ONLY;
 
         static WriteMode parse(String text) {
             return RegisterConfig.parseOption(WriteMode.class, "write", text);
+        }
+    }
+
+    enum ErrorPolicy {
+        UNDEF,
+        KEEPLAST
+    }
+
+    enum Event {
+        READ_SUCCESS,
+        READ_ERROR,
+        WRITE_SUCCESS,
+        WRITE_ERROR
+    }
+
+    /**
+     * A linked channel that shows when something happened to another channel.
+     *
+     * @param source id of the other channel
+     */
+    record Timestamp(ChannelUID uid, String source, Event event) {
+        static Timestamp of(Channel channel) {
+            TimestampConfig cfg = channel.getConfiguration().as(TimestampConfig.class);
+            String source = cfg.channel;
+            if (source == null || source.isBlank()) {
+                throw new IllegalArgumentException("channel missing");
+            }
+            return new Timestamp(channel.getUID(), source.trim(),
+                    RegisterConfig.parseOption(Event.class, "event", cfg.event));
         }
     }
 
@@ -135,6 +171,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param start protocol address, i.e. the configured address minus {@link DeviceConfig#addressing}
      * @param length number of registers, or bits for coils and discrete inputs
      * @param bits the configured part of the value, or null for the whole value
+     * @param intervalMs 0 if the channel is not polled
      */
     record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputType, int start, int length,
             DataType type, Swap swap, @Nullable BitField bits, long intervalMs, @Nullable Unit<?> unit,
@@ -211,11 +248,18 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      */
     private static final class Plan {
         private final Map<String, ChannelInfo> channels;
+        private final List<Timestamp> timestamps;
+        private final boolean linked;
         private final Map<Block, BlockState> blocks = new ConcurrentHashMap<>();
         private final List<String> configErrors;
 
-        Plan(Map<String, ChannelInfo> channels, List<String> configErrors) {
+        /**
+         * @param linked whether at least one of the channels is linked
+         */
+        Plan(Map<String, ChannelInfo> channels, List<Timestamp> timestamps, boolean linked, List<String> configErrors) {
             this.channels = channels;
+            this.timestamps = timestamps;
+            this.linked = linked;
             this.configErrors = configErrors;
         }
     }
@@ -229,10 +273,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private volatile DeviceConfig config = new DeviceConfig();
     private volatile int slaveId;
     private volatile BlockPlanner.Mode blockMode = BlockPlanner.Mode.AUTO;
+    private volatile ErrorPolicy errorPolicy = ErrorPolicy.UNDEF;
     private @Nullable ScheduledFuture<?> replanJob;
     private @Nullable ScheduledFuture<?> statisticsJob;
     private final Set<ScheduledFuture<?>> verifyJobs = ConcurrentHashMap.newKeySet();
-    private volatile WriteQueue writeQueue = new WriteQueue(this::onWriteRejected);
+    private volatile WriteQueue writeQueue = new WriteQueue();
 
     /** Why channels without channel type cannot be used, by channel id. */
     private final Map<String, String> declarationErrors = new ConcurrentHashMap<>();
@@ -264,6 +309,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
         try {
             blockMode = RegisterConfig.parseOption(BlockPlanner.Mode.class, "blocks", cfg.blocks);
+            errorPolicy = RegisterConfig.parseOption(ErrorPolicy.class, "errorPolicy", cfg.errorPolicy);
             Swap.parse(cfg.swap);
         } catch (IllegalArgumentException e) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, text("offline.invalid-option", e.getMessage()));
@@ -281,7 +327,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             Arrays.stream(stored.split(",")).map(String::trim).filter(s -> !s.isEmpty()).forEach(splitPoints::add);
         }
         applyItemTypes();
-        writeQueue = new WriteQueue(this::onWriteRejected);
+        writeQueue = new WriteQueue();
         updateStatus(ThingStatus.UNKNOWN);
         synchronized (planLock) {
             active = true;
@@ -447,8 +493,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 }
             }
             Map<String, ChannelInfo> channels = new HashMap<>();
+            List<Timestamp> timestamps = new ArrayList<>();
             List<String> errors = new ArrayList<>();
-            List<Spec> specs = new ArrayList<>();
             for (Channel ch : thing.getChannels()) {
                 if (isStatistics(ch)) {
                     continue;
@@ -460,19 +506,32 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                     continue;
                 }
                 try {
-                    ChannelInfo ci = resolve(ch, cfg);
-                    channels.put(id, ci);
-                    if (isLinked(ch.getUID())) {
-                        specs.add(
-                                new Spec(id, ci.inputType(), ci.start(), ci.length(), ci.intervalMs(), ci.cfg().block));
+                    ChannelTypeUID type = ch.getChannelTypeUID();
+                    if (type != null && CHANNEL_TYPE_TIMESTAMP.equals(type.getId())) {
+                        timestamps.add(Timestamp.of(ch));
+                    } else {
+                        channels.put(id, resolve(ch, cfg));
                     }
                 } catch (IllegalArgumentException e) {
                     errors.add(id + ": " + e.getMessage());
                 }
             }
+            timestamps.stream().filter(t -> !channels.containsKey(t.source()))
+                    .forEach(t -> errors.add(t.uid().getId() + ": no channel " + t.source()));
+            timestamps.removeIf(t -> !channels.containsKey(t.source()) || !isLinked(t.uid()));
+            Set<String> wanted = channels.values().stream().map(ChannelInfo::uid).filter(this::isLinked)
+                    .map(ChannelUID::getId).collect(Collectors.toCollection(HashSet::new));
+            // a channel is also polled to show when it was read
+            timestamps.stream().filter(t -> t.event() == Event.READ_SUCCESS || t.event() == Event.READ_ERROR)
+                    .map(Timestamp::source).forEach(wanted::add);
+            List<Spec> specs = channels.values().stream()
+                    .filter(ci -> ci.intervalMs() > 0 && wanted.contains(ci.uid().getId()))
+                    .map(ci -> new Spec(ci.uid().getId(), ci.inputType(), ci.start(), ci.length(), ci.intervalMs(),
+                            ci.cfg().block))
+                    .toList();
             blocks = BlockPlanner.plan(specs, blockMode, cfg.maxBlockRegisters, cfg.maxGap,
                     cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
-            newPlan = new Plan(Map.copyOf(channels), List.copyOf(errors));
+            newPlan = new Plan(Map.copyOf(channels), List.copyOf(timestamps), !wanted.isEmpty(), List.copyOf(errors));
             // publish the plan before registering, so that the first results find it
             plan = newPlan;
             long offset = 0;
@@ -491,6 +550,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: ignoring invalid channels: {}", thing.getUID(), newPlan.configErrors);
         }
         logger.debug("{}: {} blocks: {}", thing.getUID(), blocks.size(), blocks);
+        // channels that are not polled get their first value
+        for (ChannelInfo ci : newPlan.channels.values()) {
+            if (ci.intervalMs() == 0 && isLinked(ci.uid()) && !lastState.containsKey(ci.uid().getId())) {
+                refresh(newPlan, ci);
+            }
+        }
         updateProperty(PROPERTY_BLOCKS, blocks.stream().map(Block::toString).collect(Collectors.joining("; ")));
         updateProperty(PROPERTY_REQUESTS_PER_MINUTE,
                 String.format(Locale.ROOT, "%.1f", blocks.stream().mapToDouble(b -> 60_000.0 / b.intervalMs()).sum()));
@@ -518,8 +583,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         DataType type = DataType.parse(rc.dataType);
         int length = BlockPlanner.isBitType(inputType) ? 1 : ValueCodec.registerCount(type, rc.count);
         String swap = rc.swap;
-        Integer interval = rc.scanInterval;
-        int seconds = interval != null ? interval : cfg.scanInterval;
+        BigDecimal interval = rc.scanInterval;
+        long intervalMs = millis(interval != null ? interval : cfg.scanInterval);
+        if (intervalMs < MIN_INTERVAL_MS && (interval != null ? interval : cfg.scanInterval).signum() != 0) {
+            throw new IllegalArgumentException("scanInterval must be 0 or at least 0.01");
+        }
+        WriteMode writeMode = WriteMode.parse(rc.write);
         Unit<?> unit = null;
         String unitText = rc.unitOfMeasurement;
         if (unitText != null && !unitText.isBlank()) {
@@ -531,7 +600,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         return new ChannelInfo(ch.getUID(), kind, rc, inputType, start, length, type,
                 Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap),
                 BlockPlanner.isBitType(inputType) ? null : bitField(rc, type),
-                TimeUnit.SECONDS.toMillis(Math.max(1, seconds)), unit, WriteMode.parse(rc.write));
+                writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode);
+    }
+
+    private static long millis(BigDecimal seconds) {
+        return seconds.movePointRight(3).longValue();
     }
 
     private static @Nullable BitField bitField(RegisterConfig rc, DataType type) {
@@ -582,6 +655,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
                 publish(ci.uid(), decodeOrUndef(ci, b.start(), result));
+                stamp(ci, Event.READ_SUCCESS);
             }
         }
         updateOverallStatus(p);
@@ -602,34 +676,43 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param blockStart start address of the request, to find the channel's offset in the result
      */
     State decode(ChannelInfo ci, int blockStart, AsyncModbusReadResult result) {
-        int off = ci.start() - blockStart;
+        RegisterConfig rc = ci.cfg();
+        BigDecimal rawValue;
         BitArray coils = result.getBits().orElse(null);
         if (coils != null) {
-            return boolState(ci.kind(), coils.getBit(off));
-        }
-        byte[] b = valueBytes(ci, blockStart, result);
-        RegisterConfig rc = ci.cfg();
-        String nan = rc.nanValue;
-        BitField part = Objects.requireNonNullElse(ci.ownBits(), new BitField(0, b.length * 8));
-        if (nan != null && !nan.isBlank()
-                && ValueCodec.decodeBits(b, part).equals(ValueCodec.parseNan(nan, part.length()))) {
-            return UnDefType.UNDEF;
-        }
-        if (ci.type() == DataType.STRING) {
-            return new StringType(ValueCodec.decodeString(b));
-        }
-        BitField bits = ci.bits();
-        BigDecimal rawValue = bits != null ? new BigDecimal(ValueCodec.decodeBits(b, bits))
-                : ValueCodec.decodeRaw(b, ci.type());
-        if (ci.kind() == Kind.SWITCH || ci.kind() == Kind.CONTACT) {
-            return boolState(ci.kind(), rawValue.signum() != 0);
+            rawValue = coils.getBit(ci.start() - blockStart) ? BigDecimal.ONE : BigDecimal.ZERO;
+        } else {
+            byte[] b = valueBytes(ci, blockStart, result);
+            String nan = rc.nanValue;
+            BitField part = Objects.requireNonNullElse(ci.ownBits(), new BitField(0, b.length * 8));
+            if (nan != null && !nan.isBlank()
+                    && ValueCodec.decodeBits(b, part).equals(ValueCodec.parseNan(nan, part.length()))) {
+                return UnDefType.UNDEF;
+            }
+            if (ci.type() == DataType.STRING) {
+                return new StringType(ValueCodec.decodeString(b));
+            }
+            BitField bits = ci.bits();
+            rawValue = bits != null ? new BigDecimal(ValueCodec.decodeBits(b, bits))
+                    : ValueCodec.decodeRaw(b, ci.type());
         }
         BigDecimal value = ValueCodec.scale(rawValue, rc.scale, rc.offset, rc.precision);
-        if (ci.kind() == Kind.STRING) {
-            return new StringType(value.toPlainString());
-        }
         Unit<?> unit = ci.unit();
-        return unit != null ? new QuantityType<>(value, unit) : new DecimalType(value);
+        return switch (ci.kind()) {
+            case SWITCH -> OnOffType.from(isOn(rc, rawValue));
+            case CONTACT -> isOn(rc, rawValue) ? OpenClosedType.OPEN : OpenClosedType.CLOSED;
+            case DIMMER, ROLLERSHUTTER -> new PercentType(value);
+            case STRING -> new StringType(value.toPlainString());
+            case NUMBER -> unit != null ? new QuantityType<>(value, unit) : new DecimalType(value);
+        };
+    }
+
+    private static boolean isOn(RegisterConfig rc, BigDecimal rawValue) {
+        BigDecimal on = rc.stateOn;
+        if (on == null && (rc.commandOn != null || rc.commandOff != null)) {
+            on = Objects.requireNonNullElse(rc.commandOn, BigDecimal.ONE);
+        }
+        return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;
     }
 
     /** Cuts the registers of a channel out of a read result, in big-endian order. */
@@ -640,21 +723,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         return ValueCodec.applySwap(Arrays.copyOfRange(regs.getBytes(), off * 2, (off + ci.length()) * 2), ci.swap());
     }
 
-    private static State boolState(Kind kind, boolean value) {
-        return switch (kind) {
-            case CONTACT -> value ? OpenClosedType.OPEN : OpenClosedType.CLOSED;
-            case NUMBER -> new DecimalType(value ? 1 : 0);
-            case STRING -> new StringType(Boolean.toString(value));
-            case SWITCH -> OnOffType.from(value);
-        };
-    }
-
-    /** Posts a state unless it equals the last one and was posted less than {@link #FORCE_UPDATE_MS} ago. */
+    /** Posts a state unless it equals the last one and was posted a short time ago. */
     private void publish(ChannelUID uid, State state) {
         String id = uid.getId();
         long now = System.currentTimeMillis();
         Long time = lastStateTime.get(id);
-        if (state.equals(lastState.get(id)) && time != null && now - time < FORCE_UPDATE_MS) {
+        if (state.equals(lastState.get(id)) && time != null && now - time < millis(config.updateUnchangedInterval)) {
             return;
         }
         lastState.put(id, state);
@@ -662,11 +736,21 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         updateState(uid, state);
     }
 
+    /** Updates the channels that show when this happened to a channel. */
+    private void stamp(ChannelInfo ci, Event event) {
+        Plan p = plan;
+        if (p != null) {
+            p.timestamps.stream().filter(t -> t.event() == event && t.source().equals(ci.uid().getId()))
+                    .forEach(t -> updateState(t.uid(), new DateTimeType()));
+        }
+    }
+
     /**
      * An exception response "illegal data address" means that the block covers registers the device does not
      * have, so it is split at once. Other failures split after {@link #FAILURES_BEFORE_SPLIT} in a row, but only while
      * the device answers: split points are kept, and a device that is switched off would otherwise end up with one
-     * request per channel. A block with a single channel cannot be split; its channel becomes UNDEF instead.
+     * request per channel. A block with a single channel cannot be split; its channel becomes UNDEF instead, unless
+     * {@link DeviceConfig#errorPolicy} keeps the last value.
      */
     private void onFailure(Plan p, Block b, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
         if (!isCurrent(p)) {
@@ -682,6 +766,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 ? bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(), reads.get())
                 : 0;
         logger.debug("{}: reading {} failed: {}", thing.getUID(), b, cause.getMessage());
+        b.specs().stream().map(s -> p.channels.get(s.id())).filter(Objects::nonNull)
+                .forEach(ci -> stamp(ci, Event.READ_ERROR));
         boolean failing = illegalAddress || consecutive >= FAILURES_BEFORE_SPLIT;
         boolean deviceAnswers = errorResponse || (bs != null && bs.othersAnswered(reads.get()));
         if (failing && deviceAnswers && config.adaptive) {
@@ -693,7 +779,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 return;
             }
         }
-        if (failing) {
+        if (failing && errorPolicy == ErrorPolicy.UNDEF) {
             for (Spec s : b.specs()) {
                 ChannelInfo ci = p.channels.get(s.id());
                 if (ci != null) {
@@ -724,7 +810,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             detail = ThingStatusDetail.CONFIGURATION_ERROR;
             description = configText;
         } else if (p.blocks.isEmpty()) {
-            description = configText != null ? configText : "@text/status.no-linked-channels";
+            description = configText != null || p.linked ? configText : "@text/status.no-linked-channels";
         } else if (failing == 0) {
             if (p.blocks.values().stream().noneMatch(BlockState::hasAnswered)) {
                 if (current.getStatus() == ThingStatus.OFFLINE) {
@@ -787,6 +873,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             refresh(p, ci);
             return;
         }
+        // the item may show the command now, so the next poll has to post the value even if it did not change
+        lastStateTime.remove(ci.uid().getId());
         if (ci.writeMode() == WriteMode.NEVER) {
             logger.debug("{}: channel is read-only, ignoring {}", channelUID, command);
             return;
@@ -795,9 +883,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
             if ("coil".equals(ci.inputType())) {
-                boolean value = toBool(command);
+                boolean value = toRaw(ci, command).signum() != 0;
                 ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.start(), value,
-                        false, config.maxTries);
+                        config.writeMultiple, writeTries());
                 queue.add(onChange
                         ? () -> readThenWrite(p, ci, queue,
                                 r -> r.getBits().orElseThrow().getBit(0) == value ? null : write, write)
@@ -826,8 +914,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                         : () -> submitWrite(p, ci, queue, write));
             }
         } catch (IllegalArgumentException | ArithmeticException e) {
-            writeErrors.incrementAndGet();
             logger.warn("{}: cannot write {}: {}", channelUID, command, e.getMessage());
+            writeFailed(ci);
         }
     }
 
@@ -837,54 +925,77 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * @param decide returns the write for the content that was read, or null if the device already holds the value
      * @param ifUnreadable the write if the content cannot be read, or null if it is needed for the write
      */
-    private Future<?> readThenWrite(Plan p, ChannelInfo ci, WriteQueue queue,
+    private @Nullable Future<?> readThenWrite(Plan p, ChannelInfo ci, WriteQueue queue,
             Function<AsyncModbusReadResult, @Nullable ModbusWriteRequestBlueprint> decide,
             @Nullable ModbusWriteRequestBlueprint ifUnreadable) {
-        return submitOneTimePoll(readRequest(ci), r -> {
-            ModbusWriteRequestBlueprint write;
-            try {
-                write = decide.apply(r);
-            } catch (IllegalArgumentException | NoSuchElementException | IndexOutOfBoundsException e) {
-                writeErrors.incrementAndGet();
-                logger.debug("{}: not written, unexpected answer: {}", ci.uid(), e.getMessage());
+        try {
+            return submitOneTimePoll(readRequest(ci), r -> {
+                ModbusWriteRequestBlueprint write;
+                try {
+                    write = decide.apply(r);
+                } catch (IllegalArgumentException | NoSuchElementException | IndexOutOfBoundsException e) {
+                    notWritten(ci, e);
+                    queue.next();
+                    return;
+                }
+                if (write != null) {
+                    queue.proceed(() -> submitWrite(p, ci, queue, write));
+                    return;
+                }
+                writesSkipped.incrementAndGet();
+                logger.debug("{}: device already holds the value, write skipped", ci.uid());
                 queue.next();
-                return;
-            }
-            if (write != null) {
-                queue.proceed(() -> submitWrite(p, ci, queue, write));
-                return;
-            }
-            writesSkipped.incrementAndGet();
-            logger.debug("{}: device already holds the value, write skipped", ci.uid());
-            queue.next();
-        }, f -> {
-            if (ifUnreadable != null) {
-                queue.proceed(() -> submitWrite(p, ci, queue, ifUnreadable));
-                return;
-            }
-            writeErrors.incrementAndGet();
-            logger.debug("{}: not written, reading the other bits failed: {}", ci.uid(), f.getCause().getMessage());
-            queue.next();
-        });
+            }, f -> {
+                if (ifUnreadable != null) {
+                    queue.proceed(() -> submitWrite(p, ci, queue, ifUnreadable));
+                    return;
+                }
+                notWritten(ci, f.getCause());
+                queue.next();
+            });
+        } catch (IllegalStateException e) {
+            notWritten(ci, e);
+            return null;
+        }
     }
 
-    private Future<?> submitWrite(Plan p, ChannelInfo ci, WriteQueue queue, ModbusWriteRequestBlueprint write) {
-        return submitOneTimeWrite(write, r -> {
-            queue.next();
-            writes.incrementAndGet();
-            if (ci.cfg().verify) {
-                scheduleVerify(p, ci);
-            }
-        }, f -> {
-            queue.next();
-            writeErrors.incrementAndGet();
-            logger.debug("{}: writing failed: {}", ci.uid(), f.getCause().getMessage());
-        });
+    private @Nullable Future<?> submitWrite(Plan p, ChannelInfo ci, WriteQueue queue,
+            ModbusWriteRequestBlueprint write) {
+        try {
+            return submitOneTimeWrite(write, r -> {
+                writes.incrementAndGet();
+                stamp(ci, Event.WRITE_SUCCESS);
+                if (ci.cfg().verify) {
+                    scheduleVerify(p, ci);
+                }
+                queue.next();
+            }, f -> {
+                notWritten(ci, f.getCause());
+                queue.next();
+            });
+        } catch (IllegalStateException e) {
+            // the bridge is gone
+            notWritten(ci, e);
+            return null;
+        }
     }
 
-    private void onWriteRejected(IllegalStateException e) {
+    private void notWritten(ChannelInfo ci, Exception cause) {
+        logger.debug("{}: not written: {}", ci.uid(), cause.getMessage());
+        writeFailed(ci);
+    }
+
+    /** Takes the command back from the item by posting the last known value. */
+    private void writeFailed(ChannelInfo ci) {
         writeErrors.incrementAndGet();
-        logger.debug("{}: not written: {}", thing.getUID(), e.getMessage());
+        stamp(ci, Event.WRITE_ERROR);
+        String id = ci.uid().getId();
+        State state = lastState.get(id);
+        if (state != null) {
+            updateState(ci.uid(), state);
+            // a poll may have posted a newer value in the meantime
+            lastStateTime.remove(id);
+        }
     }
 
     private void scheduleVerify(Plan p, ChannelInfo ci) {
@@ -896,17 +1007,29 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
     }
 
+    private int writeTries() {
+        return Objects.requireNonNullElse(config.writeMaxTries, config.maxTries);
+    }
+
     /** Uses function 6 for one register and 16 for several. */
     private ModbusWriteRequestBlueprint registerWrite(ChannelInfo ci, byte[] value) {
         int[] words = ValueCodec.toRegisters(ValueCodec.applySwap(value, ci.swap()));
         return new ModbusWriteRegisterRequestBlueprint(slaveId, ci.start(), new ModbusRegisterArray(words),
-                words.length > 1, config.maxTries);
+                words.length > 1 || config.writeMultiple, writeTries());
     }
 
     /** Applies unit conversion and inverse scaling. */
     private static BigDecimal toRaw(ChannelInfo ci, Command command) {
+        RegisterConfig rc = ci.cfg();
         if (command instanceof OnOffType onOff) {
-            return onOff == OnOffType.ON ? BigDecimal.ONE : BigDecimal.ZERO;
+            boolean on = onOff == OnOffType.ON;
+            BigDecimal configured = on ? rc.commandOn : rc.commandOff;
+            if (configured != null) {
+                return configured;
+            }
+            if (ci.kind() != Kind.DIMMER) {
+                return on ? BigDecimal.ONE : BigDecimal.ZERO;
+            }
         }
         BigDecimal value;
         Unit<?> unit = ci.unit();
@@ -914,20 +1037,13 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             value = (unit != null ? toUnit(quantity, unit) : quantity).toBigDecimal();
         } else if (command instanceof DecimalType decimal) {
             value = decimal.toBigDecimal();
+        } else if (command instanceof State state && (command instanceof OnOffType || command instanceof UpDownType)
+                && state.as(PercentType.class) instanceof PercentType percent) {
+            value = percent.toBigDecimal();
         } else {
             throw new IllegalArgumentException("unsupported command type " + command.getClass().getSimpleName());
         }
-        return ValueCodec.unscale(value, ci.cfg().scale, ci.cfg().offset);
-    }
-
-    private static boolean toBool(Command command) {
-        if (command instanceof OnOffType onOff) {
-            return onOff == OnOffType.ON;
-        }
-        if (command instanceof DecimalType decimal) {
-            return decimal.toBigDecimal().signum() != 0;
-        }
-        throw new IllegalArgumentException("unsupported command type " + command.getClass().getSimpleName());
+        return ValueCodec.unscale(value, rc.scale, rc.offset);
     }
 
     @SuppressWarnings("rawtypes")
@@ -946,12 +1062,28 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /** Reads one channel immediately and posts the result even if it did not change. */
     private void refresh(Plan p, ChannelInfo ci) {
+        if (ci.writeMode() == WriteMode.ONLY) {
+            return;
+        }
         submitOneTimePoll(readRequest(ci), r -> {
             if (!isCurrent(p)) {
                 return;
             }
+            reads.incrementAndGet();
             lastStateTime.remove(ci.uid().getId());
             publish(ci.uid(), decodeOrUndef(ci, ci.start(), r));
-        }, f -> logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage()));
+            stamp(ci, Event.READ_SUCCESS);
+        }, f -> {
+            logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage());
+            if (!isCurrent(p)) {
+                return;
+            }
+            readErrors.incrementAndGet();
+            stamp(ci, Event.READ_ERROR);
+            // the polls decide this for all other channels
+            if (ci.intervalMs() == 0 && errorPolicy == ErrorPolicy.UNDEF) {
+                publish(ci.uid(), UnDefType.UNDEF);
+            }
+        });
     }
 }
