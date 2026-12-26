@@ -550,6 +550,20 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void nanValueWiderThanTheBitsIsComparedWithTheRegister() {
+        RecordingHandler h = start(Map.of(),
+                channel("stage1", "contact", Map.of("address", 1, "bit", 12, "nanValue", "0x8000")),
+                channel("stage2", "contact", Map.of("address", 2, "bit", 12, "nanValue", "0x8000")),
+                channel("top", "contact", Map.of("address", 3, "bit", 15, "nanValue", "0x8000")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x8000, 0x9000, 0x8000));
+
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "stage1")), eq(UnDefType.UNDEF));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "stage2")), eq(OpenClosedType.OPEN));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "top")), eq(UnDefType.UNDEF));
+    }
+
+    @Test
     void waitsForTheBridge() {
         Bridge bridge = mock(Bridge.class);
         when(bridge.getStatus()).thenReturn(ThingStatus.OFFLINE);
