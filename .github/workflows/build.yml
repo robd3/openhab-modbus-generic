@@ -1,5 +1,5 @@
 # Builds the binding inside a current openhab-addons checkout, the way the openHAB CI does:
-# code style (spotless), default translations, compile, tests and static analysis (SAT).
+# code style (spotless, part of the build), default translations, compile, tests and static analysis (SAT).
 name: Build
 
 on:
@@ -46,17 +46,13 @@ jobs:
           # the build looks for the markdownlint rules relative to the folder that it runs in
           mkdir -p "$BUNDLE/.github" && cp openhab-addons/.github/markdownlint.yaml "$BUNDLE/.github/"
 
-      - name: Code style (spotless)
-        working-directory: ${{ env.BUNDLE }}
-        run: mvn -B spotless:check
-
       - name: Default translations are up to date
         working-directory: ${{ env.BUNDLE }}
         run: |
           mvn -B i18n:generate-default-translations
           diff -u ../../../generic/src/main/resources/OH-INF/i18n/generic.properties src/main/resources/OH-INF/i18n/generic.properties
 
-      - name: Build, tests, static analysis and markdownlint
+      - name: Build, code style (spotless), tests, static analysis and markdownlint
         working-directory: ${{ env.BUNDLE }}
         run: mvn -B clean verify
 
