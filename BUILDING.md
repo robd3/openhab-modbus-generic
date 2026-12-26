@@ -25,6 +25,20 @@ A pull request also needs the bundle in these files, next to the other `modbus` 
 - `features/openhab-addons/src/main/resources/footer.xml`
 - `CODEOWNERS`
 
+## Code style and checks
+
+GitHub Actions (`.github/workflows/build.yml`) builds the binding inside a current openhab-addons checkout on every push and pull request:
+spotless, default translations, compile, tests and static analysis (SAT, report as build artifact).
+
+To fix the code style locally, run inside the openhab-addons copy of the bundle (see above):
+
+```bash
+mvn spotless:apply
+mvn i18n:generate-default-translations
+```
+
+`pom-local.xml` has no spotless configuration; it only builds the jar.
+
 ## Device templates
 
 `templates/` holds YAML device definitions (one Thing per device) that can be copied to `conf/yaml/` and adapted (bridge UID, Thing ID).

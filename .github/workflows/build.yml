@@ -1,0 +1,80 @@
+# Builds the binding inside a current openhab-addons checkout, the way the openHAB CI does:
+# code style (spotless), default translations, compile, tests and static analysis (SAT).
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE: openhab-addons/bundles/org.openhab.binding.modbus.generic
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          path: generic
+
+      - name: Check out openhab-addons (poms and code analysis rules)
+        uses: actions/checkout@v4
+        with:
+          repository: openhab/openhab-addons
+          ref: main
+          path: openhab-addons
+          sparse-checkout: |
+            /pom.xml
+            /bundles/pom.xml
+            /.github/markdownlint.yaml
+            /tools/static-code-analysis/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Copy the binding into openhab-addons
+        run: |
+          mkdir -p "$BUNDLE"
+          cp -r generic/pom.xml generic/src generic/README.md generic/NOTICE "$BUNDLE"/
+          # the build looks for the markdownlint rules relative to the folder that it runs in
+          mkdir -p "$BUNDLE/.github" && cp openhab-addons/.github/markdownlint.yaml "$BUNDLE/.github/"
+
+      - name: Code style (spotless)
+        working-directory: ${{ env.BUNDLE }}
+        run: mvn -B spotless:check
+
+      - name: Default translations are up to date
+        working-directory: ${{ env.BUNDLE }}
+        run: |
+          mvn -B i18n:generate-default-translations
+          diff -u ../../../generic/src/main/resources/OH-INF/i18n/generic.properties src/main/resources/OH-INF/i18n/generic.properties
+
+      - name: Build, tests, static analysis and markdownlint
+        working-directory: ${{ env.BUNDLE }}
+        run: mvn -B clean verify
+
+      - name: Static analysis findings
+        if: always()
+        run: |
+          f="$BUNDLE/target/code-analysis/report.html"
+          [ -f "$f" ] && python3 -c "import html,re,sys; t=re.sub(r'<[^>]+>',' ',open(sys.argv[1]).read()); print(re.sub(r'\s+',' ',html.unescape(t)))" "$f" | fold -w 200 || true
+
+      - name: Static analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sat-report
+          path: ${{ env.BUNDLE }}/target/code-analysis/
+          if-no-files-found: ignore
+
+      - name: Templates match the schema
+        run: |
+          pip install --quiet jsonschema pyyaml
+          python3 generic/schema/validate.py
