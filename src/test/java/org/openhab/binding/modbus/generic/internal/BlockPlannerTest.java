@@ -70,6 +70,13 @@ class BlockPlannerTest {
     }
 
     @Test
+    void automaticNamesSkipConfiguredOnes() {
+        List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "block1"), s("b", 10, 1));
+        assertEquals(List.of("block1", "block2"),
+                BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of()).stream().map(Block::name).toList());
+    }
+
+    @Test
     void namedBlockIsCutWhereARequestIsFull() {
         List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "x"),
                 new Spec("b", "holding", 123, 2, 30_000, "x"), new Spec("c", "holding", 125, 1, 30_000, "x"));

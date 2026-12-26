@@ -1172,6 +1172,13 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             logger.debug("{}: channel is read-only, ignoring {}", channelUID, command);
             return;
         }
+        if (!(command instanceof DecimalType || command instanceof QuantityType || command instanceof OnOffType
+                || command instanceof UpDownType)) {
+            // e.g. STOP of a rollershutter or INCREASE of a dimmer
+            logger.debug("{}: unsupported command {}", channelUID, command);
+            repeatState(ci.uid());
+            return;
+        }
         WriteQueue queue = writeQueue;
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
@@ -1415,11 +1422,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         BigDecimal base = Objects.requireNonNullElse(rc.minValue, BigDecimal.ZERO);
         BigDecimal steps = value.subtract(base).divide(step, 0, RoundingMode.HALF_UP);
         return base.add(steps.multiply(step)).stripTrailingZeros();
-    }
-
-    /** The limits and step for the UI, or null if the channel has none. */
-    static @Nullable StateDescriptionFragment stateDescription(RegisterConfig rc) {
-        return stateDescription(rc, Map.of());
     }
 
     /** The limits, step and options for the UI, or null if the channel has none. */

@@ -53,6 +53,7 @@ import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseEx
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveIOException;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
+import org.openhab.core.library.types.IncreaseDecreaseType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
 import org.openhab.core.library.types.PercentType;
@@ -446,11 +447,11 @@ class GenericDeviceHandlerTest {
         assertEquals(new BigDecimal("12"), GenericDeviceHandler.roundToStep(rc, new BigDecimal("13.4")));
         rc.minValue = null;
         assertEquals(0, new BigDecimal("15").compareTo(GenericDeviceHandler.roundToStep(rc, new BigDecimal("13.4"))));
-        StateDescriptionFragment fragment = GenericDeviceHandler.stateDescription(rc);
+        StateDescriptionFragment fragment = GenericDeviceHandler.stateDescription(rc, Map.<BigDecimal, String> of());
         assertNotNull(fragment);
         assertEquals(new BigDecimal("5"), fragment.getStep());
         assertNull(fragment.getMinimum());
-        assertNull(GenericDeviceHandler.stateDescription(new RegisterConfig()));
+        assertNull(GenericDeviceHandler.stateDescription(new RegisterConfig(), Map.<BigDecimal, String> of()));
     }
 
     @Test
@@ -473,7 +474,9 @@ class GenericDeviceHandlerTest {
 
         command(h, "mode", "2");
         h.handleCommand(new ChannelUID(THING_UID, "text"), new StringType("Eco"));
+        h.handleCommand(new ChannelUID(THING_UID, "mode"), IncreaseDecreaseType.INCREASE);
         assertTrue(h.writes.isEmpty());
+        assertTrue(h.oneTimePolls.isEmpty());
 
         command(h, "mode", "4");
         command(h, "mode", "5");
