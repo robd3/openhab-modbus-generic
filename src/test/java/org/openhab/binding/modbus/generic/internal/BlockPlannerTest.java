@@ -77,6 +77,24 @@ class BlockPlannerTest {
     }
 
     @Test
+    void channelsAtASplitPointStayTogether() {
+        List<Spec> specs = List.of(s("a", 3520, 1), s("b", 3520, 1), s("c", 3521, 1), s("d", 3521, 1));
+        List<Block> b = BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of("holding:3521"));
+        assertEquals(List.of(List.of("a", "b"), List.of("c", "d")),
+                b.stream().map(bl -> bl.specs().stream().map(Spec::id).toList()).toList());
+    }
+
+    @Test
+    void splitPointIsNeverTheStartOfTheBlock() {
+        List<Spec> specs = List.of(s("a", 3520, 1), s("b", 3520, 1), s("c", 3521, 1));
+        Block block = BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of()).getFirst();
+        assertEquals("holding:3521", BlockPlanner.splitPointFor(block));
+        Block sameAddress = BlockPlanner.plan(List.of(s("a", 3520, 1), s("b", 3520, 1)), Mode.AUTO, 120, 0, Set.of())
+                .getFirst();
+        assertNull(BlockPlanner.splitPointFor(sameAddress));
+    }
+
+    @Test
     void namedBlockIsCutWhereARequestIsFull() {
         List<Spec> specs = List.of(new Spec("a", "holding", 0, 1, 30_000, "x"),
                 new Spec("b", "holding", 123, 2, 30_000, "x"), new Spec("c", "holding", 125, 1, 30_000, "x"));
