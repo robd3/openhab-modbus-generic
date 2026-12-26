@@ -199,6 +199,18 @@
 			</options>
 			<default>never</default>
 		</parameter>
+		<parameter name="expect" type="text">
+			<advanced>true</advanced>
+			<label>Expected Values</label>
+			<description>Values of a fitting device, separated by commas, after scale and offset and without unit. Another value is
+				shown in the Thing status.</description>
+		</parameter>
+		<parameter name="expectAvailable" type="boolean">
+			<advanced>true</advanced>
+			<label>Value Expected</label>
+			<description>Show it in the Thing status if the device has no value for this channel.</description>
+			<default>false</default>
+		</parameter>
 		<parameter name="verify" type="boolean">
 			<label>Verify after Write</label>
 			<description>Read the value back after a successful write.</description>

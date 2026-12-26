@@ -55,6 +55,13 @@ public class RegisterConfig {
     public @Nullable BigDecimal scanInterval;
     /** never, always, on-change or only. */
     public String write = "never";
+    /**
+     * Values that a fitting device shows, separated by commas, after {@link #scale} and {@link #offset} and in
+     * {@link #unitOfMeasurement}; another value is reported in the Thing status. Null means any value.
+     */
+    public @Nullable String expect;
+    /** Report it in the Thing status if the device has no value, see {@link #nanValue}. */
+    public boolean expectAvailable = false;
     /** Read the value back after a successful write. */
     public boolean verify = false;
     /** A name forces channels into one request, {@code none} forces a request of its own. */

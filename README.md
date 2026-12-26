@@ -77,6 +77,8 @@ All channel types except `generic-timestamp` share these parameters:
 | `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set, otherwise every value except `0`. |
 | `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
+| `expect`            | text    |         | Values of a fitting device, separated by commas, after `scale` and `offset` and without unit, see [Device Templates](#device-templates). |
+| `expectAvailable`   | boolean | false   | Report it if the device has no value for this channel (`nanValue`). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone.                             |
 
@@ -134,6 +136,21 @@ The other channel is polled for `read-success` and `read-error`, even if it is n
 |-----------|------|--------------|---------------------------------------------------------------|
 | `channel` | text |              | ID of the other channel (required).                           |
 | `event`   | text | read-success | `read-success`, `read-error`, `write-success`, `write-error`. |
+
+### Device Templates
+
+A template for a device family can check that it fits the device at hand.
+`expect` lists the values of a channel that a fitting device shows, e.g. the model or controller id, and `expectAvailable` marks channels that a fitting device always fills.
+If a value does not fit, the Thing stays `ONLINE`, its status shows which channel did not fit, and a warning is logged:
+
+```yaml
+sg-ready-controller-identification:
+  type: generic-number
+  config: { inputType: input, address: 5001, dataType: uint16, expect: "390,391,449" }
+outdoor-temperature:
+  type: generic-number
+  config: { inputType: input, address: 506, dataType: int16, scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", expectAvailable: true }
+```
 
 ### Statistics
 

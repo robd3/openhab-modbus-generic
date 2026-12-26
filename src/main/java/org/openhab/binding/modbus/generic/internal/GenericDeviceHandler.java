@@ -284,6 +284,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private final Set<String> splitPoints = ConcurrentHashMap.newKeySet();
     private final Map<String, State> lastState = new ConcurrentHashMap<>();
     private final Map<String, Long> lastStateTime = new ConcurrentHashMap<>();
+    /** Values that do not match {@code expect} or {@code expectAvailable}, by channel id. */
+    private final Map<String, String> unexpected = new ConcurrentHashMap<>();
 
     private final AtomicLong reads = new AtomicLong();
     private final AtomicLong readErrors = new AtomicLong();
@@ -370,7 +372,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             throw new IllegalArgumentException("unsupported item type " + itemType);
         }
         Configuration parameters = new Configuration(channel.getConfiguration());
-        for (String text : List.of("nanValue", "block")) {
+        for (String text : List.of("nanValue", "block", "expect")) {
             if (parameters.get(text) instanceof BigDecimal number) {
                 parameters.put(text, number.toPlainString());
             }
@@ -435,6 +437,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         writeQueue.close();
         lastState.clear();
         lastStateTime.clear();
+        unexpected.clear();
         try {
             // unregisters all polls registered through this handler
             super.dispose();
@@ -534,6 +537,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             newPlan = new Plan(Map.copyOf(channels), List.copyOf(timestamps), !wanted.isEmpty(), List.copyOf(errors));
             // publish the plan before registering, so that the first results find it
             plan = newPlan;
+            unexpected.keySet().retainAll(newPlan.channels.keySet());
             long offset = 0;
             for (Block b : blocks) {
                 BlockState bs = new BlockState(b);
@@ -654,7 +658,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         for (Spec s : b.specs()) {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
-                publish(ci.uid(), decodeOrUndef(ci, b.start(), result));
+                State state = decodeOrUndef(ci, b.start(), result);
+                publish(ci.uid(), state);
+                checkExpected(ci, state);
                 stamp(ci, Event.READ_SUCCESS);
             }
         }
@@ -818,7 +824,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 }
                 status = current.getStatus();
             }
-            description = configText;
+            description = withUnexpected(configText);
         } else if (failing == p.blocks.size()) {
             status = ThingStatus.OFFLINE;
             detail = ThingStatusDetail.COMMUNICATION_ERROR;
@@ -834,6 +840,66 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 updateStatus(detail, description);
             }
         }
+    }
+
+    /**
+     * Remembers whether a value fits the {@code expect} and {@code expectAvailable} parameters of its channel. They let
+     * a device template tell that it was made for another model.
+     */
+    private void checkExpected(ChannelInfo ci, State state) {
+        RegisterConfig rc = ci.cfg();
+        String id = ci.uid().getId();
+        String expect = rc.expect;
+        String problem = null;
+        if (state instanceof UnDefType) {
+            if (rc.expectAvailable) {
+                problem = id + ": no value";
+            }
+        } else if (expect != null && !expect.isBlank() && !matches(expect, state)) {
+            problem = id + ": " + plain(state) + " not in " + expect.trim();
+        }
+        if (problem == null) {
+            unexpected.remove(id);
+        } else if (!problem.equals(unexpected.put(id, problem))) {
+            logger.warn("{}: the device template may not fit, {}", thing.getUID(), problem);
+        }
+    }
+
+    private static boolean matches(String expect, State state) {
+        String value = plain(state);
+        for (String option : expect.split(",")) {
+            String o = option.trim();
+            try {
+                if (new BigDecimal(o).compareTo(new BigDecimal(value)) == 0) {
+                    return true;
+                }
+            } catch (NumberFormatException e) {
+                if (o.equalsIgnoreCase(value)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The value without unit, in the unit of the channel. */
+    private static String plain(State state) {
+        if (state instanceof QuantityType<?> quantity) {
+            return quantity.toBigDecimal().toPlainString();
+        }
+        if (state instanceof DecimalType decimal) {
+            return decimal.toBigDecimal().toPlainString();
+        }
+        return state.toString();
+    }
+
+    private @Nullable String withUnexpected(@Nullable String configText) {
+        if (unexpected.isEmpty()) {
+            return configText;
+        }
+        // invalid channels matter more, and one status text can refer to only one translation
+        return configText != null ? configText
+                : text("status.unexpected-values", unexpected.values().stream().sorted().collect(Collectors.joining("; ")));
     }
 
     /** Refers to a translated text with one argument. */
@@ -1071,8 +1137,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
             reads.incrementAndGet();
             lastStateTime.remove(ci.uid().getId());
-            publish(ci.uid(), decodeOrUndef(ci, ci.start(), r));
+            State state = decodeOrUndef(ci, ci.start(), r);
+            publish(ci.uid(), state);
+            checkExpected(ci, state);
             stamp(ci, Event.READ_SUCCESS);
+            updateOverallStatus(p);
         }, f -> {
             logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage());
             if (!isCurrent(p)) {
