@@ -29,6 +29,7 @@ The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds th
 
 There is no discovery: a Modbus device does not tell which registers it has.
 Create the Thing in a file or in the UI, or start from a [device template](#device-templates).
+With `expect`, a template checks after the start that it fits the connected device, e.g. by its model number, and the Thing status reports a mismatch.
 
 ## Thing Configuration
 
