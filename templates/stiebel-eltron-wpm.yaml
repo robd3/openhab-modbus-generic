@@ -6,8 +6,9 @@
 # - energy totals: the device splits them into a kWh part (0..999) and a MWh part; the rule adds them
 # - SG Ready operating state 1..4 is written as two input lines (4001/4002); the rule converts it
 # - hc1-temperature-setpoint: some controllers only fill 508 (hc1-temperature-setpoint-alt) instead of 509
-# Values the device does not have read 0x8000 and become UNDEF (nanValue). Exception: nhz1-active and
-# nhz2-active are bits of 2502; if the whole register is 0x8000 they show CLOSED instead of UNDEF.
+# Values the device does not have read 0x8000 and become UNDEF (nanValue, also for the bits of 2502).
+# The Thing status warns if the controller id is not 390, 391 or 449, or if there is no outdoor temperature:
+# then this template does not fit (expect, expectAvailable). Needs the binding with PR #7 and #8.
 # Tested on a WPL 09 ICS classic with WPMsystem (controller id 449) and ISG web, parallel to the
 # Stiebel Eltron binding: all values equal.
 version: 1
@@ -23,7 +24,7 @@ things:
       outdoor-temperature:
         type: generic-number
         label: "Outdoor temperature"
-        config: { inputType: "input", address: 506, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
+        config: { inputType: "input", address: 506, dataType: "int16", expectAvailable: true, scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000" }
       hc1-temperature:
         type: generic-number
         label: "Heating circuit 1 temperature"
@@ -139,11 +140,11 @@ things:
       nhz1-active:
         type: generic-contact
         label: "Booster heater stage 1"
-        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 12 }
+        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 12, nanValue: "0x8000" }
       nhz2-active:
         type: generic-contact
         label: "Booster heater stage 2"
-        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 13 }
+        config: { inputType: "input", address: 2502, dataType: "uint16", bit: 13, nanValue: "0x8000" }
       fault-status:
         type: generic-number
         label: "Fault status"
@@ -246,5 +247,5 @@ things:
         config: { inputType: "input", address: 5000, dataType: "uint16", nanValue: "0x8000" }
       sg-ready-controller-identification:
         type: generic-number
-        label: "Controller identification"
-        config: { inputType: "input", address: 5001, dataType: "uint16", nanValue: "0x8000" }
+        label: "Controller identification (390 WPM3, 391 WPM3i, 449 WPMsystem)"
+        config: { inputType: "input", address: 5001, dataType: "uint16", nanValue: "0x8000", expect: "390,391,449" }
