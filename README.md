@@ -78,6 +78,7 @@ All channel types except `generic-timestamp` share these parameters:
 | `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set, otherwise every value except `0`. |
 | `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
+| `commandAddress`    | integer |         | Address that commands are written to, if it differs from `address`, see [Different Registers for State and Command](#different-registers-for-state-and-command). |
 | `expect`            | text    |         | Values of a fitting device, separated by commas, after `scale` and `offset` and without unit, see [Device Templates](#device-templates). |
 | `expectAvailable`   | boolean | false   | Report it if the device has no value for this channel (`nanValue`). |
 | `minValue`          | decimal |         | Lowest value a command may write, after `scale` and `offset` and in `unitOfMeasurement`. If empty, no limit. |
@@ -156,17 +157,17 @@ operating-mode-text:
 ### Different Registers for State and Command
 
 Some devices report a state in one register and take commands in another one.
-Use two channels and link both to the same item.
-The command channel is never read:
+`commandAddress` writes the commands there, while `address` is read for the state:
 
 ```java
-Type generic-switch : relay "Relay State" [ address=14240, bit=0 ]
-Type generic-switch : relay-order "Relay Order" [ address=14241, commandOn=2, commandOff=1, write="only" ]
+Type generic-switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, commandOn=2, commandOff=1, write="on-change", verify=true ]
 ```
 
-```java
-Switch Relay "Relay" { channel="modbus:generic:panel:breakers:relay", channel="modbus:generic:panel:breakers:relay-order", autoupdate="false" }
-```
+- Commands go to a holding register, or to a coil if `inputType` is `coil` or `discrete_input`. The command register is never read.
+- `dataType`, `swap`, `scale`, `offset`, `step`, limits and `options` apply to both. `bit` only applies to the state; the command register is written as a whole.
+- `commandOn` and `commandOff` are only written; the state is `ON` for every value but 0, or for `stateOn`.
+- `on-change` reads the state and skips the write if it already shows the command, e.g. `ON` for a switch or the same number.
+- `verify` reads the state after the write, so the item shows whether the device took the command.
 
 ### Transformations
 

@@ -53,7 +53,7 @@ The items kept their names, so rules, charts and history went on.
 | `readStart="3059"`, `readValueType="float32"`              | `address=3059`, `dataType="float32"`                                           |
 | `readStart="14240.0"`, `readValueType="bit"`               | `address=14240`, `bit=0`                                                       |
 | script that divides by 1000                                | `scale=0.001`                                                                  |
-| `writeStart="14241"` and a script that writes 2 or 1       | second channel with `address=14241`, `commandOn=2`, `commandOff=1`, `write="only"` |
+| `writeStart="14241"` and a script that writes 2 or 1       | `commandAddress=14241`, `commandOn=2`, `commandOff=1`, `write="always"`               |
 | channel `lastReadError`, `lastWriteSuccess`, ...           | `generic-timestamp` channel                                                    |
 | `updateUnchangedValuesEveryMillis`, 1 second by default    | `updateUnchangedInterval`, 10 minutes by default                               |
 

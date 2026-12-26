@@ -205,6 +205,12 @@
 			</options>
 			<default>never</default>
 		</parameter>
+		<parameter name="commandAddress" type="integer" min="0" max="65535">
+			<advanced>true</advanced>
+			<label>Command Address</label>
+			<description>Address that commands are written to, if the device takes them in another register than the one that
+				shows the state: a holding register, or a coil for coil and discrete_input channels. Empty means the address.</description>
+		</parameter>
 		<parameter name="expect" type="text">
 			<advanced>true</advanced>
 			<label>Expected Values</label>
