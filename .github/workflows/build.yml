@@ -19,7 +19,7 @@ jobs:
         with:
           path: generic
 
-      - name: Check out openhab-addons (poms only)
+      - name: Check out openhab-addons (poms and code analysis rules)
         uses: actions/checkout@v4
         with:
           repository: openhab/openhab-addons
@@ -29,6 +29,7 @@ jobs:
             /pom.xml
             /bundles/pom.xml
             /.github/markdownlint.yaml
+            /tools/static-code-analysis/
           sparse-checkout-cone-mode: false
 
       - name: Set up Java
