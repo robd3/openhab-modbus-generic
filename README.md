@@ -36,7 +36,7 @@ The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds th
 | `maxTries`                | integer | 3       | Tries per request.                                                                                           |
 | `writeMaxTries`           | integer |         | Tries per write. If empty, `maxTries` is used.                                                               |
 | `writeMultiple`           | boolean | false   | Write single coils and registers with function 15 and 16 instead of 5 and 6.                                 |
-| `errorPolicy`             | text    | undef   | Value of a channel that cannot be read: `undef` or `keepLast`.                                               |
+| `errorPolicy`             | text    | undef   | Value of a channel that cannot be read: `undef` or `keepLast`. With `undef`, all channels become UNDEF when the Thing goes OFFLINE. |
 | `updateUnchangedInterval` | decimal | 600     | Seconds after which an unchanged value is posted again. `0`: after every poll.                               |
 
 ## Channels
@@ -144,14 +144,11 @@ Devices often code a mode or state as a number.
 operating-mode:
   type: generic-number
   config: { address: 1500, dataType: uint16, write: on-change, options: "1=Standby,3=Comfort,4=Eco,5=DHW" }
-operating-mode-text:
-  type: generic-string
-  config: { address: 1500, dataType: uint16, options: "1=Standby,3=Comfort,4=Eco,5=DHW" }
 ```
 
-- A `generic-number` channel keeps the number as its state; the UI shows the labels, e.g. in a list to pick from.
-- A `generic-string` channel has the label as its state, or the number if it has no label.
-- Commands may only write one of the values. A `String` command can also name the label, so the string channel takes `Comfort` as a command.
+- The state stays the number; the UI shows the labels, e.g. in a list to pick from.
+- Rules should compare the number, not the label: labels are display text and may be changed or translated.
+- Commands may only write one of the values, as a number.
 - Values are compared after `scale` and `offset`. Use options only on channels without `unitOfMeasurement`, because the UI compares the labels with the state as text.
 
 ### Different Registers for State and Command
@@ -217,6 +214,14 @@ The numbers count from the start of the Thing.
 | `block-errors`   | String    | Failed and total requests with the last error of each read block that has failed. |
 
 The Thing properties `blocks`, `requestsPerMinute` and `splitPoints` show how the channels were grouped into read requests.
+
+### When the Thing Goes OFFLINE
+
+After 3 failed reads in a row, of any blocks and without an answer in between, the binding reads the smallest block that answered before.
+If that fails too, the Thing goes `OFFLINE` at once, without waiting for blocks that are read rarely.
+If it answers, only some blocks fail and the Thing stays `ONLINE` with a description of how many.
+Blocks that never answered do not count once another block has answered, because some devices stay silent for registers they do not have.
+The first answer brings the Thing back `ONLINE`, and blocks that were not read in between are read at once.
 
 ## Full Example
 
