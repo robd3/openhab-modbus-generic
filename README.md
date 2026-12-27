@@ -150,6 +150,9 @@ This requires a readable destination even with `write: only`.
 If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
+When a Thing is reinitialized, pending commands are discarded and late responses cannot update the new channels.
+A command already sent to the device can still take effect.
+Relinking an Item keeps in-flight commands for unchanged channels.
 
 ### Raw Writes from Scripts
 
