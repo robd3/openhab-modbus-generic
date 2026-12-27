@@ -4,8 +4,7 @@
 	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
 	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
 
-	<thing-type id="generic"
-		extensible="number,switch,contact,dimmer,rollershutter,string,timestamp">
+	<thing-type id="generic" extensible="number,switch,contact,dimmer,rollershutter,string,timestamp">
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="tcp"/>
 			<bridge-type-ref id="serial"/>
