@@ -70,10 +70,11 @@ jobs:
           path: ${{ env.BUNDLE }}/target/code-analysis/
           if-no-files-found: ignore
 
-      - name: Templates match the schema
+      - name: Check the schema, templates and README examples
         run: |
           pip install --quiet jsonschema pyyaml
           python3 generic/schema/validate.py
+          python3 generic/schema/test_validate.py
 
   integration-tests:
     runs-on: ubuntu-latest

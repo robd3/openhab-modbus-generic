@@ -33,12 +33,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import javax.measure.Unit;
@@ -164,7 +165,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /** Failed reads in a row of the whole Thing, without an answer of the device in between. */
     private final AtomicInteger failuresInRow = new AtomicInteger();
-    private final AtomicBoolean probing = new AtomicBoolean();
+    private @Nullable BlockState probing;
     /** The device answered neither the last reads nor the read of a block that answered before. */
     private volatile boolean unreachable;
     private final AtomicLong reads = new AtomicLong();
@@ -217,9 +218,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             Arrays.stream(stored.split(",")).map(String::trim).filter(s -> !s.isEmpty()).forEach(splitPoints::add);
         }
         applyItemTypes();
-        writeQueue = new WriteQueue();
         updateStatus(ThingStatus.UNKNOWN);
         synchronized (planLock) {
+            writeQueue = new WriteQueue();
             active = true;
             statisticsJob = scheduler.scheduleWithFixedDelay(this::publishStatistics, 1, 1, TimeUnit.MINUTES);
         }
@@ -320,14 +321,14 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             statisticsJob = null;
             verifyJobs.forEach(f -> f.cancel(false));
             verifyJobs.clear();
+            writeQueue.close();
+            probing = null;
         }
-        writeQueue.close();
         stateDescriptions.removeThing(thing.getUID());
         lastState.clear();
         lastStateTime.clear();
         unexpected.clear();
         failuresInRow.set(0);
-        probing.set(false);
         unreachable = false;
         try {
             // unregisters all polls registered through this handler
@@ -382,6 +383,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             if (!active) {
                 return;
             }
+            Plan old = plan;
             Map<String, ChannelInfo> channels = new HashMap<>();
             List<Timestamp> timestamps = new ArrayList<>();
             List<String> errors = new ArrayList<>();
@@ -400,7 +402,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                     if (type != null && CHANNEL_TYPE_TIMESTAMP.equals(type.getId())) {
                         timestamps.add(Timestamp.of(ch));
                     } else {
-                        channels.put(id, ChannelInfo.resolve(ch, cfg));
+                        channels.put(id, ChannelInfo.resolve(ch, cfg, old == null ? null : old.channels.get(id)));
                     }
                 } catch (IllegalArgumentException e) {
                     errors.add(id + ": " + e.getMessage());
@@ -422,7 +424,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             blocks = BlockPlanner.plan(specs, blockMode, cfg.maxBlockRegisters, cfg.maxGap,
                     cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
             newPlan = new Plan(Map.copyOf(channels), List.copyOf(timestamps), !wanted.isEmpty(), List.copyOf(errors));
-            Plan old = plan;
+            if (old != null) {
+                old.channels.forEach((id, previous) -> {
+                    if (!previous.equals(channels.get(id))) {
+                        lastState.remove(id);
+                        lastStateTime.remove(id);
+                        unexpected.remove(id);
+                    }
+                });
+            }
             Map<List<Spec>, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
             List<BlockState> added = new ArrayList<>();
             for (Block b : blocks) {
@@ -437,7 +447,6 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
             // results of the obsolete polls are ignored from here on, and those of the new ones find their block
             plan = newPlan;
-            unexpected.keySet().retainAll(newPlan.channels.keySet());
             for (BlockState bs : obsolete.values()) {
                 PollTask task = bs.task;
                 if (task != null) {
@@ -466,7 +475,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         // channels that are not polled get their first value
         for (ChannelInfo ci : newPlan.channels.values()) {
             if (ci.intervalMs() == 0 && isLinked(ci.uid()) && !lastState.containsKey(ci.uid().getId())) {
-                refresh(newPlan, ci);
+                refresh(ci);
             }
         }
         updateProperty(PROPERTY_BLOCKS, blocks.stream().map(Block::toString).collect(Collectors.joining("; ")));
@@ -489,10 +498,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     // ---------------------------------------------------------------- reading
 
     private void onRead(BlockState bs, AsyncModbusReadResult result) {
-        Plan p = planOf(bs);
-        if (p == null) {
-            return;
+        synchronized (planLock) {
+            Plan p = planOf(bs);
+            if (p != null) {
+                onRead(p, bs, result);
+            }
         }
+    }
+
+    private void onRead(Plan p, BlockState bs, AsyncModbusReadResult result) {
         Block b = bs.block;
         reads.incrementAndGet();
         deviceAnswered();
@@ -550,10 +564,15 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      * {@link DeviceConfig#errorPolicy} keeps the last value.
      */
     private void onFailure(BlockState bs, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
-        Plan p = planOf(bs);
-        if (p == null) {
-            return;
+        synchronized (planLock) {
+            Plan p = planOf(bs);
+            if (p != null) {
+                onFailure(p, bs, failure);
+            }
         }
+    }
+
+    private void onFailure(Plan p, BlockState bs, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
         Block b = bs.block;
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
@@ -630,29 +649,38 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             unreachable = true;
             return;
         }
-        if (!probing.compareAndSet(false, true)) {
+        if (probing != null) {
             return;
         }
+        probing = probe;
         Block b = probe.block;
         logger.debug("{}: {} reads failed in a row, checking the device with {}", thing.getUID(), failuresInRow.get(),
                 b);
-        submitOneTimePoll(new ModbusReadRequestBlueprint(slaveId, ChannelInfo.functionCode(b.inputType()), b.start(),
-                b.length(), config.maxTries), r -> {
-                    probing.set(false);
-                    onRead(probe, r);
-                }, f -> {
-                    probing.set(false);
-                    if (!isCurrent(p)) {
-                        return;
-                    }
+        submitOneTimePoll(
+                new ModbusReadRequestBlueprint(slaveId, ChannelInfo.functionCode(b.inputType()), b.start(), b.length(),
+                        config.maxTries),
+                r -> finishProbe(probe, current -> onRead(current, probe, r)), f -> finishProbe(probe, current -> {
                     readErrors.incrementAndGet();
                     if (answeredWithError(f.getCause())) {
                         deviceAnswered();
                     } else if (failuresInRow.get() > 0) {
                         unreachable = true;
                     }
-                    updateOverallStatus(p);
-                });
+                    updateOverallStatus(current);
+                }));
+    }
+
+    /** A probe from a disposed handler must not clear the new handler's in-flight probe. */
+    private void finishProbe(BlockState probe, Consumer<Plan> action) {
+        synchronized (planLock) {
+            if (probe.equals(probing)) {
+                probing = null;
+                Plan current = planOf(probe);
+                if (current != null) {
+                    action.accept(current);
+                }
+            }
+        }
     }
 
     /**
@@ -830,12 +858,14 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     /** Capture the payload before returning to the script and serialize it with channel read-modify-write cycles. */
     boolean enqueueRawWrite(BiFunction<Integer, Integer, ModbusWriteRequestBlueprint> create) {
-        WriteQueue queue = writeQueue;
-        if (!canWriteRaw(queue)) {
-            return false;
+        synchronized (planLock) {
+            WriteQueue queue = writeQueue;
+            if (!canWriteRaw(queue)) {
+                return false;
+            }
+            ModbusWriteRequestBlueprint write = create.apply(slaveId, writeTries());
+            return queue.add(() -> submitRawWrite(queue, write));
         }
-        ModbusWriteRequestBlueprint write = create.apply(slaveId, writeTries());
-        return queue.add(() -> submitRawWrite(queue, write));
     }
 
     private boolean canWriteRaw(WriteQueue queue) {
@@ -851,13 +881,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             return null;
         }
         try {
-            return submitOneTimeWrite(write, r -> {
-                writes.incrementAndGet();
-                queue.next();
-            }, f -> {
-                rawWriteFailed(write, f.getCause());
-                queue.next();
-            });
+            return submitOneTimeWrite(write, r -> finishWrite(queue, null, writes::incrementAndGet),
+                    f -> finishWrite(queue, null, () -> rawWriteFailed(write, f.getCause())));
         } catch (IllegalStateException e) {
             rawWriteFailed(write, e);
             return null;
@@ -871,13 +896,19 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
-        Plan p = plan;
-        ChannelInfo ci = p != null ? p.channels.get(channelUID.getId()) : null;
-        if (p == null || ci == null) {
-            return;
+        synchronized (planLock) {
+            Plan p = plan;
+            ChannelInfo ci = p != null ? p.channels.get(channelUID.getId()) : null;
+            if (ci != null) {
+                handleCommand(ci, command);
+            }
         }
+    }
+
+    private void handleCommand(ChannelInfo ci, Command command) {
+        ChannelUID channelUID = ci.uid();
         if (command instanceof RefreshType) {
-            refresh(p, ci);
+            refresh(ci);
             return;
         }
         // the item may show the command now, so the next poll has to post the value even if it did not change
@@ -901,7 +932,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             WriteQueue.Step next;
             Predicate<AsyncModbusReadResult> matches;
             if (part != null) {
-                next = fieldWrite(p, ci, queue, part, raw, command);
+                next = fieldWrite(ci, queue, part, raw, command);
                 if (!ci.separateCommand()) {
                     // One read for both the comparison and the read-modify-write.
                     queue.add(next);
@@ -912,7 +943,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 boolean value = raw.signum() != 0;
                 ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.commandStart(),
                         value, config.writeMultiple, writeTries());
-                next = () -> submitWrite(p, ci, queue, write);
+                next = () -> submitWrite(ci, queue, write);
                 matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
                         : r -> r.getBits().orElseThrow().getBit(0) == value;
             } else {
@@ -920,7 +951,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.type().registers)
                         : ValueCodec.encodeRaw(raw, ci.type());
                 ModbusWriteRequestBlueprint write = registerWrite(ci, value);
-                next = () -> submitWrite(p, ci, queue, write);
+                next = () -> submitWrite(ci, queue, write);
                 matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
                         : r -> Arrays.equals(ChannelValues.valueBytes(ci, ci.start(), r), value);
             }
@@ -934,7 +965,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     /** Reads the destination registers just before updating the selected bits, even for write-only channels. */
-    private WriteQueue.Step fieldWrite(Plan p, ChannelInfo ci, WriteQueue queue, BitField part, BigDecimal raw,
+    private WriteQueue.Step fieldWrite(ChannelInfo ci, WriteQueue queue, BitField part, BigDecimal raw,
             Command command) {
         BigInteger content = ci.commandBits() != null || ci.bits() != null ? ValueCodec.encodeBits(raw, part)
                 : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
@@ -952,7 +983,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 return null;
             }
             ModbusWriteRequestBlueprint write = registerWrite(ci, updated);
-            return () -> submitWrite(p, ci, queue, write);
+            return () -> submitWrite(ci, queue, write);
         }, null);
     }
 
@@ -964,56 +995,84 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
      */
     private @Nullable Future<?> readThenWrite(ChannelInfo ci, WriteQueue queue, ModbusReadRequestBlueprint request,
             Function<AsyncModbusReadResult, WriteQueue.@Nullable Step> decide, WriteQueue.@Nullable Step ifUnreadable) {
+        if (planOf(ci) == null) {
+            return null;
+        }
         try {
-            return submitOneTimePoll(request, r -> {
+            return submitOneTimePoll(request, r -> completeStep(queue, ci, () -> {
                 WriteQueue.Step next;
                 try {
                     next = decide.apply(r);
                 } catch (IllegalArgumentException | NoSuchElementException | IndexOutOfBoundsException e) {
                     notWritten(ci, e);
-                    queue.next();
-                    return;
+                    return null;
                 }
-                if (next != null) {
-                    queue.proceed(next);
-                    return;
+                if (next == null) {
+                    writesSkipped.incrementAndGet();
+                    logger.debug("{}: device already holds the value, write skipped", ci.uid());
                 }
-                writesSkipped.incrementAndGet();
-                logger.debug("{}: device already holds the value, write skipped", ci.uid());
-                queue.next();
-            }, f -> {
-                if (ifUnreadable != null) {
-                    queue.proceed(ifUnreadable);
-                    return;
+                return next;
+            }), f -> completeStep(queue, ci, () -> {
+                if (ifUnreadable == null) {
+                    notWritten(ci, f.getCause());
                 }
-                notWritten(ci, f.getCause());
-                queue.next();
-            });
+                return ifUnreadable;
+            }));
         } catch (IllegalStateException e) {
             notWritten(ci, e);
             return null;
         }
     }
 
-    private @Nullable Future<?> submitWrite(Plan p, ChannelInfo ci, WriteQueue queue,
-            ModbusWriteRequestBlueprint write) {
+    private @Nullable Future<?> submitWrite(ChannelInfo ci, WriteQueue queue, ModbusWriteRequestBlueprint write) {
+        if (planOf(ci) == null) {
+            return null;
+        }
         try {
-            return submitOneTimeWrite(write, r -> {
+            return submitOneTimeWrite(write, r -> finishWrite(queue, ci, () -> {
                 writes.incrementAndGet();
                 stamp(ci, Event.WRITE_SUCCESS);
                 if (ci.cfg().verify) {
-                    scheduleVerify(p, ci);
+                    scheduleVerify(ci);
                 }
-                queue.next();
-            }, f -> {
-                notWritten(ci, f.getCause());
-                queue.next();
-            });
+            }), f -> finishWrite(queue, ci, () -> notWritten(ci, f.getCause())));
         } catch (IllegalStateException e) {
             // the bridge is gone
             notWritten(ci, e);
             return null;
         }
+    }
+
+    /** Re-planning reuses a channel only if its declaration is unchanged within the same initialization. */
+    private @Nullable Plan planOf(ChannelInfo ci) {
+        Plan current = plan;
+        return current != null && ci.equals(current.channels.get(ci.uid().getId())) ? current : null;
+    }
+
+    /**
+     * The queue belongs to one initialization. A re-plan keeps that queue, but may replace individual channels.
+     * Retire a replaced channel's pending step without publishing results or continuing a read-modify-write.
+     * Raw writes belong to the queue alone. All queue transitions take the plan lock before the queue lock.
+     */
+    private void completeStep(WriteQueue queue, @Nullable ChannelInfo ci, Supplier<WriteQueue.@Nullable Step> result) {
+        synchronized (planLock) {
+            if (plan == null || !queue.equals(writeQueue)) {
+                return;
+            }
+            WriteQueue.Step next = ci == null || planOf(ci) != null ? result.get() : null;
+            if (next == null) {
+                queue.next();
+            } else {
+                queue.proceed(next);
+            }
+        }
+    }
+
+    private void finishWrite(WriteQueue queue, @Nullable ChannelInfo ci, Runnable result) {
+        completeStep(queue, ci, () -> {
+            result.run();
+            return null;
+        });
     }
 
     private void notWritten(ChannelInfo ci, Exception cause) {
@@ -1037,13 +1096,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         }
     }
 
-    private void scheduleVerify(Plan p, ChannelInfo ci) {
-        synchronized (planLock) {
-            if (isCurrent(p)) {
-                verifyJobs.removeIf(Future::isDone);
-                verifyJobs.add(scheduler.schedule(() -> refresh(p, ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
-            }
-        }
+    private void scheduleVerify(ChannelInfo ci) {
+        verifyJobs.removeIf(Future::isDone);
+        verifyJobs.add(scheduler.schedule(() -> refresh(ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
     }
 
     private int writeTries() {
@@ -1077,33 +1132,38 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     /** Reads one channel immediately and posts the result even if it did not change. */
-    private void refresh(Plan p, ChannelInfo ci) {
-        if (ci.writeMode() == WriteMode.ONLY) {
-            return;
+    private void refresh(ChannelInfo ci) {
+        synchronized (planLock) {
+            if (ci.writeMode() == WriteMode.ONLY || planOf(ci) == null) {
+                return;
+            }
+            submitOneTimePoll(readRequest(ci), r -> withCurrentChannel(ci, p -> {
+                reads.incrementAndGet();
+                deviceAnswered();
+                lastStateTime.remove(ci.uid().getId());
+                State state = decodeOrUndef(ci, ci.start(), r);
+                publish(ci.uid(), state);
+                checkExpected(ci, state);
+                stamp(ci, Event.READ_SUCCESS);
+                updateOverallStatus(p);
+            }), f -> withCurrentChannel(ci, p -> {
+                logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage());
+                readErrors.incrementAndGet();
+                stamp(ci, Event.READ_ERROR);
+                // the polls decide this for all other channels
+                if (ci.intervalMs() == 0 && errorPolicy == ErrorPolicy.UNDEF) {
+                    publish(ci.uid(), UnDefType.UNDEF);
+                }
+            }));
         }
-        submitOneTimePoll(readRequest(ci), r -> {
-            if (!isCurrent(p)) {
-                return;
+    }
+
+    private void withCurrentChannel(ChannelInfo ci, Consumer<Plan> action) {
+        synchronized (planLock) {
+            Plan current = planOf(ci);
+            if (current != null) {
+                action.accept(current);
             }
-            reads.incrementAndGet();
-            deviceAnswered();
-            lastStateTime.remove(ci.uid().getId());
-            State state = decodeOrUndef(ci, ci.start(), r);
-            publish(ci.uid(), state);
-            checkExpected(ci, state);
-            stamp(ci, Event.READ_SUCCESS);
-            updateOverallStatus(p);
-        }, f -> {
-            logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage());
-            if (!isCurrent(p)) {
-                return;
-            }
-            readErrors.incrementAndGet();
-            stamp(ci, Event.READ_ERROR);
-            // the polls decide this for all other channels
-            if (ci.intervalMs() == 0 && errorPolicy == ErrorPolicy.UNDEF) {
-                publish(ci.uid(), UnDefType.UNDEF);
-            }
-        });
+        }
     }
 }
