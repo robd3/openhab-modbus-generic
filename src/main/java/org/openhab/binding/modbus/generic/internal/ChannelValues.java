@@ -132,7 +132,10 @@ final class ChannelValues {
         ModbusRegisterArray regs = result.getRegisters()
                 .orElseThrow(() -> new IllegalArgumentException("result without registers"));
         int off = ci.start() - resultStart;
-        return ValueCodec.applySwap(Arrays.copyOfRange(regs.getBytes(), off * 2, (off + ci.length()) * 2), ci.swap());
+        byte[] bytes = regs.getBytes();
+        // Arrays.copyOfRange would silently pad the end of a truncated value with zeroes.
+        Objects.checkFromIndexSize(off, ci.length(), bytes.length / 2);
+        return ValueCodec.applySwap(Arrays.copyOfRange(bytes, off * 2, (off + ci.length()) * 2), ci.swap());
     }
 
     /** Applies unit conversion and inverse scaling. */

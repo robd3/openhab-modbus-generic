@@ -675,6 +675,17 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void shortResponseDoesNotInventMissingRegisters() {
+        RecordingHandler h = start(Map.of(), channel("single", "number", Map.of("address", 10)),
+                channel("pair", "number", Map.of("address", 11, "dataType", "uint32")));
+        Poll poll = h.polls.getFirst();
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 7, 42));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "single")), eq(new DecimalType(7)));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "pair")), eq(UnDefType.UNDEF));
+    }
+
+    @Test
     void nanValueIsComparedWithTheOwnBits() {
         RecordingHandler h = start(Map.of(),
                 channel("low", "number", Map.of("address", 1, "dataType", "int8", "nanValue", "-128")),
