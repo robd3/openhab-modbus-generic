@@ -26,6 +26,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.BitField;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.DataType;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.Swap;
+import org.openhab.core.config.core.Configuration;
 import org.openhab.core.io.transport.modbus.ModbusReadFunctionCode;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
@@ -35,6 +36,7 @@ import org.openhab.core.types.util.UnitUtils;
 /**
  * Channel configuration after validation and defaulting.
  *
+ * @param properties snapshot of the channel configuration, used to retain unchanged channels during a re-plan
  * @param start protocol address, i.e. the configured address minus {@link DeviceConfig#addressing}
  * @param length number of registers, or bits for coils and discrete inputs
  * @param bits the configured part of the value, or null for the whole value
@@ -45,9 +47,10 @@ import org.openhab.core.types.util.UnitUtils;
  * @author Robert Danzmayr - Initial contribution
  */
 @NonNullByDefault
-record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputType, int start, int length,
-        DataType type, Swap swap, @Nullable BitField bits, long intervalMs, @Nullable Unit<?> unit, WriteMode writeMode,
-        Map<BigDecimal, String> options, String commandType, int commandStart, @Nullable BitField commandBits) {
+record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, RegisterConfig cfg, String inputType,
+        int start, int length, DataType type, Swap swap, @Nullable BitField bits, long intervalMs,
+        @Nullable Unit<?> unit, WriteMode writeMode, Map<BigDecimal, String> options, String commandType,
+        int commandStart, @Nullable BitField commandBits) {
 
     private static final long MIN_INTERVAL_MS = 10;
 
@@ -112,9 +115,13 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
      *
      * @throws IllegalArgumentException if the configuration is invalid
      */
-    static ChannelInfo resolve(Channel ch, DeviceConfig cfg) {
-        RegisterConfig rc = ch.getConfiguration().as(RegisterConfig.class);
+    static ChannelInfo resolve(Channel ch, DeviceConfig cfg, @Nullable ChannelInfo previous) {
         Kind kind = Kind.of(ch.getChannelTypeUID());
+        Map<String, Object> properties = ch.getConfiguration().getProperties();
+        if (previous != null && previous.kind == kind && previous.properties.equals(properties)) {
+            return previous;
+        }
+        RegisterConfig rc = new Configuration(properties).as(RegisterConfig.class);
         Integer address = rc.address;
         if (address == null) {
             throw new IllegalArgumentException("address missing");
@@ -184,7 +191,7 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
         }
         BitField commandBits = bitField(type, "commandBit", rc.commandBit, "commandBitLength",
                 commandLength == null ? 1 : commandLength);
-        return new ChannelInfo(ch.getUID(), kind, rc, inputType, start, length, type,
+        return new ChannelInfo(ch.getUID(), kind, properties, rc, inputType, start, length, type,
                 Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap), bits,
                 writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode, parseOptions(rc.options), commandType,
                 commandStart, commandBits);

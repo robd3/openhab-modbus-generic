@@ -1183,6 +1183,102 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void staleAcknowledgementAndFailureCannotUpdateReinitializedChannel() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 10, "write", "always")),
+                timestamp("ack", "a", "write-success"), timestamp("error", "a", "write-error"));
+        command(h, "a", "7");
+        Write success = h.writes.getFirst();
+        h.dispose();
+        h.modbusInitialize();
+        command(h, "a", "8");
+        Write failure = h.writes.getLast();
+        h.dispose();
+        h.modbusInitialize();
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 9));
+        command(h, "a", "10");
+        command(h, "a", "11");
+
+        success.succeed();
+        failure.failure().handle(new AsyncModbusFailure<>(failure.request(), new ModbusSlaveIOException()));
+        verifyStamped("ack", 0);
+        verifyStamped("error", 0);
+        verifyPosted("a", 9, 1);
+        assertEquals(3, h.writes.size());
+        h.writes.getLast().succeed();
+        verifyStamped("ack", 1);
+        assertEquals(11, h.writes.getLast().register(0));
+    }
+
+    @Test
+    void replacingAChannelDropsItsPendingReadsAndWritesButKeepsOtherCommands() {
+        Channel a = channel("a", "switch", Map.of("address", 10, "bit", 2, "write", "always"));
+        RecordingHandler h = start(Map.of(), a, channel("b", "number", Map.of("address", 30, "write", "always")),
+                timestamp("read", "a", "read-success"), timestamp("error", "a", "write-error"));
+        h.handleCommand(a.getUID(), RefreshType.REFRESH);
+        command(h, "a", "ON");
+        command(h, "a", "OFF");
+        command(h, "b", "12");
+        assertEquals(2, h.oneTimePolls.size());
+        a.getConfiguration().put("address", 20);
+        h.channelLinked(a.getUID());
+        waitFor(() -> h.polls.stream().anyMatch(p -> p.request().getReference() == 20));
+
+        answerRead(h, 0, 0x40);
+        verifyStamped("read", 0);
+        answerRead(h, 1, 0x40);
+        assertEquals(2, h.oneTimePolls.size());
+        assertEquals(List.of(30), h.writes.stream().map(Write::address).toList());
+        verifyStamped("error", 0);
+        h.writes.getFirst().succeed();
+        command(h, "a", "ON");
+        assertEquals(20, h.oneTimePolls.getLast().request().getReference());
+        answerRead(h, 2, 0x40);
+        assertEquals(0x44, h.writes.getLast().register(0));
+    }
+
+    @Test
+    void relinkingPreservesBothRefreshAndDelayedVerification() {
+        Channel a = channel("a", "number", Map.of("address", 10, "write", "always", "verify", true));
+        RecordingHandler h = start(Map.of(), a, timestamp("ack", "a", "write-success"));
+        h.handleCommand(a.getUID(), RefreshType.REFRESH);
+        command(h, "a", "8");
+
+        clearInvocations(callback);
+        h.channelLinked(a.getUID());
+        verify(callback, timeout(TIMEOUT_MS)).isChannelLinked(a.getUID());
+        answerRead(h, 0, 7);
+        verifyPosted("a", 7, 1);
+        h.writes.getFirst().succeed();
+        verifyStamped("ack", 1);
+        waitFor(() -> h.oneTimePolls.size() == 2);
+        answerRead(h, 1, 8);
+        verifyPosted("a", 8, 1);
+    }
+
+    @Test
+    void staleProbeCannotReleaseTheProbeOfTheNewInitialization() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 10)));
+        for (int generation = 0; generation < 2; generation++) {
+            if (generation > 0) {
+                h.dispose();
+                h.modbusInitialize();
+            }
+            Poll regular = h.polls.getFirst();
+            regular.callback().handle(registers(regular.request(), 1));
+            for (int i = 0; i < 3; i++) {
+                fail(regular, new ModbusSlaveIOException());
+            }
+        }
+        assertEquals(2, h.oneTimePolls.size());
+        fail(h.oneTimePolls.getFirst(), new ModbusSlaveIOException());
+        fail(h.polls.getFirst(), new ModbusSlaveIOException());
+        assertEquals(2, h.oneTimePolls.size());
+        answerRead(h, 1, 2);
+        verifyPosted("a", 2, 1);
+    }
+
+    @Test
     void reinitializeDoesNotDuplicatePolls() {
         RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 5)));
         h.dispose();
