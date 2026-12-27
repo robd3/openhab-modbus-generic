@@ -555,12 +555,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         Block b = bs.block;
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
-        boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException e && !isGatewayError(e);
+        boolean errorResponse = answeredWithError(cause);
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
         int consecutive = bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(),
                 reads.get());
-        if (answeredWithError(cause)) {
+        if (errorResponse) {
             deviceAnswered();
         } else {
             countFailure(p, bs);
@@ -569,7 +569,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         b.specs().stream().map(s -> p.channels.get(s.id())).filter(Objects::nonNull)
                 .forEach(ci -> stamp(ci, Event.READ_ERROR));
         boolean failing = illegalAddress || consecutive >= BlockState.FAILURES_BEFORE_SPLIT;
-        boolean deviceAnswers = errorResponse || bs.othersAnswered(reads.get());
+        // A gateway exception gives no information about the requested range, even if a sibling poll succeeded.
+        boolean deviceAnswers = cause instanceof ModbusSlaveErrorResponseException ? errorResponse
+                : bs.othersAnswered(reads.get());
         if (failing && deviceAnswers && config.adaptive) {
             String key = BlockPlanner.splitPointFor(b);
             if (key != null && splitPoints.add(key)) {

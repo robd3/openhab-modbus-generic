@@ -147,7 +147,16 @@ final class BlockPlanner {
 
     /** Whether a split point lies between the block and the channel; channels at the same address stay together. */
     private static boolean splitsBefore(Spec s, List<Spec> block, Set<String> splitPoints) {
-        return s.start() > block.getFirst().start() && splitPoints.contains(splitKey(s.inputType(), s.start()));
+        if (splitPoints.isEmpty()) {
+            return false;
+        }
+        // The channel at a learned split may have been unlinked. Check the gap between consecutive starts.
+        for (int address = s.start(); address > block.getLast().start(); address--) {
+            if (splitPoints.contains(splitKey(s.inputType(), address))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int endOf(List<Spec> specs) {

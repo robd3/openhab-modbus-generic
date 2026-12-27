@@ -344,6 +344,17 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void restoredSplitProtectsAnUnlinkedGap() {
+        Thing device = thing(Map.of("maxGap", 4), channel("first", "number", Map.of("address", 10)),
+                channel("last", "number", Map.of("address", 14)));
+        device.setProperty(GenericBindingConstants.PROPERTY_SPLIT_POINTS, "holding:12");
+        RecordingHandler h = start(device);
+        assertEquals(2, h.polls.size());
+        assertEquals(1, pollAt(h, 10).request().getDataLength());
+        assertEquals(1, pollAt(h, 14).request().getDataLength());
+    }
+
+    @Test
     void onChangeSkipsValuesTheRegisterAlreadyHolds() {
         RecordingHandler h = start(Map.of(),
                 channel("a", "number", Map.of("address", 200, "dataType", "uint16", "write", "on-change")));
@@ -1640,6 +1651,24 @@ class GenericDeviceHandlerTest {
         poll.callback().handle(registers(poll.request(), 0));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "a")), eq(new DecimalType(0)));
         assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void gatewayErrorsDoNotSplitBlocksEvenIfAnotherBlockAnswers() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 2)), channel("other", "number", Map.of("address", 100)));
+        Poll failed = pollAt(h, 1);
+        Poll other = pollAt(h, 100);
+        ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
+        for (int i = 0; i < 4; i++) {
+            when(error.getExceptionCode()).thenReturn(i % 2 == 0 ? ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
+                    : ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
+            fail(failed, error);
+            other.callback().handle(registers(other.request(), 1));
+        }
+
+        assertNull(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_SPLIT_POINTS));
+        assertEquals(2, h.polls.size());
     }
 
     @Test
