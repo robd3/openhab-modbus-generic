@@ -340,7 +340,7 @@ class GenericDeviceHandlerTest {
         assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
         String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
         assertTrue(description.contains("status.unexpected-values"), description);
-        assertTrue(description.contains("controller: 450 not in 390, 391,449"), description);
+        assertTrue(description.contains("controller: 450 not in 390/391/449"), description);
         assertTrue(description.contains("outdoor: no value"), description);
         assertTrue(description.contains("mode: CLOSED not in OPEN"), description);
 
