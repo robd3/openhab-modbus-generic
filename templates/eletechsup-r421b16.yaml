@@ -15,66 +15,66 @@ things:
       scanInterval: 5
     channels:
       relay1:
-        type: generic-switch
+        type: switch
         label: "Relay 1"
         config: { address: 1, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay2:
-        type: generic-switch
+        type: switch
         label: "Relay 2"
         config: { address: 2, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay3:
-        type: generic-switch
+        type: switch
         label: "Relay 3"
         config: { address: 3, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay4:
-        type: generic-switch
+        type: switch
         label: "Relay 4"
         config: { address: 4, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay5:
-        type: generic-switch
+        type: switch
         label: "Relay 5"
         config: { address: 5, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay6:
-        type: generic-switch
+        type: switch
         label: "Relay 6"
         config: { address: 6, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay7:
-        type: generic-switch
+        type: switch
         label: "Relay 7"
         config: { address: 7, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay8:
-        type: generic-switch
+        type: switch
         label: "Relay 8"
         config: { address: 8, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay9:
-        type: generic-switch
+        type: switch
         label: "Relay 9"
         config: { address: 9, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay10:
-        type: generic-switch
+        type: switch
         label: "Relay 10"
         config: { address: 10, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay11:
-        type: generic-switch
+        type: switch
         label: "Relay 11"
         config: { address: 11, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay12:
-        type: generic-switch
+        type: switch
         label: "Relay 12"
         config: { address: 12, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay13:
-        type: generic-switch
+        type: switch
         label: "Relay 13"
         config: { address: 13, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay14:
-        type: generic-switch
+        type: switch
         label: "Relay 14"
         config: { address: 14, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay15:
-        type: generic-switch
+        type: switch
         label: "Relay 15"
         config: { address: 15, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }
       relay16:
-        type: generic-switch
+        type: switch
         label: "Relay 16"
         config: { address: 16, dataType: "uint16", commandOn: 256, commandOff: 512, stateOn: 1, write: "always", verify: true }

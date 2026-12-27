@@ -39,5 +39,5 @@ With an item on `manufacturer`, the Thing status warns if the device is not made
 - **Real controller:** a Domotic 2 without water flow, over a Modbus TCP to RTU relay.
   With 5.3.0-beta2, all channels had values, without read errors.
   With 5.3.0-alpha2, both setpoints and all three modes of output 1 were written, read back and set back, and the other bits of the output register did not change.
-- **Simulated controller, 5.3.0-beta2:** writing with `minValue`, `maxValue`, `step` and `options`. Commands outside the limits were not written.
+- **Simulated controller, 5.3.0-beta2:** writing with `min`, `max`, `step` and `options`. Commands outside the limits were not written.
 - **Not tested yet:** measurements with water flow, the pool is closed for the winter.

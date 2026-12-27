@@ -56,17 +56,17 @@ The channel type defines the item type:
 
 | Channel type            | Item type     | Description                                                              |
 |-------------------------|---------------|--------------------------------------------------------------------------|
-| `generic-number`        | Number        | Numeric value; `Number:<dimension>` if a unit is configured.             |
-| `generic-switch`        | Switch        | Non-zero value or set bit is `ON`.                                       |
-| `generic-contact`       | Contact       | Non-zero value or set bit is `OPEN`.                                     |
-| `generic-dimmer`        | Dimmer        | Value from 0 to 100 after scaling; `ON` is written as 100, `OFF` as 0.   |
-| `generic-rollershutter` | Rollershutter | Value from 0 to 100 after scaling; `UP` is written as 0, `DOWN` as 100.  |
-| `generic-string`        | String        | Text from `count` registers (ASCII).                                     |
-| `generic-timestamp`     | DateTime      | When another channel was read or written, see [Timestamps](#timestamps). |
+| `number`                | Number        | Numeric value; `Number:<dimension>` if a unit is configured.             |
+| `switch`                | Switch        | Non-zero value or set bit is `ON`.                                       |
+| `contact`               | Contact       | Non-zero value or set bit is `OPEN`.                                     |
+| `dimmer`                | Dimmer        | Value from 0 to 100 after scaling; `ON` is written as 100, `OFF` as 0.   |
+| `rollershutter`         | Rollershutter | Value from 0 to 100 after scaling; `UP` is written as 0, `DOWN` as 100.  |
+| `string`                | String        | Text from `count` registers (ASCII).                                     |
+| `timestamp`             | DateTime      | When another channel was read or written, see [Timestamps](#timestamps). |
 
 In a file, a channel can also be declared with one of these item types instead of the channel type, see the [YAML example](#yaml-file).
 
-All channel types except `generic-timestamp` share these parameters:
+All channel types except `timestamp` share these parameters:
 
 | Parameter           | Type    | Default | Description                                                                                                                      |
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
@@ -78,7 +78,7 @@ All channel types except `generic-timestamp` share these parameters:
 | `offset`            | decimal | 0       | Added after scaling.                                                                                                             |
 | `precision`         | integer |         | Number of decimals.                                                                                                              |
 | `nanValue`          | text    |         | Raw values that mean "no value", separated by commas, e.g. `0x8000` or `0x8000,0x9000`; the channel becomes `UNDEF`. With `bit`, the value of these bits, or of the whole register if it does not fit into them.|
-| `unitOfMeasurement` | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                                   |
+| `unit`              | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                                   |
 | `count`             | integer |         | Number of registers for `string`, at most 125.                                                                                   |
 | `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.                  |
 | `registerFactor`    | integer |         | For `uint32` and `uint64`: weight of each register relative to the next one, see [Counters Split into Parts](#counters-split-into-parts). If empty, 65536. |
@@ -94,9 +94,9 @@ All channel types except `generic-timestamp` share these parameters:
 | `commandBitLength`  | integer |         | Number of bits written as an unsigned value. Requires `commandBit` and defaults to 1 when it is set. |
 | `expect`            | text    |         | Values of a fitting device, separated by commas, after `scale` and `offset` and without unit, see [Device Templates](#device-templates). |
 | `expectAvailable`   | boolean | false   | Report it if the device has no value for this channel (`nanValue`). |
-| `minValue`          | decimal |         | Lowest value a command may write, after `scale` and `offset` and in `unitOfMeasurement`. If empty, no limit. |
-| `maxValue`          | decimal |         | Highest value a command may write, like `minValue`. |
-| `step`              | decimal |         | Commands are rounded to a multiple of `step`, counted from `minValue` or 0, in the same units. If empty, no rounding. |
+| `min`               | decimal |         | Lowest value a command may write, after `scale` and `offset` and in `unit`. If empty, no limit. |
+| `max`               | decimal |         | Highest value a command may write, like `min`. |
+| `step`              | decimal |         | Commands are rounded to a multiple of `step`, counted from `min` or 0, in the same units. If empty, no rounding. |
 | `options`           | text    |         | Values with a meaning, e.g. `1=Standby,3=Comfort`, after `scale` and `offset`, see [Options](#options). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
@@ -123,8 +123,8 @@ Some devices split a large counter into neighbouring registers with a decimal fa
 
 ```yaml
 heat-total:
-  type: generic-number
-  config: { inputType: input, address: 3501, dataType: uint32, swap: word, registerFactor: 1000, unitOfMeasurement: kWh }
+  type: number
+  config: { inputType: input, address: 3501, dataType: uint32, swap: word, registerFactor: 1000, unit: kWh }
 ```
 
 With 345 in register 3501 and 12 in register 3502, the channel shows 12345 kWh.
@@ -137,10 +137,10 @@ A channel is writable if `write` is not `never`, and `inputType` is `holding` or
 With `on-change`, the binding reads the channel just before writing and does not write a value that the device already holds.
 With `only`, the channel takes commands but never gets a state from the device.
 If a command cannot be written, the item gets the last known value of the device again.
-`minValue` and `maxValue` protect the device from wrong values, for example a set point of 80 °C instead of 8.0 °C: a command outside them is not written, logged as a warning and counted as a write error.
+`min` and `max` protect the device from wrong values, for example a set point of 80 °C instead of 8.0 °C: a command outside them is not written, logged as a warning and counted as a write error.
 They are compared after unit conversion, so `22 °C` and `71.6 °F` are both checked against a limit in `°C`; values read from the device are not limited.
 `step` rounds a command to a value that the device accepts, for example `step: 0.5` turns `21.3 °C` into `21.5 °C`; rounding happens before the limits are checked.
-`minValue`, `maxValue` and `step` also set the range and step of sliders in the UI.
+`min`, `max` and `step` also set the range and step of sliders in the UI.
 
 Modbus can only write complete registers.
 When writing part of a register, the binding reads the destination just before writing and keeps all other bits.
@@ -196,14 +196,14 @@ Devices often code a mode or state as a number.
 
 ```yaml
 operating-mode:
-  type: generic-number
+  type: number
   config: { address: 1500, dataType: uint16, write: on-change, options: "1=Standby,3=Comfort,4=Eco,5=DHW" }
 ```
 
 - The state stays the number; the UI shows the labels, e.g. in a list to pick from.
 - Rules should compare the number, not the label: labels are display text and may be changed or translated.
 - Commands may only write one of the values, as a number.
-- Values are compared after `scale` and `offset`. Use options only on channels without `unitOfMeasurement`, because the UI compares the labels with the state as text.
+- Values are compared after `scale` and `offset`. Use options only on channels without `unit`, because the UI compares the labels with the state as text.
 
 ### Different Registers for State and Command
 
@@ -211,7 +211,7 @@ Some devices report a state in one register and take commands in another one.
 `commandAddress` writes the commands there, while `address` is read for the state:
 
 ```java
-Type generic-switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, commandOn=2, commandOff=1, write="on-change", verify=true ]
+Type switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, commandOn=2, commandOff=1, write="on-change", verify=true ]
 ```
 
 `commandType: auto` selects `holding` for `holding` and `input`, or `coil` for `coil` and `discrete_input`.
@@ -220,7 +220,7 @@ For example, this switch reads bit 3 of holding register 100 and writes coil 200
 
 ```yaml
 relay:
-  type: generic-switch
+  type: switch
   config: { address: 100, bit: 3, commandType: coil, commandAddress: 200, write: always }
 ```
 
@@ -230,7 +230,7 @@ Here the state is in bits 3 and 4 of register 100, and commands update bits 6 an
 
 ```yaml
 mode:
-  type: generic-number
+  type: number
   config: { address: 100, bit: 3, bitLength: 2, commandAddress: 200, commandBit: 6, commandBitLength: 2, write: on-change }
 ```
 
@@ -254,7 +254,7 @@ For anything else, use a [transformation profile](https://www.openhab.org/docs/c
 
 ### Timestamps
 
-A `generic-timestamp` channel shows when something happened to another channel of the Thing.
+A `timestamp` channel shows when something happened to another channel of the Thing.
 The other channel is polled for `read-success` and `read-error`, even if it is not linked.
 
 | Parameter | Type | Default      | Description                                                   |
@@ -270,11 +270,11 @@ If a value does not fit, the Thing stays `ONLINE`, its status shows which channe
 
 ```yaml
 sg-ready-controller-identification:
-  type: generic-number
+  type: number
   config: { inputType: input, address: 5001, dataType: uint16, expect: "390,391,449" }
 outdoor-temperature:
-  type: generic-number
-  config: { inputType: input, address: 506, dataType: int16, scale: 0.1, unitOfMeasurement: "°C", nanValue: "0x8000", expectAvailable: true }
+  type: number
+  config: { inputType: input, address: 506, dataType: int16, scale: 0.1, unit: "°C", nanValue: "0x8000", expectAvailable: true }
 ```
 
 Templates for several devices are in the [project repository](https://github.com/robd3/openhab-modbus-generic/tree/main/templates); [Writing a Device Template](https://github.com/robd3/openhab-modbus-generic/blob/main/docs/writing-templates.md) explains how to make one, and a [JSON schema](https://github.com/robd3/openhab-modbus-generic/blob/main/schema/template.schema.json) lets editors check it.
@@ -318,11 +318,11 @@ Set `writeMaxTries=3` as well, otherwise commands are sent only once too.
 Bridge modbus:tcp:battery "Battery" [ host="192.168.1.50", port=502, id=1 ] {
     Thing generic device "Battery Registers" [ scanInterval=30, maxGap=4 ] {
         Channels:
-            Type generic-number : soc "SOC" [ address=32104, dataType="uint16", unitOfMeasurement="%" ]
-            Type generic-number : power "Battery Power" [ address=32202, dataType="int32", unitOfMeasurement="W", scanInterval=10 ]
-            Type generic-number : internal-temperature "Temperature" [ address=35000, dataType="int16", scale=0.1, unitOfMeasurement="°C" ]
-            Type generic-switch : schedule-enable "Schedule Enable" [ address=43104, dataType="uint16", write="on-change" ]
-            Type generic-string : device-name "Device Name" [ address=31000, dataType="string", count=10 ]
+            Type number : soc "SOC" [ address=32104, dataType="uint16", unit="%" ]
+            Type number : power "Battery Power" [ address=32202, dataType="int32", unit="W", scanInterval=10 ]
+            Type number : internal-temperature "Temperature" [ address=35000, dataType="int16", scale=0.1, unit="°C" ]
+            Type switch : schedule-enable "Schedule Enable" [ address=43104, dataType="uint16", write="on-change" ]
+            Type string : device-name "Device Name" [ address=31000, dataType="string", count=10 ]
     }
 }
 ```
@@ -330,7 +330,7 @@ Bridge modbus:tcp:battery "Battery" [ host="192.168.1.50", port=502, id=1 ] {
 ### YAML File
 
 The same device, with the standard `itemType` and `itemDimension` of openHAB instead of a channel type.
-`itemDimension` must fit `unitOfMeasurement`.
+`itemDimension` must fit `unit`.
 
 ```yaml
 version: 1
@@ -352,11 +352,11 @@ things:
       soc:
         itemType: Number
         itemDimension: Dimensionless
-        config: { address: 32104, dataType: uint16, unitOfMeasurement: "%" }
+        config: { address: 32104, dataType: uint16, unit: "%" }
       power:
         itemType: Number
         itemDimension: Power
-        config: { address: 32202, dataType: int32, unitOfMeasurement: W, scanInterval: 10 }
+        config: { address: 32202, dataType: int32, unit: W, scanInterval: 10 }
       schedule-enable:
         itemType: Switch
         config: { address: 43104, dataType: uint16, write: on-change }

@@ -174,29 +174,29 @@ final class ChannelValues {
         return value;
     }
 
-    /** Rounds a value to the nearest multiple of {@code step}, counted from {@code minValue} or 0. */
+    /** Rounds a value to the nearest multiple of {@code step}, counted from {@code min} or 0. */
     static BigDecimal roundToStep(RegisterConfig rc, BigDecimal value) {
         BigDecimal step = rc.step;
         if (step == null) {
             return value;
         }
-        BigDecimal base = Objects.requireNonNullElse(rc.minValue, BigDecimal.ZERO);
+        BigDecimal base = Objects.requireNonNullElse(rc.min, BigDecimal.ZERO);
         BigDecimal steps = value.subtract(base).divide(step, 0, RoundingMode.HALF_UP);
         return base.add(steps.multiply(step)).stripTrailingZeros();
     }
 
     /** The limits, step and options for the UI, or null if the channel has none. */
     static @Nullable StateDescriptionFragment stateDescription(RegisterConfig rc, Map<BigDecimal, String> options) {
-        if (rc.minValue == null && rc.maxValue == null && rc.step == null && options.isEmpty()) {
+        if (rc.min == null && rc.max == null && rc.step == null && options.isEmpty()) {
             return null;
         }
         StateDescriptionFragmentBuilder builder = StateDescriptionFragmentBuilder.create();
         options.forEach((value, label) -> builder.withOption(new StateOption(value.toPlainString(), label)));
-        BigDecimal min = rc.minValue;
+        BigDecimal min = rc.min;
         if (min != null) {
             builder.withMinimum(min);
         }
-        BigDecimal max = rc.maxValue;
+        BigDecimal max = rc.max;
         if (max != null) {
             builder.withMaximum(max);
         }
@@ -207,15 +207,15 @@ final class ChannelValues {
         return builder.build();
     }
 
-    /** Rejects a value outside {@code minValue} and {@code maxValue}. */
+    /** Rejects a value outside {@code min} and {@code max}. */
     static void checkLimits(RegisterConfig rc, BigDecimal value) {
-        BigDecimal min = rc.minValue;
-        BigDecimal max = rc.maxValue;
+        BigDecimal min = rc.min;
+        BigDecimal max = rc.max;
         if (min != null && value.compareTo(min) < 0) {
-            throw new IllegalArgumentException(value.toPlainString() + " is below minValue " + min.toPlainString());
+            throw new IllegalArgumentException(value.toPlainString() + " is below min " + min.toPlainString());
         }
         if (max != null && value.compareTo(max) > 0) {
-            throw new IllegalArgumentException(value.toPlainString() + " is above maxValue " + max.toPlainString());
+            throw new IllegalArgumentException(value.toPlainString() + " is above max " + max.toPlainString());
         }
     }
 

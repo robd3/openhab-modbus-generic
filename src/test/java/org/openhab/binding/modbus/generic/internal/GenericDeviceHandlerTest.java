@@ -188,8 +188,7 @@ class GenericDeviceHandlerTest {
     private static Channel channel(String id, String kind, Map<String, Object> config) {
         String itemType = kind.substring(0, 1).toUpperCase(Locale.ROOT) + kind.substring(1);
         return ChannelBuilder.create(new ChannelUID(THING_UID, id), itemType)
-                .withType(new ChannelTypeUID("modbus", "generic-" + kind)).withConfiguration(new Configuration(config))
-                .build();
+                .withType(new ChannelTypeUID("modbus", kind)).withConfiguration(new Configuration(config)).build();
     }
 
     private RecordingHandler start(Map<String, Object> thingConfig, Channel... channels) {
@@ -225,9 +224,9 @@ class GenericDeviceHandlerTest {
     @Test
     void mergesNeighboursIntoOneRequestAndDecodes() {
         RecordingHandler h = start(Map.of(),
-                channel("soc", "number", Map.of("address", 100, "dataType", "uint16", "unitOfMeasurement", "%")),
-                channel("temp", "number", Map.of("address", 101, "dataType", "int16", "scale", new BigDecimal("0.1"),
-                        "unitOfMeasurement", "°C")));
+                channel("soc", "number", Map.of("address", 100, "dataType", "uint16", "unit", "%")),
+                channel("temp", "number",
+                        Map.of("address", 101, "dataType", "int16", "scale", new BigDecimal("0.1"), "unit", "°C")));
 
         assertEquals(1, h.polls.size());
         Poll poll = h.polls.getFirst();
@@ -295,9 +294,8 @@ class GenericDeviceHandlerTest {
     void unexpectedValuesAreShownInTheStatus() {
         RecordingHandler h = start(Map.of(),
                 channel("controller", "number", Map.of("address", 1, "expect", "390, 391,449")),
-                channel("outdoor", "number",
-                        Map.of("address", 2, "scale", 0.1, "unitOfMeasurement", "°C", "nanValue", "0x8000",
-                                "expectAvailable", true)),
+                channel("outdoor", "number", Map.of("address", 2, "scale", 0.1, "unit", "°C", "nanValue", "0x8000",
+                        "expectAvailable", true)),
                 channel("mode", "contact", Map.of("address", 3, "bit", 0, "expect", "OPEN")));
         Poll poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 449, 66, 1));
@@ -319,7 +317,7 @@ class GenericDeviceHandlerTest {
     @Test
     void statisticsChannelsAreNoRegisters() {
         Channel reads = ChannelBuilder.create(new ChannelUID(THING_UID, "reads"), "Number")
-                .withType(new ChannelTypeUID("modbus", "generic-counter")).build();
+                .withType(new ChannelTypeUID("modbus", "counter")).build();
         RecordingHandler h = start(Map.of(), reads, channel("a", "number", Map.of("address", 1)));
         assertEquals(1, h.polls.size());
         Poll poll = h.polls.getFirst();
@@ -390,7 +388,7 @@ class GenericDeviceHandlerTest {
     @Test
     void alwaysWritesScaledQuantityAndVerifies() {
         RecordingHandler h = start(Map.of(), channel("power", "number", Map.of("address", 300, "dataType", "int32",
-                "scale", new BigDecimal("0.1"), "unitOfMeasurement", "W", "write", "always", "verify", true)));
+                "scale", new BigDecimal("0.1"), "unit", "W", "write", "always", "verify", true)));
 
         h.handleCommand(new ChannelUID(THING_UID, "power"), QuantityType.valueOf("-0.1 kW"));
         Write write = h.writes.getFirst();
@@ -406,10 +404,8 @@ class GenericDeviceHandlerTest {
 
     @Test
     void rejectsCommandsOutsideTheLimits() {
-        RecordingHandler h = start(Map.of(),
-                channel("setpoint", "number",
-                        Map.of("address", 400, "scale", new BigDecimal("0.1"), "unitOfMeasurement", "°C", "minValue",
-                                10, "maxValue", new BigDecimal("30.5"), "write", "always")));
+        RecordingHandler h = start(Map.of(), channel("setpoint", "number", Map.of("address", 400, "scale",
+                new BigDecimal("0.1"), "unit", "°C", "min", 10, "max", new BigDecimal("30.5"), "write", "always")));
         ChannelUID uid = new ChannelUID(THING_UID, "setpoint");
         h.handleCommand(uid, QuantityType.valueOf("80 °C"));
         h.handleCommand(uid, QuantityType.valueOf("9.9 °C"));
@@ -427,9 +423,8 @@ class GenericDeviceHandlerTest {
     @Test
     void roundsCommandsToTheStep() {
         RecordingHandler h = start(Map.of(),
-                channel("setpoint", "number",
-                        Map.of("address", 400, "scale", new BigDecimal("0.1"), "unitOfMeasurement", "°C", "minValue",
-                                10, "maxValue", 30, "step", new BigDecimal("0.5"), "write", "always")));
+                channel("setpoint", "number", Map.of("address", 400, "scale", new BigDecimal("0.1"), "unit", "°C",
+                        "min", 10, "max", 30, "step", new BigDecimal("0.5"), "write", "always")));
         ChannelUID uid = new ChannelUID(THING_UID, "setpoint");
         h.handleCommand(uid, QuantityType.valueOf("21.3 °C"));
         h.handleCommand(uid, QuantityType.valueOf("30.2 °C"));
@@ -443,9 +438,9 @@ class GenericDeviceHandlerTest {
     void stepCountsFromMinValue() {
         RegisterConfig rc = new RegisterConfig();
         rc.step = new BigDecimal("5");
-        rc.minValue = new BigDecimal("2");
+        rc.min = new BigDecimal("2");
         assertEquals(new BigDecimal("12"), ChannelValues.roundToStep(rc, new BigDecimal("13.4")));
-        rc.minValue = null;
+        rc.min = null;
         assertEquals(0, new BigDecimal("15").compareTo(ChannelValues.roundToStep(rc, new BigDecimal("13.4"))));
         StateDescriptionFragment fragment = ChannelValues.stateDescription(rc, Map.<BigDecimal, String> of());
         assertNotNull(fragment);
@@ -502,8 +497,8 @@ class GenericDeviceHandlerTest {
     void combinesRegistersWithAFactor() {
         RecordingHandler h = start(Map.of(),
                 channel("total", "number",
-                        Map.of("address", 1, "dataType", "uint32", "swap", "word", "registerFactor", 1000,
-                                "unitOfMeasurement", "kWh", "write", "always")),
+                        Map.of("address", 1, "dataType", "uint32", "swap", "word", "registerFactor", 1000, "unit",
+                                "kWh", "write", "always")),
                 channel("wrong", "number", Map.of("address", 5, "dataType", "int32", "registerFactor", 1000)));
         Poll poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 345, 12));
@@ -748,8 +743,8 @@ class GenericDeviceHandlerTest {
     @Test
     void itemTypesAreAppliedOnce() {
         RecordingHandler h = start(Map.of(),
-                untyped("power", "Number:Power", Map.of("address", 1, "unitOfMeasurement", "W", "nanValue", 32768)));
-        assertEquals("modbus:generic-number", channelType(h, "power"));
+                untyped("power", "Number:Power", Map.of("address", 1, "unit", "W", "nanValue", 32768)));
+        assertEquals("modbus:number", channelType(h, "power"));
         List<Channel> channels = h.getThing().getChannels();
         h.dispose();
         h.modbusInitialize();
@@ -809,7 +804,7 @@ class GenericDeviceHandlerTest {
 
     private static Channel timestamp(String id, String channel, String event) {
         return ChannelBuilder.create(new ChannelUID(THING_UID, id), "DateTime")
-                .withType(new ChannelTypeUID("modbus", "generic-timestamp"))
+                .withType(new ChannelTypeUID("modbus", "timestamp"))
                 .withConfiguration(new Configuration(Map.of("channel", channel, "event", event))).build();
     }
 
@@ -1670,7 +1665,7 @@ class GenericDeviceHandlerTest {
     @Test
     void channelWithUnitAcceptsItemsOfItsDimension() {
         RecordingHandler h = start(Map.of(),
-                channel("power", "number", Map.of("address", 1, "unitOfMeasurement", "W", "write", "always")),
+                channel("power", "number", Map.of("address", 1, "unit", "W", "write", "always")),
                 channel("plain", "number", Map.of("address", 2)), channel("enable", "switch", Map.of("address", 3)));
 
         assertEquals("Number:Power", acceptedItemType(h, "power"));
@@ -1686,27 +1681,24 @@ class GenericDeviceHandlerTest {
 
     @Test
     void channelsDeclaredByItemTypeGetTheirChannelType() {
-        RecordingHandler h = start(Map.of(),
-                untyped("power", "Number:Power", Map.of("address", 1, "unitOfMeasurement", "kW")),
+        RecordingHandler h = start(Map.of(), untyped("power", "Number:Power", Map.of("address", 1, "unit", "kW")),
                 untyped("count", "Number", Map.of("address", 2)), untyped("pump", "Switch", Map.of("address", 3)),
-                untyped("energy", "Number:Energy", Map.of("address", 4, "unitOfMeasurement", "kW")),
+                untyped("energy", "Number:Energy", Map.of("address", 4, "unit", "kW")),
                 untyped("temperature", "Number:Temperature", Map.of("address", 5)),
                 untyped("color", "Color", Map.of("address", 6)));
 
-        assertEquals("modbus:generic-number", channelType(h, "power"));
+        assertEquals("modbus:number", channelType(h, "power"));
         assertEquals("Number:Power", acceptedItemType(h, "power"));
-        assertEquals("modbus:generic-number", channelType(h, "count"));
-        assertEquals("modbus:generic-switch", channelType(h, "pump"));
+        assertEquals("modbus:number", channelType(h, "count"));
+        assertEquals("modbus:switch", channelType(h, "pump"));
 
         assertEquals(1, h.polls.size());
         Poll poll = h.polls.getFirst();
         assertEquals(3, poll.request().getDataLength());
         poll.callback().handle(registers(poll.request(), 1, 2, 3));
         String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
-        assertTrue(description.contains("energy: unitOfMeasurement does not match item type Number:Energy"),
-                description);
-        assertTrue(description.contains("temperature: unitOfMeasurement does not match item type Number:Temperature"),
-                description);
+        assertTrue(description.contains("energy: unit does not match item type Number:Energy"), description);
+        assertTrue(description.contains("temperature: unit does not match item type Number:Temperature"), description);
         assertTrue(description.contains("color: unsupported item type Color"), description);
     }
 
@@ -1720,7 +1712,7 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of(), untyped("bad", "Number", Map.of("address", 99999)),
                 untyped("good", "Number", Map.of("address", 1, "nanValue", 32768)));
 
-        assertEquals("modbus:generic-number", channelType(h, "good"));
+        assertEquals("modbus:number", channelType(h, "good"));
         Poll poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 0x8000));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "good")), eq(UnDefType.UNDEF));

@@ -18,100 +18,100 @@ things:
       maxBlockRegisters: 80
     channels:
       voltage:
-        type: generic-number
+        type: number
         label: "Voltage"
-        config: { inputType: "input", address: 0, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 0, dataType: "float32", precision: 1, unit: "V" }
       current:
-        type: generic-number
+        type: number
         label: "Current"
-        config: { inputType: "input", address: 6, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 6, dataType: "float32", precision: 3, unit: "A" }
       power:
-        type: generic-number
+        type: number
         label: "Active power"
-        config: { inputType: "input", address: 12, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 12, dataType: "float32", precision: 1, unit: "W" }
       apparent-power:
-        type: generic-number
+        type: number
         label: "Apparent power"
-        config: { inputType: "input", address: 18, dataType: "float32", precision: 1, unitOfMeasurement: "VA" }
+        config: { inputType: "input", address: 18, dataType: "float32", precision: 1, unit: "VA" }
       reactive-power:
-        type: generic-number
+        type: number
         label: "Reactive power"
-        config: { inputType: "input", address: 24, dataType: "float32", precision: 1, unitOfMeasurement: "var" }
+        config: { inputType: "input", address: 24, dataType: "float32", precision: 1, unit: "var" }
       power-factor:
-        type: generic-number
+        type: number
         label: "Power factor"
         config: { inputType: "input", address: 30, dataType: "float32", precision: 3 }
       frequency:
-        type: generic-number
+        type: number
         label: "Frequency"
-        config: { inputType: "input", address: 70, dataType: "float32", precision: 2, unitOfMeasurement: "Hz" }
+        config: { inputType: "input", address: 70, dataType: "float32", precision: 2, unit: "Hz" }
       energy-import:
-        type: generic-number
+        type: number
         label: "Imported active energy"
-        config: { inputType: "input", address: 72, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 72, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-export:
-        type: generic-number
+        type: number
         label: "Exported active energy"
-        config: { inputType: "input", address: 74, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 74, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       reactive-energy-import:
-        type: generic-number
+        type: number
         label: "Imported reactive energy"
-        config: { inputType: "input", address: 76, dataType: "float32", precision: 3, unitOfMeasurement: "kvarh", scanInterval: 60 }
+        config: { inputType: "input", address: 76, dataType: "float32", precision: 3, unit: "kvarh", scanInterval: 60 }
       reactive-energy-export:
-        type: generic-number
+        type: number
         label: "Exported reactive energy"
-        config: { inputType: "input", address: 78, dataType: "float32", precision: 3, unitOfMeasurement: "kvarh", scanInterval: 60 }
+        config: { inputType: "input", address: 78, dataType: "float32", precision: 3, unit: "kvarh", scanInterval: 60 }
       power-demand:
-        type: generic-number
+        type: number
         label: "Power demand"
-        config: { inputType: "input", address: 84, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 84, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       power-demand-max:
-        type: generic-number
+        type: number
         label: "Maximum power demand"
-        config: { inputType: "input", address: 86, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 86, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       power-demand-import:
-        type: generic-number
+        type: number
         label: "Imported power demand"
-        config: { inputType: "input", address: 88, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 88, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       power-demand-import-max:
-        type: generic-number
+        type: number
         label: "Maximum imported power demand"
-        config: { inputType: "input", address: 90, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 90, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       power-demand-export:
-        type: generic-number
+        type: number
         label: "Exported power demand"
-        config: { inputType: "input", address: 92, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 92, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       power-demand-export-max:
-        type: generic-number
+        type: number
         label: "Maximum exported power demand"
-        config: { inputType: "input", address: 94, dataType: "float32", precision: 1, unitOfMeasurement: "W", scanInterval: 60 }
+        config: { inputType: "input", address: 94, dataType: "float32", precision: 1, unit: "W", scanInterval: 60 }
       current-demand:
-        type: generic-number
+        type: number
         label: "Current demand"
-        config: { inputType: "input", address: 258, dataType: "float32", precision: 3, unitOfMeasurement: "A", scanInterval: 60 }
+        config: { inputType: "input", address: 258, dataType: "float32", precision: 3, unit: "A", scanInterval: 60 }
       current-demand-max:
-        type: generic-number
+        type: number
         label: "Maximum current demand"
-        config: { inputType: "input", address: 264, dataType: "float32", precision: 3, unitOfMeasurement: "A", scanInterval: 60 }
+        config: { inputType: "input", address: 264, dataType: "float32", precision: 3, unit: "A", scanInterval: 60 }
       energy-total:
-        type: generic-number
+        type: number
         label: "Total active energy"
         description: "What it adds up depends on measurement-mode"
-        config: { inputType: "input", address: 342, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 342, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       reactive-energy-total:
-        type: generic-number
+        type: number
         label: "Total reactive energy"
-        config: { inputType: "input", address: 344, dataType: "float32", precision: 3, unitOfMeasurement: "kvarh", scanInterval: 60 }
+        config: { inputType: "input", address: 344, dataType: "float32", precision: 3, unit: "kvarh", scanInterval: 60 }
       measurement-mode:
-        type: generic-number
+        type: number
         label: "Measurement mode"
         config: { address: 63776, dataType: "uint16", scanInterval: 3600, options: "1=Import,2=Import + export,3=Import - export" }
       serial-number:
-        type: generic-number
+        type: number
         label: "Serial number"
         config: { address: 64512, dataType: "uint32", scanInterval: 3600 }
       # Link it to an item: the Thing status then warns if the meter is not an SDM120 (meter code 0x0020, some report 0x0004).
       meter-code:
-        type: generic-number
+        type: number
         label: "Meter code"
         config: { address: 64514, dataType: "uint16", scanInterval: 3600, expect: "32,4" }

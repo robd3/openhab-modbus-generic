@@ -84,10 +84,14 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
         STRING;
 
         static Kind of(@Nullable ChannelTypeUID type) {
-            if (type == null || !type.getId().startsWith(CHANNEL_TYPE_PREFIX)) {
+            if (type == null || !BINDING_ID.equals(type.getBindingId())) {
                 throw new IllegalArgumentException("unsupported channel type " + type);
             }
-            return valueOf(type.getId().substring(CHANNEL_TYPE_PREFIX.length()).toUpperCase(Locale.ROOT));
+            try {
+                return valueOf(type.getId().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("unsupported channel type " + type, e);
+            }
         }
     }
 
@@ -131,7 +135,7 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
         }
         WriteMode writeMode = WriteMode.parse(rc.write);
         Unit<?> unit = null;
-        String unitText = rc.unitOfMeasurement;
+        String unitText = rc.unit;
         if (unitText != null && !unitText.isBlank()) {
             unit = UnitUtils.parseUnit(unitText.trim());
             if (unit == null) {
@@ -151,10 +155,10 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
         if (step != null && step.signum() <= 0) {
             throw new IllegalArgumentException("step must be above 0");
         }
-        BigDecimal min = rc.minValue;
-        BigDecimal max = rc.maxValue;
+        BigDecimal min = rc.min;
+        BigDecimal max = rc.max;
         if (min != null && max != null && min.compareTo(max) > 0) {
-            throw new IllegalArgumentException("minValue is above maxValue");
+            throw new IllegalArgumentException("min is above max");
         }
         BitField bits = BlockPlanner.isBitType(inputType) ? null
                 : bitField(type, "bit", rc.bit, "bitLength", rc.bitLength);

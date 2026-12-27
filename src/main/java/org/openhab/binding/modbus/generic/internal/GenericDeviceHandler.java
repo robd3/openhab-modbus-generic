@@ -266,8 +266,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         Channel typed = ChannelBuilder.create(channel).withConfiguration(parameters)
-                .withType(new ChannelTypeUID(BINDING_ID, CHANNEL_TYPE_PREFIX + mainType.toLowerCase(Locale.ROOT)))
-                .build();
+                .withType(new ChannelTypeUID(BINDING_ID, mainType.toLowerCase(Locale.ROOT))).build();
         ThingHandlerCallback callback = getCallback();
         if (callback != null) {
             try {
@@ -277,7 +276,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         if (itemType.contains(":") && !itemType.equals(numberItemType(typed))) {
-            throw new IllegalArgumentException("unitOfMeasurement does not match item type " + itemType);
+            throw new IllegalArgumentException("unit does not match item type " + itemType);
         }
         return typed;
     }
@@ -293,7 +292,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     private static String numberItemType(Channel channel) {
-        String unitText = channel.getConfiguration().as(RegisterConfig.class).unitOfMeasurement;
+        String unitText = channel.getConfiguration().as(RegisterConfig.class).unit;
         Unit<?> unit = unitText != null ? UnitUtils.parseUnit(unitText.trim()) : null;
         String dimension = unit != null ? UnitUtils.getDimensionName(unit) : null;
         return dimension != null ? CoreItemFactory.NUMBER + ":" + dimension : CoreItemFactory.NUMBER;

@@ -16,86 +16,86 @@ things:
       maxGap: 10
     channels:
       battery-soc:
-        type: generic-number
+        type: number
         label: "Battery state of charge"
-        config: { inputType: "input", address: 10014, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "input", address: 10014, dataType: "uint16", unit: "%" }
       pcs-pv-power:
-        type: generic-number
+        type: number
         label: "PV power of the inverter"
-        config: { inputType: "input", address: 10002, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10002, dataType: "int32", unit: "W" }
       third-party-pv-power:
-        type: generic-number
+        type: number
         label: "PV power of a third-party inverter"
-        config: { inputType: "input", address: 10004, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10004, dataType: "int32", unit: "W" }
       battery-power:
-        type: generic-number
+        type: number
         label: "Battery power (positive discharging, negative charging)"
-        config: { inputType: "input", address: 10008, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10008, dataType: "int32", unit: "W" }
       load-power:
-        type: generic-number
+        type: number
         label: "Load power"
-        config: { inputType: "input", address: 10010, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10010, dataType: "int32", unit: "W" }
       grid-power:
-        type: generic-number
+        type: number
         label: "Grid power (positive import, negative export)"
-        config: { inputType: "input", address: 10012, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10012, dataType: "int32", unit: "W" }
       pv-total-generation:
-        type: generic-number
+        type: number
         label: "PV generation total"
-        config: { inputType: "input", address: 10018, dataType: "uint32", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 10018, dataType: "uint32", scale: 0.1, unit: "kWh", scanInterval: 60 }
       ac-grid-output-power:
-        type: generic-number
+        type: number
         label: "AC grid output power"
-        config: { inputType: "input", address: 10208, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 10208, dataType: "int32", unit: "W" }
       cumulative-charge-energy:
-        type: generic-number
+        type: number
         label: "Battery charge energy total"
-        config: { inputType: "input", address: 10262, dataType: "uint32", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 10262, dataType: "uint32", scale: 0.1, unit: "kWh", scanInterval: 60 }
       cumulative-discharge-energy:
-        type: generic-number
+        type: number
         label: "Battery discharge energy total"
-        config: { inputType: "input", address: 10264, dataType: "uint32", scale: 0.1, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 10264, dataType: "uint32", scale: 0.1, unit: "kWh", scanInterval: 60 }
       operating-mode:
-        type: generic-number
+        type: number
         label: "Operating mode"
         config: { inputType: "holding", address: 10064, dataType: "uint16", options: "0=Self consumption,1=Time of use,3=Third-party control,4=Custom,5=Socket overlay,6=Smart,7=Dynamic pricing", write: "on-change", scanInterval: 60 }
       battery-power-setpoint:
-        type: generic-number
+        type: number
         label: "Battery power setpoint (positive discharge, negative charge; mode third-party control)"
-        config: { inputType: "holding", address: 10071, dataType: "int32", unitOfMeasurement: "W", write: "always", minValue: -10000, maxValue: 10000 }
+        config: { inputType: "holding", address: 10071, dataType: "int32", unit: "W", write: "always", min: -10000, max: 10000 }
       charging-limit-soc:
-        type: generic-number
+        type: number
         label: "Charging limit"
-        config: { inputType: "holding", address: 60000, dataType: "uint16", unitOfMeasurement: "%", write: "on-change", minValue: 80, maxValue: 100, scanInterval: 300 }
+        config: { inputType: "holding", address: 60000, dataType: "uint16", unit: "%", write: "on-change", min: 80, max: 100, scanInterval: 300 }
       discharge-limit-soc:
-        type: generic-number
+        type: number
         label: "Discharge limit"
-        config: { inputType: "holding", address: 60001, dataType: "uint16", unitOfMeasurement: "%", write: "on-change", minValue: 0, maxValue: 20, scanInterval: 300 }
+        config: { inputType: "holding", address: 60001, dataType: "uint16", unit: "%", write: "on-change", min: 0, max: 20, scanInterval: 300 }
       backup-reserve-soc:
-        type: generic-number
+        type: number
         label: "Backup reserve"
-        config: { inputType: "holding", address: 60002, dataType: "uint16", unitOfMeasurement: "%", write: "on-change", minValue: 0, maxValue: 100, scanInterval: 300 }
+        config: { inputType: "holding", address: 60002, dataType: "uint16", unit: "%", write: "on-change", min: 0, max: 100, scanInterval: 300 }
       backup-soc-enable:
-        type: generic-switch
+        type: switch
         label: "Backup reserve enabled"
         config: { inputType: "holding", address: 60003, dataType: "uint16", write: "on-change", scanInterval: 300 }
       ems-mode-mask:
-        type: generic-number
+        type: number
         label: "Supported operating modes (bit mask)"
         config: { inputType: "input", address: 32774, dataType: "uint16", scanInterval: 3600 }
       capability-mask:
-        type: generic-number
+        type: number
         label: "Supported settings (bit 0 charging limit, 1 discharge limit, 2 backup reserve, 3 backup enable)"
         config: { inputType: "input", address: 32775, dataType: "uint16", scanInterval: 3600 }
       serial-number:
-        type: generic-string
+        type: string
         label: "Serial number"
         config: { inputType: "input", address: 10100, dataType: "string", count: 12, scanInterval: 3600 }
       firmware-version:
-        type: generic-string
+        type: string
         label: "Firmware version"
         config: { inputType: "input", address: 10112, dataType: "string", count: 6, scanInterval: 3600 }
       model:
-        type: generic-string
+        type: string
         label: "Model code"
         config: { inputType: "input", address: 32768, dataType: "string", count: 5, scanInterval: 3600 }

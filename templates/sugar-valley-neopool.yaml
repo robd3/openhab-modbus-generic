@@ -19,202 +19,202 @@ things:
       writeMultiple: true
     channels:
       ph:
-        type: generic-number
+        type: number
         label: "pH"
         config: { inputType: "holding", address: 258, dataType: "uint16", scale: 0.01 }
       redox:
-        type: generic-number
+        type: number
         label: "Redox"
-        config: { inputType: "holding", address: 259, dataType: "uint16", unitOfMeasurement: "mV" }
+        config: { inputType: "holding", address: 259, dataType: "uint16", unit: "mV" }
       chlorine:
-        type: generic-number
+        type: number
         label: "Free chlorine"
-        config: { inputType: "holding", address: 260, dataType: "uint16", scale: 0.01, unitOfMeasurement: "ppm" }
+        config: { inputType: "holding", address: 260, dataType: "uint16", scale: 0.01, unit: "ppm" }
       conductivity:
-        type: generic-number
+        type: number
         label: "Conductivity"
         config: { inputType: "holding", address: 261, dataType: "uint16" }
       water-temperature:
-        type: generic-number
+        type: number
         label: "Water temperature"
-        config: { inputType: "holding", address: 262, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+        config: { inputType: "holding", address: 262, dataType: "int16", scale: 0.1, unit: "°C" }
       ph-alarm:
-        type: generic-number
+        type: number
         label: "pH alarm"
         config: { inputType: "holding", address: 263, dataType: "uint16", bit: 0, bitLength: 4, options: "0=None,1=pH far above upper limit,2=pH far below lower limit,3=pH pump time exceeded,4=pH above upper limit,5=pH below lower limit" }
       ph-pump-acid:
-        type: generic-contact
+        type: contact
         label: "pH minus pump"
         config: { inputType: "holding", address: 263, dataType: "uint16", bit: 11 }
       ph-pump-base:
-        type: generic-contact
+        type: contact
         label: "pH plus pump"
         config: { inputType: "holding", address: 263, dataType: "uint16", bit: 12 }
       ph-control:
-        type: generic-contact
+        type: contact
         label: "pH control active"
         config: { inputType: "holding", address: 263, dataType: "uint16", bit: 13 }
       ph-module:
-        type: generic-contact
+        type: contact
         label: "pH module detected"
         config: { inputType: "holding", address: 263, dataType: "uint16", bit: 15 }
       redox-pump:
-        type: generic-contact
+        type: contact
         label: "Redox pump"
         config: { inputType: "holding", address: 264, dataType: "uint16", bit: 12 }
       redox-module:
-        type: generic-contact
+        type: contact
         label: "Redox module detected"
         config: { inputType: "holding", address: 264, dataType: "uint16", bit: 15 }
       chlorine-flow:
-        type: generic-contact
+        type: contact
         label: "Chlorine probe flow"
         config: { inputType: "holding", address: 265, dataType: "uint16", bit: 3 }
       chlorine-pump:
-        type: generic-contact
+        type: contact
         label: "Chlorine pump"
         config: { inputType: "holding", address: 265, dataType: "uint16", bit: 12 }
       chlorine-module:
-        type: generic-contact
+        type: contact
         label: "Chlorine module detected"
         config: { inputType: "holding", address: 265, dataType: "uint16", bit: 15 }
       conductivity-module:
-        type: generic-contact
+        type: contact
         label: "Conductivity module detected"
         config: { inputType: "holding", address: 266, dataType: "uint16", bit: 15 }
       hydrolysis-on-target:
-        type: generic-contact
+        type: contact
         label: "Hydrolysis on target"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 0 }
       hydrolysis-low:
-        type: generic-contact
+        type: contact
         label: "Hydrolysis low (setpoint not reached)"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 1 }
       hydrolysis-flow:
-        type: generic-contact
+        type: contact
         label: "Flow in cell (FL1)"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 3 }
       cover:
-        type: generic-contact
+        type: contact
         label: "Cover input"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 4 }
       hydrolysis-active:
-        type: generic-contact
+        type: contact
         label: "Hydrolysis active"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 5 }
       shock-mode:
-        type: generic-contact
+        type: contact
         label: "Shock chlorination"
         config: { inputType: "holding", address: 269, dataType: "uint16", bit: 8 }
       relay1:
-        type: generic-contact
+        type: contact
         label: "Relay 1 (pH)"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 0 }
       relay2:
-        type: generic-contact
+        type: contact
         label: "Relay 2 (filtration)"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 1 }
       relay3:
-        type: generic-contact
+        type: contact
         label: "Relay 3 (lighting)"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 2 }
       relay4:
-        type: generic-contact
+        type: contact
         label: "Relay 4"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 3 }
       relay5:
-        type: generic-contact
+        type: contact
         label: "Relay 5"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 4 }
       relay6:
-        type: generic-contact
+        type: contact
         label: "Relay 6"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 5 }
       relay7:
-        type: generic-contact
+        type: contact
         label: "Relay 7"
         config: { inputType: "holding", address: 270, dataType: "uint16", bit: 6 }
       filtration-mode:
-        type: generic-number
+        type: number
         label: "Filtration mode"
         config: { inputType: "holding", address: 1041, dataType: "uint16", options: "0=Manual,1=Auto (timers),2=Heating,3=Smart,4=Intelligent,13=Backwash,14=Shock chlorination", write: "on-change" }
       filtration-manual:
-        type: generic-switch
+        type: switch
         label: "Filtration on (manual mode)"
         config: { inputType: "holding", address: 1043, dataType: "uint16", write: "on-change", verify: true }
       filtration:
-        type: generic-contact
+        type: contact
         label: "Filtration running"
         config: { inputType: "holding", address: 1057, dataType: "uint16" }
       filtration-speed:
-        type: generic-number
+        type: number
         label: "Filtration pump speed"
         config: { inputType: "holding", address: 1295, dataType: "uint16", bit: 4, bitLength: 3, options: "0=Slow,1=Medium,2=Fast", write: "on-change", scanInterval: 60 }
       heating-mode:
-        type: generic-number
+        type: number
         label: "Heating mode"
         config: { inputType: "holding", address: 1044, dataType: "uint16", options: "0=Not heated,1=Heated", write: "on-change", scanInterval: 60 }
       heating-setpoint:
-        type: generic-number
+        type: number
         label: "Heating setpoint"
-        config: { inputType: "holding", address: 1046, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 60 }
+        config: { inputType: "holding", address: 1046, dataType: "uint16", unit: "°C", write: "on-change", scanInterval: 60 }
       climate-mode:
-        type: generic-switch
+        type: switch
         label: "Climate mode"
         config: { inputType: "holding", address: 1047, dataType: "uint16", write: "on-change", scanInterval: 60 }
       smart-temperature-high:
-        type: generic-number
+        type: number
         label: "Smart mode upper temperature"
-        config: { inputType: "holding", address: 1048, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+        config: { inputType: "holding", address: 1048, dataType: "uint16", unit: "°C", write: "on-change", scanInterval: 300 }
       smart-temperature-low:
-        type: generic-number
+        type: number
         label: "Smart mode lower temperature"
-        config: { inputType: "holding", address: 1049, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+        config: { inputType: "holding", address: 1049, dataType: "uint16", unit: "°C", write: "on-change", scanInterval: 300 }
       smart-antifreeze:
-        type: generic-switch
+        type: switch
         label: "Smart mode antifreeze"
         config: { inputType: "holding", address: 1050, dataType: "uint16", write: "on-change", scanInterval: 300 }
       smart-filtration-time:
-        type: generic-number
+        type: number
         label: "Smart mode share of filtration time"
-        config: { inputType: "holding", address: 1051, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 300 }
+        config: { inputType: "holding", address: 1051, dataType: "uint16", unit: "%", scanInterval: 300 }
       intelligent-setpoint:
-        type: generic-number
+        type: number
         label: "Intelligent mode setpoint"
-        config: { inputType: "holding", address: 1052, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+        config: { inputType: "holding", address: 1052, dataType: "uint16", unit: "°C", write: "on-change", scanInterval: 300 }
       light-mode:
-        type: generic-number
+        type: number
         label: "Lighting"
         config: { inputType: "holding", address: 1136, dataType: "uint16", options: "0=Disabled,1=Timer,3=Always on,4=Always off", write: "on-change", scanInterval: 60 }
       hydrolysis-setpoint:
-        type: generic-number
+        type: number
         label: "Hydrolysis production setpoint"
         config: { inputType: "holding", address: 1282, dataType: "uint16", write: "on-change", scanInterval: 60 }
       hydrolysis-max:
-        type: generic-number
+        type: number
         label: "Hydrolysis maximum production"
         config: { inputType: "holding", address: 774, dataType: "uint16", scanInterval: 3600 }
       ph-upper:
-        type: generic-number
+        type: number
         label: "pH upper limit"
-        config: { inputType: "holding", address: 1284, dataType: "uint16", scale: 0.01, write: "on-change", minValue: 6, maxValue: 8.5, scanInterval: 60 }
+        config: { inputType: "holding", address: 1284, dataType: "uint16", scale: 0.01, write: "on-change", min: 6, max: 8.5, scanInterval: 60 }
       ph-lower:
-        type: generic-number
+        type: number
         label: "pH lower limit"
-        config: { inputType: "holding", address: 1285, dataType: "uint16", scale: 0.01, write: "on-change", minValue: 6, maxValue: 8.5, scanInterval: 60 }
+        config: { inputType: "holding", address: 1285, dataType: "uint16", scale: 0.01, write: "on-change", min: 6, max: 8.5, scanInterval: 60 }
       redox-setpoint:
-        type: generic-number
+        type: number
         label: "Redox setpoint"
-        config: { inputType: "holding", address: 1288, dataType: "uint16", unitOfMeasurement: "mV", write: "on-change", minValue: 0, maxValue: 1000, scanInterval: 60 }
+        config: { inputType: "holding", address: 1288, dataType: "uint16", unit: "mV", write: "on-change", min: 0, max: 1000, scanInterval: 60 }
       chlorine-setpoint:
-        type: generic-number
+        type: number
         label: "Chlorine setpoint"
-        config: { inputType: "holding", address: 1290, dataType: "uint16", scale: 0.01, unitOfMeasurement: "ppm", write: "on-change", minValue: 0, maxValue: 10, scanInterval: 60 }
+        config: { inputType: "holding", address: 1290, dataType: "uint16", scale: 0.01, unit: "ppm", write: "on-change", min: 0, max: 10, scanInterval: 60 }
       save-to-eeprom:
-        type: generic-switch
+        type: switch
         label: "Save settings to EEPROM"
         config: { inputType: "holding", address: 752, dataType: "uint16", write: "only" }
       exec:
-        type: generic-switch
+        type: switch
         label: "Apply settings (exec)"
         config: { inputType: "holding", address: 757, dataType: "uint16", write: "only" }
