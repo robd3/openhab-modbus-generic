@@ -237,6 +237,7 @@ All Things on one bridge share the bus, and requests run one after another.
 When the whole bus is down, every request waits for the timeout `maxTries` times, so the Things slow each other down and take longer to go `OFFLINE`.
 Blocks of registers a device does not answer have the same effect while the bus works.
 With `maxTries=1` the Things notice a dead bus about twice as fast; use it when the bus is reliable.
+Set `writeMaxTries=3` as well, otherwise commands are sent only once too.
 
 ## Full Example
 
