@@ -331,7 +331,28 @@
                             "commandAddress": {
                               "type": "integer",
                               "minimum": 0,
-                              "description": "Address that commands are written to, if it differs from address: a holding register, or a coil for coil and discrete_input channels. Needs write. on-change and verify compare with the state read from address."
+                              "description": "Address for commands. Required when changing tables. Empty means the state address."
+                            },
+                            "commandType": {
+                              "enum": [
+                                "auto",
+                                "holding",
+                                "coil"
+                              ],
+                              "default": "auto",
+                              "description": "auto selects coil for coil and discrete_input, holding for holding and input."
+                            },
+                            "commandBit": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 63,
+                              "description": "Lowest bit written in a holding register. Empty uses the state field at the same address or the whole value at a separate destination."
+                            },
+                            "commandBitLength": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 64,
+                              "description": "Number of bits written starting at commandBit. Defaults to 1 when commandBit is set."
                             },
                             "minValue": {
                               "type": "number",
@@ -379,6 +400,9 @@
                           "dependentRequired": {
                             "bitLength": [
                               "bit"
+                            ],
+                            "commandBitLength": [
+                              "commandBit"
                             ]
                           }
                         }

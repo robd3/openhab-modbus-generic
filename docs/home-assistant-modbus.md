@@ -61,7 +61,7 @@ All three are written the same way in Home Assistant and become a `generic-switc
 | `command_on`, `command_off`       | `commandOn`, `commandOff`           | Same defaults, 1 and 0.                                              |
 | no `verify:`                      | `write: only`                       | Home Assistant never reads such a switch, it assumes the last command. |
 | `verify:` without `address`       | `verify: true`                      | The switch is read back from its own address.                        |
-| `verify:` with another `address` or `input_type` | `address`/`inputType` from `verify:`, `commandAddress` from `address` | See [Different Registers for State and Command](../README.md#different-registers-for-state-and-command). |
+| `verify:` with another `address` or `input_type` | `address`/`inputType` from `verify:`, `commandAddress` from `address`, `commandType` from `write_type` | See [Different Registers for State and Command](../README.md#different-registers-for-state-and-command). |
 | `verify: state_on`                | `stateOn`                           | One value here, Home Assistant also takes a list.                   |
 | `verify: state_off`               | none                                | Every value except `stateOn` is `OFF`.                              |
 | `verify: delay`                   | none                                | The read-back delay is fixed.                                        |

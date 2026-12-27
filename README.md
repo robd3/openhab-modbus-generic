@@ -85,10 +85,13 @@ All channel types except `generic-timestamp` share these parameters:
 | `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                            |
 | `commandOn`         | decimal |         | Raw value written for `ON`. If empty, `1`.                                                                                       |
 | `commandOff`        | decimal |         | Raw value written for `OFF`. If empty, `0`.                                                                                      |
-| `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set and there is no `commandAddress`, otherwise every value except `0`. |
+| `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set and neither `commandAddress` nor `commandBit` is set, otherwise every value except `0`. |
 | `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
-| `commandAddress`    | integer |         | Address that commands are written to, if it differs from `address`, see [Different Registers for State and Command](#different-registers-for-state-and-command). |
+| `commandAddress`    | integer |         | Address for commands. Required when changing tables. See [Different Registers for State and Command](#different-registers-for-state-and-command). |
+| `commandType`       | text    | auto    | Write table. Use `holding` or `coil` to override the table inferred from `inputType`. |
+| `commandBit`        | integer |         | Lowest bit to write in a holding register. Bit 0 is the least significant bit. |
+| `commandBitLength`  | integer |         | Number of bits written as an unsigned value. Requires `commandBit` and defaults to 1 when it is set. |
 | `expect`            | text    |         | Values of a fitting device, separated by commas, after `scale` and `offset` and without unit, see [Device Templates](#device-templates). |
 | `expectAvailable`   | boolean | false   | Report it if the device has no value for this channel (`nanValue`). |
 | `minValue`          | decimal |         | Lowest value a command may write, after `scale` and `offset` and in `unitOfMeasurement`. If empty, no limit. |
@@ -140,7 +143,8 @@ They are compared after unit conversion, so `22 °C` and `71.6 °F` are both che
 `minValue`, `maxValue` and `step` also set the range and step of sliders in the UI.
 
 Modbus can only write complete registers.
-If a channel uses a part of a register (`bit`, or `dataType` `int8` and `uint8`), the binding also reads the register just before writing and keeps all other bits.
+When writing part of a register, the binding reads the destination just before writing and keeps all other bits.
+This requires a readable destination even with `write: only`.
 If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
@@ -210,10 +214,37 @@ Some devices report a state in one register and take commands in another one.
 Type generic-switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, commandOn=2, commandOff=1, write="on-change", verify=true ]
 ```
 
-- Commands go to a holding register, or to a coil if `inputType` is `coil` or `discrete_input`. The command register is never read.
-- `dataType`, `swap`, `scale`, `offset`, `step`, limits and `options` apply to both. `bit` only applies to the state; the command register is written as a whole.
-- `commandOn` and `commandOff` are only written; the state is `ON` for every value but 0, or for `stateOn`.
-- `on-change` reads the state and skips the write if it already shows the command, e.g. `ON` for a switch or the same number.
+`commandType: auto` selects `holding` for `holding` and `input`, or `coil` for `coil` and `discrete_input`.
+Set `commandAddress` whenever the state and command use different tables, even if their addresses have the same number.
+For example, this switch reads bit 3 of holding register 100 and writes coil 200.
+
+```yaml
+relay:
+  type: generic-switch
+  config: { address: 100, bit: 3, commandType: coil, commandAddress: 200, write: always }
+```
+
+Use `commandBit` and optionally `commandBitLength` to write a field in a holding register.
+They require an integer `dataType` without `registerFactor`.
+Here the state is in bits 3 and 4 of register 100, and commands update bits 6 and 7 of register 200.
+
+```yaml
+mode:
+  type: generic-number
+  config: { address: 100, bit: 3, bitLength: 2, commandAddress: 200, commandBit: 6, commandBitLength: 2, write: on-change }
+```
+
+- Without `commandBit`, writing to the same holding register keeps the state field, including the byte selected by `int8` or `uint8`.
+  **Upgrade note:** Earlier versions overwrote the whole register when `commandAddress` repeated `address`.
+  This configuration now preserves the other bits and requires a readable register.
+- At a different destination, omitting `commandBit` writes the whole value without reading the destination.
+  Multi-register values must use identical or disjoint ranges within one table.
+- `dataType`, `swap`, `scale`, `offset`, `step`, limits and `options` apply to both state and command.
+  A coil takes a single boolean value.
+- With `commandAddress` or `commandBit`, `commandOn` and `commandOff` are only written.
+  The state is `ON` for every value but 0, or for `stateOn`.
+- `on-change` checks the state first.
+  If it already shows the command, both the write and any separate destination read are skipped.
 - `verify` reads the state after the write, so the item shows whether the device took the command.
 
 ### Transformations

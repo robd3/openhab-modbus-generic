@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import javax.measure.Unit;
@@ -892,74 +893,86 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         WriteQueue queue = writeQueue;
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
-            if ("coil".equals(ci.commandType())) {
-                boolean value = ChannelValues.toRaw(ci, command).signum() != 0;
+            BigDecimal raw = ChannelValues.toRaw(ci, command);
+            BitField part = ci.writeBits();
+            WriteQueue.Step next;
+            Predicate<AsyncModbusReadResult> matches;
+            if (part != null) {
+                next = fieldWrite(p, ci, queue, part, raw, command);
+                if (!ci.separateCommand()) {
+                    // One read for both the comparison and the read-modify-write.
+                    queue.add(next);
+                    return;
+                }
+                matches = r -> holdsCommand(ci, r, command);
+            } else if ("coil".equals(ci.commandType())) {
+                boolean value = raw.signum() != 0;
                 ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.commandStart(),
                         value, config.writeMultiple, writeTries());
-                queue.add(onChange
-                        ? () -> readThenWrite(p, ci, queue,
-                                r -> r.getBits().orElseThrow().getBit(0) == value ? null : write, write)
-                        : () -> submitWrite(p, ci, queue, write));
-                return;
-            }
-            if (!"holding".equals(ci.commandType())) {
-                throw new IllegalArgumentException("only holding registers and coils are writable");
-            }
-            BigDecimal raw = ChannelValues.toRaw(ci, command);
-            BitField part = ci.ownBits();
-            if (ci.separateCommand()) {
-                // the command register is never read, so it is written as a whole, and compared with the state
-                Integer factor = ci.cfg().registerFactor;
-                byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.length())
-                        : ValueCodec.encodeRaw(raw, ci.type());
-                ModbusWriteRequestBlueprint write = registerWrite(ci, value);
-                queue.add(onChange
-                        ? () -> readThenWrite(p, ci, queue, r -> holdsCommand(ci, r, command) ? null : write, write)
-                        : () -> submitWrite(p, ci, queue, write));
-            } else if (part != null) {
-                BigInteger content = ci.bits() != null ? ValueCodec.encodeBits(raw, part)
-                        : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
-                queue.add(() -> readThenWrite(p, ci, queue, r -> {
-                    byte[] current = ChannelValues.valueBytes(ci, ci.start(), r);
-                    byte[] updated = ValueCodec.replaceBits(current, part, content);
-                    return onChange && Arrays.equals(current, updated) ? null : registerWrite(ci, updated);
-                }, null));
+                next = () -> submitWrite(p, ci, queue, write);
+                matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
+                        : r -> r.getBits().orElseThrow().getBit(0) == value;
             } else {
                 Integer factor = ci.cfg().registerFactor;
-                byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.length())
+                byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.type().registers)
                         : ValueCodec.encodeRaw(raw, ci.type());
                 ModbusWriteRequestBlueprint write = registerWrite(ci, value);
-                queue.add(onChange ? () -> readThenWrite(p, ci, queue,
-                        r -> Arrays.equals(ChannelValues.valueBytes(ci, ci.start(), r), value) ? null : write, write)
-                        : () -> submitWrite(p, ci, queue, write));
+                next = () -> submitWrite(p, ci, queue, write);
+                matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
+                        : r -> Arrays.equals(ChannelValues.valueBytes(ci, ci.start(), r), value);
             }
+            queue.add(
+                    onChange ? () -> readThenWrite(ci, queue, readRequest(ci), r -> matches.test(r) ? null : next, next)
+                            : next);
         } catch (IllegalArgumentException | ArithmeticException e) {
             logger.warn("{}: cannot write {}: {}", channelUID, command, e.getMessage());
             writeFailed(ci);
         }
     }
 
+    /** Reads the destination registers just before updating the selected bits, even for write-only channels. */
+    private WriteQueue.Step fieldWrite(Plan p, ChannelInfo ci, WriteQueue queue, BitField part, BigDecimal raw,
+            Command command) {
+        BigInteger content = ci.commandBits() != null || ci.bits() != null ? ValueCodec.encodeBits(raw, part)
+                : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
+        ModbusReadRequestBlueprint target = new ModbusReadRequestBlueprint(slaveId,
+                ChannelInfo.functionCode(ci.commandType()), ci.commandStart(), ci.type().registers, config.maxTries);
+        return () -> readThenWrite(ci, queue, target, r -> {
+            byte[] bytes = r.getRegisters().orElseThrow().getBytes();
+            if (bytes.length != ci.type().registers * 2) {
+                throw new IllegalArgumentException("incomplete command register read");
+            }
+            byte[] current = ValueCodec.applySwap(bytes, ci.swap());
+            byte[] updated = ValueCodec.replaceBits(current, part, content);
+            if (ci.writeMode() == WriteMode.ON_CHANGE && !ci.separateCommand()
+                    && (ci.commandBits() != null ? holdsCommand(ci, r, command) : Arrays.equals(current, updated))) {
+                return null;
+            }
+            ModbusWriteRequestBlueprint write = registerWrite(ci, updated);
+            return () -> submitWrite(p, ci, queue, write);
+        }, null);
+    }
+
     /**
-     * Reads the current content of a channel and decides what to write.
+     * Reads the state or the command registers while keeping this write at the front of the queue.
      *
-     * @param decide returns the write for the content that was read, or null if the device already holds the value
-     * @param ifUnreadable the write if the content cannot be read, or null if it is needed for the write
+     * @param decide returns the next step, or null if the device already holds the value
+     * @param ifUnreadable continue after a failed comparison, but never after a failed read-modify-write read
      */
-    private @Nullable Future<?> readThenWrite(Plan p, ChannelInfo ci, WriteQueue queue,
-            Function<AsyncModbusReadResult, @Nullable ModbusWriteRequestBlueprint> decide,
-            @Nullable ModbusWriteRequestBlueprint ifUnreadable) {
+    private @Nullable Future<?> readThenWrite(ChannelInfo ci, WriteQueue queue, ModbusReadRequestBlueprint request,
+            Function<AsyncModbusReadResult, WriteQueue.@Nullable Step> decide, WriteQueue.@Nullable Step ifUnreadable) {
         try {
-            return submitOneTimePoll(readRequest(ci), r -> {
-                ModbusWriteRequestBlueprint write;
+            return submitOneTimePoll(request, r -> {
+                WriteQueue.Step next;
                 try {
-                    write = decide.apply(r);
+                    next = decide.apply(r);
                 } catch (IllegalArgumentException | NoSuchElementException | IndexOutOfBoundsException e) {
                     notWritten(ci, e);
                     queue.next();
                     return;
                 }
-                if (write != null) {
-                    queue.proceed(() -> submitWrite(p, ci, queue, write));
+                if (next != null) {
+                    queue.proceed(next);
                     return;
                 }
                 writesSkipped.incrementAndGet();
@@ -967,7 +980,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 queue.next();
             }, f -> {
                 if (ifUnreadable != null) {
-                    queue.proceed(() -> submitWrite(p, ci, queue, ifUnreadable));
+                    queue.proceed(ifUnreadable);
                     return;
                 }
                 notWritten(ci, f.getCause());
@@ -1042,8 +1055,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     /**
-     * Whether the state that was read already shows the command, for {@code write: on-change} with a
-     * {@code commandAddress}, where the raw values of state and command can differ.
+     * Whether the state already shows the command for a separate command address or field, where the raw values
+     * of state and command can differ.
      */
     private boolean holdsCommand(ChannelInfo ci, AsyncModbusReadResult result, Command command) {
         State state = decodeOrUndef(ci, ci.start(), result);
