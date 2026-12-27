@@ -190,6 +190,13 @@ public class GenericDeviceHandler extends GenericWritingHandler {
             dispose();
             initialize();
         } else {
+            // the bridge closes its connection without initializing the Thing again: stop polling and writing until
+            // it is back, so that nothing sets the Thing ONLINE in the meantime
+            Plan p = plan;
+            if (p != null) {
+                deviceLost(p);
+            }
+            dispose();
             updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
         }
     }
