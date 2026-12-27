@@ -35,8 +35,8 @@ import org.eclipse.jdt.annotation.Nullable;
  * <li>All other channels are grouped by register table and poll interval and sorted by address.</li>
  * <li>Neighbours are merged while the gap between them is at most {@code maxGap} registers and the request stays
  * within {@code maxBlockRegisters}. A multi-register value is never cut.</li>
- * <li>No merge happens across a learned split point, across a channel with {@code block: none}, or at all in the
- * modes {@code manual} and {@code off}.</li>
+ * <li>Automatic grouping stops at learned split points and channels with {@code block: none}. In {@code manual}
+ * and {@code off} modes only explicitly named blocks are merged.</li>
  * </ol>
  *
  * @author Robert Danzmayr - Initial contribution
@@ -147,7 +147,16 @@ final class BlockPlanner {
 
     /** Whether a split point lies between the block and the channel; channels at the same address stay together. */
     private static boolean splitsBefore(Spec s, List<Spec> block, Set<String> splitPoints) {
-        return s.start() > block.getFirst().start() && splitPoints.contains(splitKey(s.inputType(), s.start()));
+        if (splitPoints.isEmpty()) {
+            return false;
+        }
+        // The channel at a learned split may have been unlinked. Check the gap between consecutive starts.
+        for (int address = s.start(); address > block.getLast().start(); address--) {
+            if (splitPoints.contains(splitKey(s.inputType(), address))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int endOf(List<Spec> specs) {

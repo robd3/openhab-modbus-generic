@@ -362,6 +362,17 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void restoredSplitProtectsAnUnlinkedGap() {
+        Thing device = thing(Map.of("maxGap", 4), channel("first", "number", Map.of("address", 10)),
+                channel("last", "number", Map.of("address", 14)));
+        device.setProperty(GenericBindingConstants.PROPERTY_SPLIT_POINTS, "holding:12");
+        RecordingHandler h = start(device);
+        assertEquals(2, h.polls.size());
+        assertEquals(1, pollAt(h, 10).request().getDataLength());
+        assertEquals(1, pollAt(h, 14).request().getDataLength());
+    }
+
+    @Test
     void onChangeSkipsValuesTheRegisterAlreadyHolds() {
         RecordingHandler h = start(Map.of(),
                 channel("a", "number", Map.of("address", 200, "dataType", "uint16", "write", "on-change")));
@@ -928,6 +939,41 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void separateNamedBlocksKeepReadsOffACommandRegister() {
+        RecordingHandler h = start(Map.of("maxGap", 1),
+                channel("speed", "number", Map.of("address", 10, "block", "motor")),
+                channel("demand", "number", Map.of("address", 11, "write", "only", "min", 0, "max", 100)),
+                channel("load", "number", Map.of("address", 12, "block", "drive")));
+
+        assertEquals(2, h.polls.size());
+        assertEquals(1, pollAt(h, 10).request().getDataLength());
+        assertEquals(1, pollAt(h, 12).request().getDataLength());
+        h.handleCommand(new ChannelUID(THING_UID, "demand"), RefreshType.REFRESH);
+        command(h, "demand", "60");
+        assertTrue(h.oneTimePolls.isEmpty());
+        Write write = h.writes.getFirst();
+        assertEquals(ModbusWriteFunctionCode.WRITE_SINGLE_REGISTER, write.request().getFunctionCode());
+        assertEquals(11, write.address());
+        assertEquals(60, write.register(0));
+    }
+
+    @Test
+    void namedBlockIncludesGapsEvenWhenAutomaticGroupingIsOff() {
+        RecordingHandler h = start(Map.of("blocks", "off", "maxGap", 0, "maxBlockRegisters", 2),
+                channel("speed", "number", Map.of("address", 10, "block", "motor")),
+                channel("demand", "number", Map.of("address", 11, "write", "only")),
+                channel("load", "number", Map.of("address", 12, "block", "motor")));
+
+        assertEquals(1, h.polls.size());
+        Poll poll = pollAt(h, 10);
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 50, 60, 70));
+        verifyPosted("speed", 50, 1);
+        verifyPosted("load", 70, 1);
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(THING_UID, "demand")), any());
+    }
+
+    @Test
     void thingWithWriteOnlyChannelsIsOnline() {
         RecordingHandler h = start(Map.of(), channel("a", "switch",
                 Map.of("address", 1, "commandOn", 2, "commandOff", 1, "write", "only", "verify", true)));
@@ -1336,6 +1382,23 @@ class GenericDeviceHandlerTest {
         Poll poll = before.getFirst();
         poll.callback().handle(registers(poll.request(), 7));
         verifyPosted("a", 7, 1);
+    }
+
+    @Test
+    void renumberingAnAutomaticBlockKeepsItsScheduleAndCallbacks() {
+        RecordingHandler h = start(Map.of(), channel("early", "number", Map.of("address", 1)),
+                channel("late", "number", Map.of("address", 100)));
+        Poll late = pollAt(h, 100);
+        ChannelUID early = new ChannelUID(THING_UID, "early");
+        when(callback.isChannelLinked(early)).thenReturn(false);
+        h.channelUnlinked(early);
+
+        waitFor(() -> "block1=holding 100+1 @30s [late]"
+                .equals(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_BLOCKS)));
+        assertSame(late, pollAt(h, 100));
+        assertEquals(1, h.unregistered.size());
+        late.callback().handle(registers(late.request(), 7));
+        verifyPosted("late", 7, 1);
     }
 
     @Test
@@ -1765,6 +1828,25 @@ class GenericDeviceHandlerTest {
         poll.callback().handle(registers(poll.request(), 0));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "a")), eq(new DecimalType(0)));
         assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void gatewayErrorsDoNotSplitBlocksEvenIfAnotherBlockAnswers() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1)),
+                channel("b", "number", Map.of("address", 2)), channel("other", "number", Map.of("address", 100)));
+        Poll failed = pollAt(h, 1);
+        Poll other = pollAt(h, 100);
+        ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
+        for (int i = 0; i < 4; i++) {
+            when(error.getExceptionCode())
+                    .thenReturn(i % 2 == 0 ? ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
+                            : ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
+            fail(failed, error);
+            other.callback().handle(registers(other.request(), 1));
+        }
+
+        assertNull(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_SPLIT_POINTS));
+        assertEquals(2, h.polls.size());
     }
 
     @Test

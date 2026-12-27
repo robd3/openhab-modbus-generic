@@ -77,6 +77,22 @@ class BlockPlannerTest {
     }
 
     @Test
+    void keepsLearnedBoundaryWhenTheChannelAtTheSplitIsUnlinked() {
+        List<Spec> specs = List.of(s("first", 10, 2), s("last", 14, 2));
+        List<Block> blocks = BlockPlanner.plan(specs, Mode.AUTO, 120, 2, Set.of("holding:13"));
+        assertEquals(List.of(10, 14), blocks.stream().map(Block::start).toList());
+        assertEquals(List.of(2, 2), blocks.stream().map(Block::length).toList());
+        assertEquals(1, BlockPlanner.plan(specs, Mode.AUTO, 120, 2, Set.of("input:13")).size());
+    }
+
+    @Test
+    void aSplitCannotCutOneMultiRegisterValue() {
+        List<Spec> specs = List.of(s("long", 10, 4), s("next", 14, 2));
+        List<Block> blocks = BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of("holding:12"));
+        assertEquals(List.of(4, 2), blocks.stream().map(Block::length).toList());
+    }
+
+    @Test
     void channelsAtASplitPointStayTogether() {
         List<Spec> specs = List.of(s("a", 3520, 1), s("b", 3520, 1), s("c", 3521, 1), s("d", 3521, 1));
         List<Block> b = BlockPlanner.plan(specs, Mode.AUTO, 120, 0, Set.of("holding:3521"));

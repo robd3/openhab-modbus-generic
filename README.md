@@ -41,9 +41,9 @@ With `expect`, a template checks after the start that it fits the connected devi
 | `scanInterval`            | decimal | 30      | Default poll interval in seconds, for example `0.5`. `0`: read once at the start and on a `REFRESH` command. |
 | `addressing`              | integer | 0       | `0`: protocol address (as in Home Assistant), `1`: register number from a data sheet.                        |
 | `swap`                    | text    | none    | Default byte/word order: `none`, `byte`, `word`, `word_byte`.                                                |
-| `blocks`                  | text    | auto    | `auto`, `manual` (only channels with the same `block` are merged), `off`.                                    |
-| `maxBlockRegisters`       | integer | 120     | Maximum number of registers in one read request.                                                             |
-| `maxGap`                  | integer | 0       | Maximum number of unused registers that may be read to join two channels.                                    |
+| `blocks`                  | text    | auto    | `auto` groups neighbours. Both `manual` and `off` group only explicitly named blocks.               |
+| `maxBlockRegisters`       | integer | 120     | Maximum size of automatic groups in registers. A single value is always read in full.               |
+| `maxGap`                  | integer | 0       | Maximum number of unused registers that automatic grouping may read between channels.               |
 | `adaptive`                | boolean | true    | Split a block that the device rejects, or that times out while other blocks answer.                          |
 | `maxTries`                | integer | 3       | Tries per request.                                                                                           |
 | `writeMaxTries`           | integer |         | Tries per write. If empty, `maxTries` is used.                                                               |
@@ -102,6 +102,55 @@ All channel types except `timestamp` share these parameters:
 | `options`           | text    |         | Values with a meaning, e.g. `1=Standby,3=Comfort`, after `scale` and `offset`, see [Options](#options). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
+
+### Keeping Reads Away from a Command Register
+
+Suppose a fan controller reports speed at holding register 10 and load at 12.
+It accepts a speed command at 11 but rejects any read that includes 11.
+A channel with `write: only` has no state poll of its own.
+A read of 10 through 12 would still include 11.
+
+With automatic grouping, leave `maxGap` at 0 to avoid unused registers.
+If other readings on this device need a larger gap, give the two sides separate block names.
+This example assumes an existing TCP bridge named `plant`.
+
+```yaml
+version: 1
+things:
+  modbus:generic:plant:fan:
+    bridge: modbus:tcp:plant
+    config: { scanInterval: 5, maxGap: 1 }
+    channels:
+      speed:
+        itemType: Number
+        config: { address: 10, block: motor }
+      demand:
+        itemType: Number
+        config: { address: 11, write: only, min: 0, max: 100 }
+      load:
+        itemType: Number
+        config: { address: 12, block: drive }
+items:
+  FanSpeed:
+    type: Number
+    channel: modbus:generic:plant:fan:speed
+  FanDemand:
+    type: Number
+    channel: modbus:generic:plant:fan:demand
+  FanLoad:
+    type: Number
+    channel: modbus:generic:plant:fan:load
+```
+
+The two FC03 requests read one register each at 10 and 12.
+Sending 60 to `FanDemand` writes the complete word 60 to 11 with FC06.
+A partial write would require reading 11 first.
+
+Each named block spans the channels selected for polling in the same table with the same poll interval, up to the protocol limit.
+Named blocks ignore `maxGap`, `maxBlockRegisters` and adaptive splitting, even with `blocks: off`.
+Keep every other group on one side of the gap too.
+Check the Thing's `blocks` property after changing links.
+Adaptive splitting learns from failed requests, so it cannot prevent the first read of a forbidden range.
 
 ### Parts of a Register
 

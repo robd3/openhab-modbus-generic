@@ -433,15 +433,17 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                     }
                 });
             }
-            Map<Block, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
+            Map<List<Spec>, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
             List<BlockState> added = new ArrayList<>();
             for (Block b : blocks) {
-                BlockState bs = obsolete.remove(b);
+                BlockState bs = obsolete.remove(b.specs());
                 if (bs == null) {
                     bs = new BlockState(b);
                     added.add(bs);
+                } else if (!b.name().equals(bs.block.name())) {
+                    bs.block = b;
                 }
-                newPlan.blocks.put(b, bs);
+                newPlan.blocks.put(b.specs(), bs);
             }
             // results of the obsolete polls are ignored from here on, and those of the new ones find their block
             plan = newPlan;
@@ -490,7 +492,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     /** Returns the plan if it still contains the poll of a callback. */
     private @Nullable Plan planOf(BlockState bs) {
         Plan p = plan;
-        return p != null && bs.equals(p.blocks.get(bs.block)) ? p : null;
+        return p != null && bs.equals(p.blocks.get(bs.block.specs())) ? p : null;
     }
 
     // ---------------------------------------------------------------- reading
@@ -574,12 +576,12 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         Block b = bs.block;
         readErrors.incrementAndGet();
         Exception cause = failure.getCause();
-        boolean errorResponse = cause instanceof ModbusSlaveErrorResponseException e && !isGatewayError(e);
+        boolean errorResponse = answeredWithError(cause);
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
                 && e.getExceptionCode() == ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS;
         int consecutive = bs.failure(illegalAddress, cause.getClass().getSimpleName() + ": " + cause.getMessage(),
                 reads.get());
-        if (answeredWithError(cause)) {
+        if (errorResponse) {
             deviceAnswered();
         } else {
             countFailure(p, bs);
@@ -588,7 +590,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         b.specs().stream().map(s -> p.channels.get(s.id())).filter(Objects::nonNull)
                 .forEach(ci -> stamp(ci, Event.READ_ERROR));
         boolean failing = illegalAddress || consecutive >= BlockState.FAILURES_BEFORE_SPLIT;
-        boolean deviceAnswers = errorResponse || bs.othersAnswered(reads.get());
+        // A gateway exception gives no information about the requested range, even if a sibling poll succeeded.
+        boolean deviceAnswers = cause instanceof ModbusSlaveErrorResponseException ? errorResponse
+                : bs.othersAnswered(reads.get());
         if (failing && deviceAnswers && config.adaptive) {
             String key = BlockPlanner.splitPointFor(b);
             if (key != null && splitPoints.add(key)) {
