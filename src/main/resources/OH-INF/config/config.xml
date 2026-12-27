@@ -40,7 +40,7 @@
 			<options>
 				<option value="auto">auto</option>
 				<option value="manual">manual (only channels with a block name are merged)</option>
-				<option value="off">off (every channel on its own)</option>
+				<option value="off">off (automatic grouping disabled, named blocks still apply)</option>
 			</options>
 			<default>auto</default>
 		</parameter>
@@ -50,7 +50,7 @@
 		</parameter>
 		<parameter name="maxGap" type="integer" min="0" groupName="blocks">
 			<label>Max. Gap</label>
-			<description>Unused registers that may be read in between to merge two channels.</description>
+			<description>Unused registers that automatic grouping may read between channels. Named blocks ignore this limit.</description>
 			<default>0</default>
 		</parameter>
 		<parameter name="adaptive" type="boolean" groupName="blocks">

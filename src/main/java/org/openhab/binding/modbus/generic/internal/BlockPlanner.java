@@ -35,8 +35,8 @@ import org.eclipse.jdt.annotation.Nullable;
  * <li>All other channels are grouped by register table and poll interval and sorted by address.</li>
  * <li>Neighbours are merged while the gap between them is at most {@code maxGap} registers and the request stays
  * within {@code maxBlockRegisters}. A multi-register value is never cut.</li>
- * <li>No merge happens across a learned split point, across a channel with {@code block: none}, or at all in the
- * modes {@code manual} and {@code off}.</li>
+ * <li>Automatic grouping stops at learned split points and channels with {@code block: none}. In {@code manual}
+ * and {@code off} modes only explicitly named blocks are merged.</li>
  * </ol>
  *
  * @author Robert Danzmayr - Initial contribution

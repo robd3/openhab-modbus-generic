@@ -910,6 +910,41 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void separateNamedBlocksKeepReadsOffACommandRegister() {
+        RecordingHandler h = start(Map.of("maxGap", 1),
+                channel("speed", "number", Map.of("address", 10, "block", "motor")),
+                channel("demand", "number", Map.of("address", 11, "write", "only", "min", 0, "max", 100)),
+                channel("load", "number", Map.of("address", 12, "block", "drive")));
+
+        assertEquals(2, h.polls.size());
+        assertEquals(1, pollAt(h, 10).request().getDataLength());
+        assertEquals(1, pollAt(h, 12).request().getDataLength());
+        h.handleCommand(new ChannelUID(THING_UID, "demand"), RefreshType.REFRESH);
+        command(h, "demand", "60");
+        assertTrue(h.oneTimePolls.isEmpty());
+        Write write = h.writes.getFirst();
+        assertEquals(ModbusWriteFunctionCode.WRITE_SINGLE_REGISTER, write.request().getFunctionCode());
+        assertEquals(11, write.address());
+        assertEquals(60, write.register(0));
+    }
+
+    @Test
+    void namedBlockIncludesGapsEvenWhenAutomaticGroupingIsOff() {
+        RecordingHandler h = start(Map.of("blocks", "off", "maxGap", 0, "maxBlockRegisters", 2),
+                channel("speed", "number", Map.of("address", 10, "block", "motor")),
+                channel("demand", "number", Map.of("address", 11, "write", "only")),
+                channel("load", "number", Map.of("address", 12, "block", "motor")));
+
+        assertEquals(1, h.polls.size());
+        Poll poll = pollAt(h, 10);
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 50, 60, 70));
+        verifyPosted("speed", 50, 1);
+        verifyPosted("load", 70, 1);
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(THING_UID, "demand")), any());
+    }
+
+    @Test
     void thingWithWriteOnlyChannelsIsOnline() {
         RecordingHandler h = start(Map.of(), channel("a", "switch",
                 Map.of("address", 1, "commandOn", 2, "commandOff", 1, "write", "only", "verify", true)));
@@ -1678,8 +1713,9 @@ class GenericDeviceHandlerTest {
         Poll other = pollAt(h, 100);
         ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
         for (int i = 0; i < 4; i++) {
-            when(error.getExceptionCode()).thenReturn(i % 2 == 0 ? ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
-                    : ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
+            when(error.getExceptionCode())
+                    .thenReturn(i % 2 == 0 ? ModbusSlaveErrorResponseException.GATEWAY_PATH_UNVAVAILABLE
+                            : ModbusSlaveErrorResponseException.GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
             fail(failed, error);
             other.callback().handle(registers(other.request(), 1));
         }
