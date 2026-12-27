@@ -42,3 +42,22 @@ mvn i18n:generate-default-translations
 ## Device templates
 
 `templates/` holds YAML device definitions (one Thing per device) that can be copied to `conf/yaml/` and adapted (bridge UID, Thing ID).
+
+## Modbus TCP integration tests
+
+These tests use the openHAB 5.3.0 runtime, native YAML, volatile storage and an ephemeral loopback port.
+Use Java 21 and the same Maven repository for all commands.
+Set `ADDONS` to an openhab-addons checkout with the 5.3.0-SNAPSHOT reactor (tested with [this checkout](https://github.com/ssalonen/openhab-addons/tree/0cf0ce8f5df998f0e59719296155bdde73a387ed)).
+Use a fresh destination for the test module on each branch.
+The included Bnd settings come from the [5.3.0 test runtime](https://github.com/openhab/openhab-addons/blob/5.3.0/itests/itest-common.bndrun).
+
+```sh
+mvn -B -f pom-local.xml install
+cp -R itests "$ADDONS/itests/org.openhab.binding.modbus.generic.tests"
+cd "$ADDONS"
+mvn -B -Dohc.version=5.3.0 -pl bom/runtime-index,bom/test-index,bom/openhab-core-index -am verify
+cd itests/org.openhab.binding.modbus.generic.tests
+mvn -B -Dohc.version=5.3.0 verify
+```
+
+Check the test count and results under `target/test-reports/itest/`.
