@@ -35,7 +35,7 @@ With `expect`, a template checks after the start that it fits the connected devi
 
 | Parameter                 | Type    | Default | Description                                                                                                  |
 |---------------------------|---------|---------|--------------------------------------------------------------------------------------------------------------|
-| `slave`                   | integer |         | Unit ID. If empty, the ID of the bridge is used.                                                             |
+| `slave`                   | integer |         | Unit ID. If empty, the ID of the bridge is used. Devices on one bus or gateway share one bridge, each Thing with its own `slave`. |
 | `scanInterval`            | decimal | 30      | Default poll interval in seconds, for example `0.5`. `0`: read once at the start and on a `REFRESH` command. |
 | `addressing`              | integer | 0       | `0`: protocol address (as in Home Assistant), `1`: register number from a data sheet.                        |
 | `swap`                    | text    | none    | Default byte/word order: `none`, `byte`, `word`, `word_byte`.                                                |

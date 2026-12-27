@@ -16,6 +16,7 @@ things:
       scanInterval: 30
       maxGap: 8
       maxBlockRegisters: 32
+      writeMultiple: true
     channels:
       ph:
         type: generic-number
@@ -24,7 +25,7 @@ things:
       redox:
         type: generic-number
         label: "Redox"
-        config: { inputType: "holding", address: 259, dataType: "uint16", scale: 0.01 }
+        config: { inputType: "holding", address: 259, dataType: "uint16", unitOfMeasurement: "mV" }
       chlorine:
         type: generic-number
         label: "Free chlorine"
@@ -145,6 +146,46 @@ things:
         type: generic-contact
         label: "Filtration running"
         config: { inputType: "holding", address: 1057, dataType: "uint16" }
+      filtration-speed:
+        type: generic-number
+        label: "Filtration pump speed"
+        config: { inputType: "holding", address: 1295, dataType: "uint16", bit: 4, bitLength: 3, options: "0=Slow,1=Medium,2=Fast", write: "on-change", scanInterval: 60 }
+      heating-mode:
+        type: generic-number
+        label: "Heating mode"
+        config: { inputType: "holding", address: 1044, dataType: "uint16", options: "0=Not heated,1=Heated", write: "on-change", scanInterval: 60 }
+      heating-setpoint:
+        type: generic-number
+        label: "Heating setpoint"
+        config: { inputType: "holding", address: 1046, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 60 }
+      climate-mode:
+        type: generic-switch
+        label: "Climate mode"
+        config: { inputType: "holding", address: 1047, dataType: "uint16", write: "on-change", scanInterval: 60 }
+      smart-temperature-high:
+        type: generic-number
+        label: "Smart mode upper temperature"
+        config: { inputType: "holding", address: 1048, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+      smart-temperature-low:
+        type: generic-number
+        label: "Smart mode lower temperature"
+        config: { inputType: "holding", address: 1049, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+      smart-antifreeze:
+        type: generic-switch
+        label: "Smart mode antifreeze"
+        config: { inputType: "holding", address: 1050, dataType: "uint16", write: "on-change", scanInterval: 300 }
+      smart-filtration-time:
+        type: generic-number
+        label: "Smart mode share of filtration time"
+        config: { inputType: "holding", address: 1051, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 300 }
+      intelligent-setpoint:
+        type: generic-number
+        label: "Intelligent mode setpoint"
+        config: { inputType: "holding", address: 1052, dataType: "uint16", unitOfMeasurement: "°C", write: "on-change", scanInterval: 300 }
+      light-mode:
+        type: generic-number
+        label: "Lighting"
+        config: { inputType: "holding", address: 1136, dataType: "uint16", options: "0=Disabled,1=Timer,3=Always on,4=Always off", write: "on-change", scanInterval: 60 }
       hydrolysis-setpoint:
         type: generic-number
         label: "Hydrolysis production setpoint"
@@ -164,7 +205,7 @@ things:
       redox-setpoint:
         type: generic-number
         label: "Redox setpoint"
-        config: { inputType: "holding", address: 1288, dataType: "uint16", write: "on-change", minValue: 0, maxValue: 1000, scanInterval: 60 }
+        config: { inputType: "holding", address: 1288, dataType: "uint16", unitOfMeasurement: "mV", write: "on-change", minValue: 0, maxValue: 1000, scanInterval: 60 }
       chlorine-setpoint:
         type: generic-number
         label: "Chlorine setpoint"
@@ -173,3 +214,7 @@ things:
         type: generic-switch
         label: "Save settings to EEPROM"
         config: { inputType: "holding", address: 752, dataType: "uint16", write: "only" }
+      exec:
+        type: generic-switch
+        label: "Apply settings (exec)"
+        config: { inputType: "holding", address: 757, dataType: "uint16", write: "only" }

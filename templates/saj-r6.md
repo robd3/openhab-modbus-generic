@@ -1,7 +1,7 @@
 # SAJ R6 Solar Inverters with the Modbus Generic Binding
 
 Template for SAJ R6 three-phase solar inverters over Modbus TCP or RS485.
-The R6 3-15K and the R6 17-50K use different register maps, so the file has one Thing for each. It reads grid, PV, temperatures, energy counters and the working mode. It writes nothing.
+The R6 3-15K and the R6 17-50K use different register maps, so the file has one Thing for each. It reads grid, inverter output, PV, temperatures, energy counters and the working mode. It writes nothing.
 
 ## Setup
 
@@ -29,6 +29,8 @@ Keep the Thing for your model and delete the other: `saj-r6-3-15k` reads the map
 
 - **Addresses:** holding registers, protocol addresses (`addressing: 0`), 32-bit values high word first.
 - **Leakage and DC injection current:** the unit mA is an assumption from the SAJ documents; check against the inverter display.
+- **Grid and inverter side:** `grid-*` (0x4031–0x4045) is measured on the grid side, `inverter-*` (0x4046–0x4054) on the inverter output.
+- **Energy counters** are 32 bit, high word first: today at 16575, month 16577, year 16579, total 16581. Reading one register off (for example 16578) mixes two counters and gives jumping values.
 - **Battery registers** of the 3-15K map (it is shared with SAJ storage inverters) are left out.
 - **Older SAJ inverters** (Sununo Plus, Suntrio Plus, R5) use the map at 0x0100 and are not covered.
 

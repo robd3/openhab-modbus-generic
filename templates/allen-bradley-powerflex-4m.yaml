@@ -94,6 +94,50 @@ things:
         type: generic-contact
         label: "Digital input 2"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 13 }
+      commanded-frequency:
+        type: generic-number
+        label: "Commanded frequency (d002)"
+        config: { inputType: "holding", address: 2, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz" }
+      output-current:
+        type: generic-number
+        label: "Output current (d003)"
+        config: { inputType: "holding", address: 3, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+      output-voltage:
+        type: generic-number
+        label: "Output voltage (d004)"
+        config: { inputType: "holding", address: 4, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      dc-bus-voltage:
+        type: generic-number
+        label: "DC bus voltage (d005)"
+        config: { inputType: "holding", address: 5, dataType: "uint16", unitOfMeasurement: "V" }
+      fault-1:
+        type: generic-number
+        label: "Last fault (d007)"
+        config: { inputType: "holding", address: 7, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
+      fault-2:
+        type: generic-number
+        label: "Fault 2 (d008)"
+        config: { inputType: "holding", address: 8, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
+      fault-3:
+        type: generic-number
+        label: "Fault 3 (d009)"
+        config: { inputType: "holding", address: 9, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
+      elapsed-run-time:
+        type: generic-number
+        label: "Elapsed run time (d018)"
+        config: { inputType: "holding", address: 18, dataType: "uint16", scale: 10, unitOfMeasurement: "h", scanInterval: 600 }
+      analog-in-voltage:
+        type: generic-number
+        label: "Analog input 0-10 V (d020)"
+        config: { inputType: "holding", address: 20, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+      analog-in-current:
+        type: generic-number
+        label: "Analog input 4-20 mA (d021)"
+        config: { inputType: "holding", address: 21, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+      drive-temperature:
+        type: generic-number
+        label: "Drive temperature (d022)"
+        config: { inputType: "holding", address: 22, dataType: "uint16", unitOfMeasurement: "°C", scanInterval: 60 }
       accel-time:
         type: generic-number
         label: "Accel time 1 (P109)"
