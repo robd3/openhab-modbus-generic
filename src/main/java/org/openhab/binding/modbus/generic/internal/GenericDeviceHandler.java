@@ -262,7 +262,8 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
         ChannelBuilder builder = ChannelBuilder.create(channel);
         if (type != null && oldType) {
             oldNames.add(type.getId());
-            builder.withType(new ChannelTypeUID(BINDING_ID, type.getId().substring(LEGACY_CHANNEL_TYPE_PREFIX.length())));
+            builder.withType(
+                    new ChannelTypeUID(BINDING_ID, type.getId().substring(LEGACY_CHANNEL_TYPE_PREFIX.length())));
         }
         if (oldParameters) {
             Configuration renamed = new Configuration(parameters);
@@ -299,8 +300,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
             }
         }
         Channel typed = ChannelBuilder.create(channel).withConfiguration(parameters)
-                .withType(new ChannelTypeUID(BINDING_ID, mainType.toLowerCase(Locale.ROOT)))
-                .build();
+                .withType(new ChannelTypeUID(BINDING_ID, mainType.toLowerCase(Locale.ROOT))).build();
         ThingHandlerCallback callback = getCallback();
         if (callback != null) {
             try {

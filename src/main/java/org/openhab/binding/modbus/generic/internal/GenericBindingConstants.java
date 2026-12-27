@@ -37,8 +37,8 @@ public class GenericBindingConstants {
     /** Prefix of the channel type ids up to 5.3.0-beta4, e.g. {@code generic-number}. */
     public static final String LEGACY_CHANNEL_TYPE_PREFIX = "generic-";
     /** Channel parameters that were renamed after 5.3.0-beta4, old name to new name. */
-    public static final Map<String, String> RENAMED_PARAMETERS = Map.of("unitOfMeasurement", "unit", "minValue",
-            "min", "maxValue", "max");
+    public static final Map<String, String> RENAMED_PARAMETERS = Map.of("unitOfMeasurement", "unit", "minValue", "min",
+            "maxValue", "max");
 
     public static final String PROPERTY_SPLIT_POINTS = "splitPoints";
     public static final String PROPERTY_BLOCKS = "blocks";
