@@ -42,3 +42,20 @@ mvn i18n:generate-default-translations
 ## Device templates
 
 `templates/` holds YAML device definitions (one Thing per device) that can be copied to `conf/yaml/` and adapted (bridge UID, Thing ID).
+
+## Modbus TCP integration tests
+
+The `integration-tests` CI job runs the binding with the official openHAB 5.3.0 runtime.
+It uses native YAML, volatile storage and a simulated Modbus TCP device on an ephemeral loopback port.
+The standalone Maven build still runs only the unit tests.
+
+To run the same integration tests locally, use Java 21, Maven and Python 3.
+From the Generic repository root, run the following commands.
+
+```sh
+git clone --depth 1 --branch 5.3.0 https://github.com/openhab/openhab-addons.git ../openhab-addons-5.3
+python3 itests/run.py ../openhab-addons-5.3
+```
+
+The runner installs the local Generic bundle in the Maven repository and builds three Bnd indexes in the release checkout.
+It runs the test module in a temporary directory under `itests/` and checks that every test class ran.

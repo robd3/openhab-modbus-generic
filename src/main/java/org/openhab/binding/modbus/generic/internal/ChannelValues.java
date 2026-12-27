@@ -94,8 +94,9 @@ final class ChannelValues {
 
     private static boolean isOn(RegisterConfig rc, BigDecimal rawValue) {
         BigDecimal on = rc.stateOn;
-        // with a commandAddress, commandOn and commandOff are values of another register
-        if (on == null && rc.commandAddress == null && (rc.commandOn != null || rc.commandOff != null)) {
+        // A separate command field may use different ON/OFF codes than the state.
+        if (on == null && rc.commandAddress == null && rc.commandBit == null
+                && (rc.commandOn != null || rc.commandOff != null)) {
             on = Objects.requireNonNullElse(rc.commandOn, BigDecimal.ONE);
         }
         return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;

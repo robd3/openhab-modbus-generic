@@ -32,6 +32,12 @@ public class RegisterConfig {
     public @Nullable Integer address;
     /** Address that commands are written to, if it differs from the one that is read; null means {@link #address}. */
     public @Nullable Integer commandAddress;
+    /** auto, holding or coil. */
+    public String commandType = "auto";
+    /** Lowest bit written in the holding register, independent of the state field. */
+    public @Nullable Integer commandBit;
+    /** Number of bits written starting at {@link #commandBit}. Null means one. */
+    public @Nullable Integer commandBitLength;
     public String dataType = "int16";
     /** Null means the Thing default. */
     public @Nullable String swap;

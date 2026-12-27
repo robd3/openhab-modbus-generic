@@ -187,8 +187,8 @@
 		<parameter name="stateOn" type="decimal">
 			<advanced>true</advanced>
 			<label>State ON</label>
-			<description>Raw value that is read as ON or OPEN. Empty means the value for ON if one of the two values above is
-				set, otherwise every value except 0.</description>
+			<description>Raw value read as ON or OPEN. Defaults to the configured ON value unless commandAddress or commandBit is
+				set. Otherwise any non-zero value means ON.</description>
 		</parameter>
 		<parameter name="scanInterval" type="decimal" min="0" unit="s">
 			<label>Poll Interval</label>
@@ -196,7 +196,7 @@
 		</parameter>
 		<parameter name="write" type="text">
 			<label>Write</label>
-			<description>on-change skips the write if the device already holds the value, only never reads the channel.</description>
+			<description>on-change skips a matching state. only skips state polling. Writing a field still reads its destination.</description>
 			<options>
 				<option value="never">never</option>
 				<option value="always">always</option>
@@ -208,8 +208,29 @@
 		<parameter name="commandAddress" type="integer" min="0" max="65535">
 			<advanced>true</advanced>
 			<label>Command Address</label>
-			<description>Address that commands are written to, if the device takes them in another register than the one that
-				shows the state: a holding register, or a coil for coil and discrete_input channels. Empty means the address.</description>
+			<description>Address for commands. Required when changing tables. Empty means the state address.</description>
+		</parameter>
+		<parameter name="commandType" type="text">
+			<advanced>true</advanced>
+			<label>Command Type</label>
+			<description>auto selects coil for coil and discrete_input, holding for holding and input.</description>
+			<options>
+				<option value="auto">auto</option>
+				<option value="holding">holding</option>
+				<option value="coil">coil</option>
+			</options>
+			<default>auto</default>
+		</parameter>
+		<parameter name="commandBit" type="integer" min="0" max="63">
+			<advanced>true</advanced>
+			<label>Command Bit</label>
+			<description>Lowest bit written in a holding register. Empty uses the state field at the same address or the whole
+				value at a separate destination.</description>
+		</parameter>
+		<parameter name="commandBitLength" type="integer" min="1" max="64">
+			<advanced>true</advanced>
+			<label>Number of Command Bits</label>
+			<description>Number of bits written starting at commandBit. Defaults to 1 when commandBit is set.</description>
 		</parameter>
 		<parameter name="expect" type="text">
 			<advanced>true</advanced>
