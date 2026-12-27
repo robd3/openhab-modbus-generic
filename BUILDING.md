@@ -43,23 +43,19 @@ mvn i18n:generate-default-translations
 
 `templates/` holds YAML device definitions (one Thing per device) that can be copied to `conf/yaml/` and adapted (bridge UID, Thing ID).
 
-## Optional Modbus TCP integration tests
+## Modbus TCP integration tests
 
-The standalone build and CI skip the tests in `itests/`.
-These tests use the openHAB 5.3.0 runtime, native YAML, volatile storage and an ephemeral loopback port.
-Use Java 21 and the same Maven repository for all commands.
-The test module is pinned to the 5.3.0-SNAPSHOT reactor in [ssalonen/openhab-addons at `0cf0ce8f5d`](https://github.com/ssalonen/openhab-addons/tree/0cf0ce8f5df998f0e59719296155bdde73a387ed).
-Set `ADDONS` to the root of that checkout.
-Use a fresh destination for the test module on each branch.
-The included Bnd settings come from the [5.3.0 test runtime](https://github.com/openhab/openhab-addons/blob/5.3.0/itests/itest-common.bndrun).
+The `integration-tests` CI job runs the binding with the official openHAB 5.3.0 runtime.
+It uses native YAML, volatile storage and a simulated Modbus TCP device on an ephemeral loopback port.
+The standalone Maven build still runs only the unit tests.
+
+To run the same integration tests locally, use Java 21, Maven and Python 3.
+From the Generic repository root, run the following commands.
 
 ```sh
-mvn -B -f pom-local.xml install
-cp -R itests "$ADDONS/itests/org.openhab.binding.modbus.generic.tests"
-cd "$ADDONS"
-mvn -B -Dohc.version=5.3.0 -pl bom/runtime-index,bom/test-index,bom/openhab-core-index -am verify
-cd itests/org.openhab.binding.modbus.generic.tests
-mvn -B -Dohc.version=5.3.0 verify
+git clone --depth 1 --branch 5.3.0 https://github.com/openhab/openhab-addons.git ../openhab-addons-5.3
+python3 itests/run.py ../openhab-addons-5.3
 ```
 
-Check the test count and results under `target/test-reports/itest/`.
+The runner installs the local Generic bundle in the Maven repository and builds three Bnd indexes in the release checkout.
+It runs the test module in a temporary directory under `itests/` and checks that every test class ran.
