@@ -750,6 +750,34 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void hexUsesOnlyItsRegistersAndPreservesLeadingZeroes() {
+        RecordingHandler h = start(Map.of("swap", "word"), channel("other", "number", Map.of("address", 9)),
+                channel("record", "string", Map.of("address", 10, "dataType", "hex", "count", 2, "swap", "none")),
+                channel("swapped", "string", Map.of("address", 10, "dataType", "hex", "count", 2)));
+        Poll poll = h.polls.getFirst();
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 99, 1, 0xABCD));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(new StringType("0001ABCD")));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "swapped")), eq(new StringType("ABCD0001")));
+        poll.callback().handle(registers(poll.request(), 99, 1));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(UnDefType.UNDEF));
+    }
+
+    @Test
+    void hexRejectsInvalidSpansTablesAndWriters() {
+        RecordingHandler h = start(Map.of(), channel("missing", "string", Map.of("address", 0, "dataType", "hex")),
+                channel("tooLong", "string", Map.of("address", 0, "dataType", "hex", "count", 126)),
+                channel("end", "string", Map.of("address", 65535, "dataType", "hex", "count", 2)),
+                channel("coil", "string", Map.of("address", 0, "inputType", "coil", "dataType", "hex", "count", 1)),
+                channel("wrong", "number", Map.of("address", 0, "dataType", "hex", "count", 1)),
+                channel("writer", "string", Map.of("address", 0, "write", "only", "dataType", "hex", "count", 1)));
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, h.getThing().getStatusInfo().getStatusDetail());
+        assertTrue(h.polls.isEmpty());
+        command(h, "writer", "1");
+        assertTrue(h.writes.isEmpty());
+    }
+
+    @Test
     void shortResponseDoesNotInventMissingRegisters() {
         RecordingHandler h = start(Map.of(), channel("single", "number", Map.of("address", 10)),
                 channel("pair", "number", Map.of("address", 11, "dataType", "uint32")));

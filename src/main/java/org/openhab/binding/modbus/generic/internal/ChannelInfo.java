@@ -158,6 +158,15 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
             throw new IllegalArgumentException("updateUnchangedInterval must be at least 0");
         }
         WriteMode writeMode = WriteMode.parse(rc.write);
+        if (type == DataType.HEX) {
+            if (kind != Kind.STRING || BlockPlanner.isBitType(inputType) || writeMode != WriteMode.NEVER) {
+                throw new IllegalArgumentException(
+                        "hex needs a read-only String channel on holding or input registers");
+            }
+            if (start > 65536 - length) {
+                throw new IllegalArgumentException("hex extends beyond the register table");
+            }
+        }
         Unit<?> unit = null;
         String unitText = rc.unit;
         if (unitText != null && !unitText.isBlank()) {

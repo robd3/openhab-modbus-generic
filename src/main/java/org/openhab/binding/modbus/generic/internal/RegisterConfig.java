@@ -47,7 +47,7 @@ public class RegisterConfig {
     /** Raw values that the device sends for "no value", separated by commas, reported as UNDEF. */
     public @Nullable String nanValue;
     public @Nullable String unit;
-    /** Register count of a string. */
+    /** Register count of an ASCII or hexadecimal string. */
     public @Nullable Integer count;
     /** Lowest bit of the value that the channel uses, 0 = least significant; null means the whole value. */
     public @Nullable Integer bit;

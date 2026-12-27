@@ -240,7 +240,8 @@
                                 "float16",
                                 "float32",
                                 "float64",
-                                "string"
+                                "string",
+                                "hex"
                               ],
                               "default": "int16"
                             },
@@ -282,7 +283,7 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 125,
-                              "description": "Number of registers of a string."
+                              "description": "Number of registers for string or hex."
                             },
                             "bit": {
                               "type": "integer",
@@ -416,6 +417,17 @@
                             "address"
                           ],
                           "additionalProperties": false,
+                          "if": {
+                            "required": ["dataType"],
+                            "properties": { "dataType": { "const": "hex" } }
+                          },
+                          "then": {
+                            "required": ["count"],
+                            "properties": {
+                              "inputType": { "enum": ["holding", "input"] },
+                              "write": { "const": "never" }
+                            }
+                          },
                           "dependentRequired": {
                             "bitLength": [
                               "bit"

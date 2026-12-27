@@ -103,7 +103,7 @@ The channel type defines the item type:
 | `contact`               | Contact       | Non-zero value or set bit is `OPEN`.                                     |
 | `dimmer`                | Dimmer        | Value from 0 to 100 after scaling; `ON` is written as 100, `OFF` as 0.   |
 | `rollershutter`         | Rollershutter | Value from 0 to 100 after scaling; `UP` is written as 0, `DOWN` as 100.  |
-| `string`                | String        | Text from `count` registers (ASCII).                                     |
+| `string`                | String        | ASCII or hexadecimal register data.                                     |
 | `timestamp`             | DateTime      | When another channel was read or written, see [Timestamps](#timestamps). |
 
 In a file, a channel can also be declared with one of these item types instead of the channel type, see the [YAML example](#yaml-file).
@@ -114,14 +114,14 @@ All channel types except `timestamp` share these parameters:
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
 | `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
 | `address`           | integer |         | Register address (required), interpreted according to `addressing`.                                                              |
-| `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`.             |
+| `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`, `hex`.             |
 | `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
 | `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                                 |
 | `offset`            | decimal | 0       | Added after scaling.                                                                                                             |
 | `precision`         | integer |         | Number of decimals.                                                                                                              |
 | `nanValue`          | text    |         | Raw values that mean "no value", separated by commas, e.g. `0x8000` or `0x8000,0x9000`; the channel becomes `UNDEF`. With `bit`, the value of these bits, or of the whole register if it does not fit into them.|
 | `unit`              | text    |         | Unit of the value, e.g. `W`, `kWh`, `°C`, `%`.                                                                                   |
-| `count`             | integer |         | Number of registers for `string`, at most 125.                                                                                   |
+| `count`             | integer |         | Number of registers for `string` or `hex`, at most 125.                                                                                   |
 | `bit`               | integer |         | Lowest bit that the channel uses, `0` is the least significant bit. If empty, the channel uses the whole value.                  |
 | `registerFactor`    | integer |         | For `uint32` and `uint64`: weight of each register relative to the next one, see [Counters Split into Parts](#counters-split-into-parts). If empty, 65536. |
 | `bitLength`         | integer | 1       | Number of bits starting at `bit`, an unsigned number.                                                                            |
@@ -235,6 +235,23 @@ Named blocks ignore `maxGap`, `maxBlockRegisters` and adaptive splitting, even w
 Keep every other group on one side of the gap too.
 Check the Thing's `blocks` property after changing links.
 Adaptive splitting learns from failed requests, so it cannot prevent the first read of a forbidden range.
+
+### Binary records as hexadecimal strings
+
+A meter may pack a status byte and a serial number into a single binary record.
+For a decoder such as BIN2JSON, link the following channel to a String Item.
+
+```yaml
+record:
+  itemType: String
+  config: { inputType: input, address: 300, dataType: hex, count: 2, swap: none }
+```
+
+With registers `0x0001` and `0xABCD` the Item receives `0001ABCD`.
+Each register contributes four uppercase hexadecimal characters, including leading zeroes.
+Set `swap: none` for wire order if the Thing normally swaps bytes or words.
+The usual `swap` and `nanValue` settings apply before formatting.
+This read-only format requires 1 to 125 input or holding registers.
 
 ### Parts of a Register
 

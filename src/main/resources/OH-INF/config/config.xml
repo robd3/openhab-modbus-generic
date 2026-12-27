@@ -122,6 +122,7 @@
 				<option value="float32">float32</option>
 				<option value="float64">float64</option>
 				<option value="string">string</option>
+				<option value="hex">hex</option>
 			</options>
 			<default>int16</default>
 		</parameter>
@@ -156,7 +157,7 @@
 			<description>Unit of the scaled value, e.g. W, kWh, °C or %.</description>
 		</parameter>
 		<parameter name="count" type="integer" min="1" max="125">
-			<label>Register Count (string)</label>
+			<label>Register Count (string or hex)</label>
 		</parameter>
 		<parameter name="bit" type="integer" min="0" max="63">
 			<label>Bit</label>

@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 
@@ -72,6 +73,9 @@ final class ChannelValues {
             String nan = rc.nanValue;
             if (nan != null && !nan.isBlank() && isNan(b, ci.ownBits(), nan.split(","))) {
                 return UnDefType.UNDEF;
+            }
+            if (ci.type() == DataType.HEX) {
+                return new StringType(HexFormat.of().withUpperCase().formatHex(b));
             }
             if (ci.type() == DataType.STRING) {
                 return new StringType(ValueCodec.decodeString(b));

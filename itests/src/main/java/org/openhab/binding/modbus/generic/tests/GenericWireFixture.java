@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -142,6 +143,10 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
         yaml.processWatchEvent(kind, file);
     }
 
+    protected int expectedReadLength(int address) {
+        return 1;
+    }
+
     protected final Map<Integer, Integer> registers = new ConcurrentHashMap<>();
     protected final Set<Integer> invalidWriteAddresses = ConcurrentHashMap.newKeySet();
     private final BlockingQueue<String> writes = new LinkedBlockingQueue<>();
@@ -195,10 +200,13 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             int function = request[7];
             if (function == 3 || function == 4) {
                 assertEquals(6, length);
-                assertEquals(1, data);
-                int value = values.getOrDefault(address, 0);
-                socket.getOutputStream().write(new byte[] { request[0], request[1], 0, 0, 0, 5, request[6], request[7],
-                        2, (byte) (value >>> 8), (byte) value });
+                assertEquals(expectedReadLength(address), data);
+                ByteBuffer reply = ByteBuffer.allocate(9 + data * 2);
+                reply.put(request, 0, 4).putShort((short) (3 + data * 2)).put(request, 6, 2).put((byte) (data * 2));
+                for (int i = 0; i < data; i++) {
+                    reply.putShort(values.getOrDefault(address + i, 0).shortValue());
+                }
+                socket.getOutputStream().write(reply.array());
                 return;
             }
 
