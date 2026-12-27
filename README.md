@@ -175,14 +175,31 @@ A successful raw write does not trigger a read or post channel states or timesta
 Linked readable channels update on their next scheduled poll or when their Items receive a `REFRESH` command.
 With `scanInterval: 0`, use `REFRESH` after the device has applied the change.
 
-For example, in JavaScript Scripting, a device requires two words at addresses 100 and 101 in a single FC16 request.
+#### Set a lighting schedule with one request
+
+Suppose a lighting controller accepts the start and end of its daily lighting period only as a pair.
+Holding registers 100 and 101 store minutes since midnight.
+For 07:30 to 19:00, send 450 and 1140 in one FC16 request.
+Use the UID of the Generic Thing in your JavaScript Scripting rule and check the addresses against your device manual.
 
 ```javascript
-const device = actions.get('modbus', 'modbus:generic:bridge:device');
-if (!device || !device.writeHoldingRegisters(100, Java.to([0x1234, 0x5678], 'int[]'))) {
-  console.warn('Could not queue the Modbus write');
+const lights = actions.get('modbus', 'modbus:generic:plant:lights');
+const schedule = Java.to([7 * 60 + 30, 19 * 60], 'int[]');
+if (!lights || !lights.writeHoldingRegisters(100, schedule)) {
+  console.warn('Could not queue the lighting schedule');
 }
 ```
+
+#### Select the required function code
+
+Suppose the controller also has an indicator on coil 8 and stores brightness from 0 to 100 in holding register 110.
+With the same `lights` object, choose the call specified by the device manual for each operation.
+Each row is an independent example.
+
+| Operation | Single write | Multiple write with one value |
+|---|---|---|
+| Turn on the indicator | `lights.writeCoil(8, true)` (FC05) | `lights.writeCoils(8, Java.to([true], 'boolean[]'))` (FC15) |
+| Set brightness to 60% | `lights.writeHoldingRegister(110, 60)` (FC06) | `lights.writeHoldingRegisters(110, Java.to([60], 'int[]'))` (FC16) |
 
 A return value of `true` means the request was queued for asynchronous execution.
 Check the device separately to confirm the result.
