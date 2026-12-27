@@ -29,7 +29,8 @@ final class BlockState {
     /** Consecutive failures after which a block counts as not responding. */
     static final int FAILURES_BEFORE_SPLIT = 3;
 
-    final Block block;
+    /** Replaced on replan only to reflect a different automatic name. */
+    volatile Block block;
     @Nullable
     PollTask task;
     int consecutiveFailures;

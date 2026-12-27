@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.openhab.binding.modbus.generic.internal.BlockPlanner.Block;
+import org.openhab.binding.modbus.generic.internal.BlockPlanner.Spec;
 import org.openhab.binding.modbus.generic.internal.GenericDeviceHandler.Timestamp;
 
 /**
@@ -33,7 +33,8 @@ final class Plan {
     final Map<String, ChannelInfo> channels;
     final List<Timestamp> timestamps;
     final boolean linked;
-    final Map<Block, BlockState> blocks = new ConcurrentHashMap<>();
+    /** The ordered specs determine the request and its consumers. Automatic block names may change on a replan. */
+    final Map<List<Spec>, BlockState> blocks = new ConcurrentHashMap<>();
     final List<String> configErrors;
 
     /**

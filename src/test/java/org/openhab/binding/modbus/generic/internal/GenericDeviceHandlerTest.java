@@ -1225,6 +1225,23 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void renumberingAnAutomaticBlockKeepsItsScheduleAndCallbacks() {
+        RecordingHandler h = start(Map.of(), channel("early", "number", Map.of("address", 1)),
+                channel("late", "number", Map.of("address", 100)));
+        Poll late = pollAt(h, 100);
+        ChannelUID early = new ChannelUID(THING_UID, "early");
+        when(callback.isChannelLinked(early)).thenReturn(false);
+        h.channelUnlinked(early);
+
+        waitFor(() -> "block1=holding 100+1 @30s [late]"
+                .equals(h.getThing().getProperties().get(GenericBindingConstants.PROPERTY_BLOCKS)));
+        assertSame(late, pollAt(h, 100));
+        assertEquals(1, h.unregistered.size());
+        late.callback().handle(registers(late.request(), 7));
+        verifyPosted("late", 7, 1);
+    }
+
+    @Test
     void unlinkingStopsOnlyThePollOfTheChannel() {
         // one block name with two intervals makes two blocks
         Thing thing = thing(Map.of(), channel("a", "number", Map.of("address", 1, "block", "x", "scanInterval", 5)),

@@ -423,15 +423,17 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                     cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
             newPlan = new Plan(Map.copyOf(channels), List.copyOf(timestamps), !wanted.isEmpty(), List.copyOf(errors));
             Plan old = plan;
-            Map<Block, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
+            Map<List<Spec>, BlockState> obsolete = old != null ? new HashMap<>(old.blocks) : new HashMap<>();
             List<BlockState> added = new ArrayList<>();
             for (Block b : blocks) {
-                BlockState bs = obsolete.remove(b);
+                BlockState bs = obsolete.remove(b.specs());
                 if (bs == null) {
                     bs = new BlockState(b);
                     added.add(bs);
+                } else if (!b.name().equals(bs.block.name())) {
+                    bs.block = b;
                 }
-                newPlan.blocks.put(b, bs);
+                newPlan.blocks.put(b.specs(), bs);
             }
             // results of the obsolete polls are ignored from here on, and those of the new ones find their block
             plan = newPlan;
@@ -481,7 +483,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     /** Returns the plan if it still contains the poll of a callback. */
     private @Nullable Plan planOf(BlockState bs) {
         Plan p = plan;
-        return p != null && bs.equals(p.blocks.get(bs.block)) ? p : null;
+        return p != null && bs.equals(p.blocks.get(bs.block.specs())) ? p : null;
     }
 
     // ---------------------------------------------------------------- reading
