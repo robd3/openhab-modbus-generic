@@ -28,7 +28,7 @@ import org.osgi.service.component.annotations.ServiceScope;
  * Raw writes from scripts to zero-based protocol addresses, independent of channel configuration.
  * The return value reports acceptance for asynchronous execution.
  *
- * @author Robert Danzmayr - Initial contribution
+ * @author Sami Salonen - Initial contribution
  */
 @NonNullByDefault
 @Component(scope = ServiceScope.PROTOTYPE, service = GenericActions.class)

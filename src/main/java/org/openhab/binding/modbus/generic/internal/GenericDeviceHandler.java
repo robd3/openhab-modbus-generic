@@ -836,7 +836,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
 
     private boolean canWriteRaw(WriteQueue queue) {
         ThingStatus status = thing.getStatus();
-        return plan != null && queue == writeQueue && (status == ThingStatus.ONLINE || status == ThingStatus.UNKNOWN);
+        // Each initialization owns a new WriteQueue. Ignore requests from a previous initialization.
+        return plan != null && queue.equals(writeQueue)
+                && (status == ThingStatus.ONLINE || status == ThingStatus.UNKNOWN);
     }
 
     private @Nullable Future<?> submitRawWrite(WriteQueue queue, ModbusWriteRequestBlueprint write) {

@@ -54,7 +54,6 @@ import org.openhab.core.thing.link.ItemChannelLinkRegistry;
 /**
  * Native YAML, real Item links and a loopback Modbus TCP peer.
  *
- * @author Robert Danzmayr - Initial contribution
  * @author Sami Salonen - Modbus TCP test fixture
  */
 @NonNullByDefault

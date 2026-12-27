@@ -166,7 +166,10 @@ Scalar methods always use FC05 or FC06.
 Raw writes can target any address, including addresses without channels and those of read-only channels.
 They bypass channel limits, scaling, byte and word swaps, bit preservation and verification.
 They share the Thing's unit ID, write retries, queue and write statistics with channel commands.
-They do not post channel states or timestamps.
+Scripts call these actions directly on the Thing without an Item or channel.
+A successful raw write does not trigger a read or post channel states or timestamps.
+Linked readable channels update on their next scheduled poll or when their Items receive a `REFRESH` command.
+With `scanInterval: 0`, use `REFRESH` after the device has applied the change.
 
 For example, in JavaScript Scripting, a device requires two words at addresses 100 and 101 in a single FC16 request.
 

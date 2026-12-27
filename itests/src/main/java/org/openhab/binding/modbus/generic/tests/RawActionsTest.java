@@ -23,7 +23,6 @@ import org.openhab.core.automation.module.script.defaultscope.ScriptThingActions
 /**
  * Look up the actions as a script does and check the complete request PDUs.
  *
- * @author Robert Danzmayr - Initial contribution
  * @author Sami Salonen - Integration tests
  */
 @NonNullByDefault
