@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.modbus.generic.internal.BlockPlanner.Spec;
-import org.openhab.binding.modbus.generic.internal.GenericDeviceHandler.Timestamp;
+import org.openhab.binding.modbus.generic.internal.GenericHandlerBase.Timestamp;
 
 /**
  * A complete set of resolved channels and active polls. It is replaced as a whole on every re-plan and takes over
