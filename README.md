@@ -195,7 +195,8 @@ mode:
 ```
 
 - Without `commandBit`, writing to the same holding register keeps the state field, including the byte selected by `int8` or `uint8`.
-  This also applies if `commandAddress` repeats `address`.
+  **Upgrade note:** Earlier versions overwrote the whole register when `commandAddress` repeated `address`.
+  This configuration now preserves the other bits and requires a readable register.
 - At a different destination, omitting `commandBit` writes the whole value without reading the destination.
   Multi-register values must use identical or disjoint ranges within one table.
 - `dataType`, `swap`, `scale`, `offset`, `step`, limits and `options` apply to both state and command.

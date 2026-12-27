@@ -24,7 +24,6 @@ import org.openhab.core.library.types.OnOffType;
 /**
  * Command routing through native YAML, linked Items and the Modbus transport.
  *
- * @author Robert Danzmayr - Initial contribution
  * @author Sami Salonen - Integration tests
  */
 @NonNullByDefault
