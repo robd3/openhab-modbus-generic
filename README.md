@@ -233,10 +233,10 @@ If it answers, only some blocks fail and the Thing stays `ONLINE` with a descrip
 Blocks that never answered do not count once another block has answered, because some devices stay silent for registers they do not have.
 The first answer brings the Thing back `ONLINE`, and blocks that were not read in between are read at once.
 
-Every read is tried `maxTries` times, and each try waits for the timeout of the bridge.
-Devices on the same bridge share the connection, so devices that do not answer also delay the others, for example when a whole RS485 bus has no power.
-With `maxTries=1`, `OFFLINE` is detected faster in this case.
-A single lost answer then counts as a failed read, but a channel only becomes UNDEF after 3 failed reads in a row.
+All Things on one bridge share the bus, and requests run one after another.
+When the whole bus is down, every request waits for the timeout `maxTries` times, so the Things slow each other down and take longer to go `OFFLINE`.
+Blocks of registers a device does not answer have the same effect while the bus works.
+With `maxTries=1` the Things notice a dead bus about twice as fast; use it when the bus is reliable.
 Set `writeMaxTries=3` as well, otherwise commands are sent only once too.
 
 ## Full Example
