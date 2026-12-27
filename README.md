@@ -17,6 +17,8 @@ Highlights:
 The `poller` and `data` Things of the Modbus Binding remain the better choice for single registers that need transformations or a custom read/write layout.
 This binding is meant for devices with many registers, where one `poller` and one `data` Thing per value would be hard to maintain.
 
+See [Compare a legacy poller with a Generic Thing](docs/legacy-poller.md) for a read-only example with byte and word ordering.
+
 ## Supported Things
 
 | Thing type | Description                                                           |

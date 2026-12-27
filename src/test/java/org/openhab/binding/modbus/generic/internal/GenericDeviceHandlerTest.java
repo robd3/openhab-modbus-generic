@@ -260,6 +260,24 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void readsFirmwareBytesAndLowWordFirstCounterInOneRequest() {
+        RecordingHandler h = start(Map.of("scanInterval", 5, "addressing", 0),
+                channel("minor", "number", Map.of("address", 100, "dataType", "uint8")),
+                channel("major", "number", Map.of("address", 100, "dataType", "uint8", "swap", "byte")),
+                channel("pulses", "number", Map.of("address", 101, "dataType", "uint32", "swap", "word")));
+        assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, poll.request().getFunctionCode());
+        assertEquals(100, poll.request().getReference());
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 0x1234, 2, 1));
+        verifyPosted("major", 18, 1);
+        verifyPosted("minor", 52, 1);
+        verifyPosted("pulses", 65538, 1);
+        assertTrue(h.writes.isEmpty());
+    }
+
+    @Test
     void invalidChannelIsReportedAndOthersArePolled() {
         RecordingHandler h = start(Map.of(), channel("good", "number", Map.of("address", 1)),
                 channel("bad", "number", Map.of("dataType", "int16")));
