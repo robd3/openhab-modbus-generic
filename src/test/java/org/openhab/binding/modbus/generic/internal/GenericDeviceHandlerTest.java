@@ -113,6 +113,7 @@ class GenericDeviceHandlerTest {
 
     /** Handler that records the Modbus requests instead of sending them to a bridge. */
     static class RecordingHandler extends GenericDeviceHandler {
+        final Map<Integer, Long> periods = new ConcurrentHashMap<>();
         final List<Poll> polls = new CopyOnWriteArrayList<>();
         final List<Poll> unregistered = new CopyOnWriteArrayList<>();
         final List<Poll> oneTimePolls = new CopyOnWriteArrayList<>();
@@ -132,6 +133,7 @@ class GenericDeviceHandlerTest {
         public PollTask registerRegularPoll(ModbusReadRequestBlueprint request, long pollPeriodMillis,
                 long initialDelayMillis, ModbusReadCallback resultCallback,
                 ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
+            periods.put(request.getReference(), pollPeriodMillis);
             assertTrue(initialDelayMillis > 0, "core can drop a poll that starts at once");
             Poll poll = new Poll(request, resultCallback, failureCallback);
             polls.add(poll);
@@ -240,6 +242,20 @@ class GenericDeviceHandlerTest {
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "temp")),
                 eq(new QuantityType<>(new BigDecimal("-1"), SIUnits.CELSIUS)));
         assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+    }
+
+    @Test
+    void registersFractionalSecondsAsMilliseconds() {
+        RecordingHandler h = start(Map.of("scanInterval", new BigDecimal("0.125")),
+                channel("normal", "number", Map.of("address", 1)),
+                channel("fast", "number", Map.of("address", 2, "scanInterval", new BigDecimal("0.010"))),
+                channel("tooFast", "number", Map.of("address", 3, "scanInterval", new BigDecimal("0.009"))),
+                channel("fraction", "number", Map.of("address", 4, "scanInterval", new BigDecimal("0.0109"))));
+        assertEquals(3, h.polls.size());
+        assertEquals(125L, h.periods.get(1));
+        assertEquals(10L, h.periods.get(2));
+        assertEquals(10L, h.periods.get(4));
+        assertFalse(h.periods.containsKey(3));
     }
 
     @Test
