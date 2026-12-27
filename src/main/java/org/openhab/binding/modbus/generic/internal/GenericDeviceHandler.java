@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
@@ -226,9 +225,7 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     private void applyItemTypes() {
         declarationErrors.clear();
         List<Channel> channels = new ArrayList<>();
-        Set<String> oldNames = new TreeSet<>();
-        for (Channel declared : thing.getChannels()) {
-            Channel channel = withNewNames(declared, oldNames);
+        for (Channel channel : thing.getChannels()) {
             try {
                 channels.add(withItemType(channel.getChannelTypeUID() == null ? withChannelType(channel) : channel));
             } catch (IllegalArgumentException e) {
@@ -236,49 +233,9 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
                 channels.add(channel);
             }
         }
-        if (!oldNames.isEmpty()) {
-            logger.warn("{}: replaced the old names {} with the new ones; a Thing from a file needs the new names "
-                    + "in the file, otherwise they are replaced again at each start", thing.getUID(), oldNames);
-        }
         if (!channels.equals(thing.getChannels())) {
             updateThing(editThing().withChannels(channels).build());
         }
-    }
-
-    /**
-     * Converts the names used up to 5.3.0-beta4: channel types {@code generic-number} etc. become {@code number} etc.,
-     * and the parameters in {@link GenericBindingConstants#RENAMED_PARAMETERS} get their new names. The converted
-     * Thing is stored for Things from the UI; Things from files are converted again at each start.
-     */
-    static Channel withNewNames(Channel channel, Set<String> oldNames) {
-        ChannelTypeUID type = channel.getChannelTypeUID();
-        boolean oldType = type != null && BINDING_ID.equals(type.getBindingId())
-                && type.getId().startsWith(LEGACY_CHANNEL_TYPE_PREFIX);
-        Configuration parameters = channel.getConfiguration();
-        boolean oldParameters = RENAMED_PARAMETERS.keySet().stream().anyMatch(parameters::containsKey);
-        if (!oldType && !oldParameters) {
-            return channel;
-        }
-        ChannelBuilder builder = ChannelBuilder.create(channel);
-        if (type != null && oldType) {
-            oldNames.add(type.getId());
-            builder.withType(
-                    new ChannelTypeUID(BINDING_ID, type.getId().substring(LEGACY_CHANNEL_TYPE_PREFIX.length())));
-        }
-        if (oldParameters) {
-            Configuration renamed = new Configuration(parameters);
-            RENAMED_PARAMETERS.forEach((oldName, newName) -> {
-                Object value = renamed.remove(oldName);
-                if (value != null) {
-                    oldNames.add(oldName);
-                    if (!renamed.containsKey(newName)) {
-                        renamed.put(newName, value);
-                    }
-                }
-            });
-            builder.withConfiguration(renamed);
-        }
-        return builder.build();
     }
 
     /**

@@ -752,34 +752,6 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
-    void oldNamesAreReplaced() {
-        Channel old = ChannelBuilder.create(new ChannelUID(THING_UID, "power"), "Number")
-                .withType(new ChannelTypeUID("modbus", "generic-number")).withConfiguration(new Configuration(Map
-                        .of("address", 1, "unitOfMeasurement", "W", "minValue", 0, "maxValue", 100, "write", "always")))
-                .build();
-        Channel both = ChannelBuilder.create(new ChannelUID(THING_UID, "both"), "Number")
-                .withType(new ChannelTypeUID("modbus", "number"))
-                .withConfiguration(new Configuration(Map.of("address", 2, "unit", "kW", "unitOfMeasurement", "W")))
-                .build();
-        Channel counter = ChannelBuilder.create(new ChannelUID(THING_UID, "reads"), "Number")
-                .withType(new ChannelTypeUID("modbus", "generic-counter")).build();
-        RecordingHandler h = start(Map.of(), old, both, counter);
-        assertEquals("modbus:number", channelType(h, "power"));
-        assertEquals("modbus:counter", channelType(h, "reads"));
-        assertEquals("Number:Power", acceptedItemType(h, "power"));
-        Configuration power = Objects.requireNonNull(h.getThing().getChannel("power")).getConfiguration();
-        assertEquals("W", power.get("unit"));
-        assertEquals(new BigDecimal("100"), power.get("max"));
-        assertFalse(power.containsKey("unitOfMeasurement"));
-        assertFalse(power.containsKey("minValue"));
-        Configuration kept = Objects.requireNonNull(h.getThing().getChannel("both")).getConfiguration();
-        assertEquals("kW", kept.get("unit"));
-        assertFalse(kept.containsKey("unitOfMeasurement"));
-        command(h, "power", "150");
-        assertTrue(h.writes.isEmpty(), "150 is above max");
-    }
-
-    @Test
     void ownValuesForOnAndOff() {
         RecordingHandler h = start(Map.of(),
                 channel("order", "switch",
