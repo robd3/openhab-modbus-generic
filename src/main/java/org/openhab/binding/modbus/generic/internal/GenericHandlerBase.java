@@ -169,9 +169,14 @@ abstract class GenericHandlerBase extends BaseModbusThingHandler {
         }
     }
 
-    /** Refers to a translated text with one argument. */
+    /**
+     * Refers to a translated text with one argument. Core removes brackets and quotes from the arguments and splits
+     * them at every comma, without any escaping, so these characters are replaced here.
+     */
     static String text(String key, @Nullable String argument) {
-        return "@text/" + key + " [\"" + String.valueOf(argument).replace('"', '\'') + "\"]";
+        String safe = String.valueOf(argument).replace('"', '\'').replace('[', '(').replace(']', ')')
+                .replaceAll("\\s*,\\s*", "/");
+        return "@text/" + key + " [\"" + safe + "\"]";
     }
 
     static boolean isStatistics(Channel channel) {
