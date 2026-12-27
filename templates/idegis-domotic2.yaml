@@ -23,133 +23,133 @@ things:
     channels:
       # Link it to an item: the Thing status then warns if the device is not made by Idegis.
       manufacturer:
-        type: generic-number
+        type: number
         label: "Manufacturer id"
         config: { inputType: "holding", address: 3, dataType: "uint16", scanInterval: 3600, expect: "178" }
       alarm:
-        type: generic-switch
+        type: switch
         label: "Alarm"
         config: { inputType: "input", address: 32, dataType: "uint16", bit: 0 }
       treatment-halted:
-        type: generic-switch
+        type: switch
         label: "Treatment halted"
         config: { inputType: "input", address: 32, dataType: "uint16", bit: 2 }
       flow-alarm:
-        type: generic-switch
+        type: switch
         label: "Flow alarm"
         config: { inputType: "input", address: 36, dataType: "uint16", bit: 0 }
       check-cell:
-        type: generic-switch
+        type: switch
         label: "Check cell"
         config: { inputType: "input", address: 37, dataType: "uint16", bit: 0 }
       low-conductivity:
-        type: generic-switch
+        type: switch
         label: "Low conductivity"
         config: { inputType: "input", address: 37, dataType: "uint16", bit: 1 }
       high-conductivity:
-        type: generic-switch
+        type: switch
         label: "High conductivity"
         config: { inputType: "input", address: 37, dataType: "uint16", bit: 2 }
       ph-low-alarm:
-        type: generic-switch
+        type: switch
         label: "pH too low"
         config: { inputType: "input", address: 38, dataType: "uint16", bit: 0 }
       ph-high-alarm:
-        type: generic-switch
+        type: switch
         label: "pH too high"
         config: { inputType: "input", address: 38, dataType: "uint16", bit: 1 }
       ph-pump-stop:
-        type: generic-switch
+        type: switch
         label: "pH pump stopped"
         config: { inputType: "input", address: 38, dataType: "uint16", bit: 6 }
       ph-blown-fuse:
-        type: generic-switch
+        type: switch
         label: "pH pump fuse blown"
         config: { inputType: "input", address: 38, dataType: "uint16", bit: 7 }
       electrolysis-running:
-        type: generic-switch
+        type: switch
         label: "Electrolysis running"
         config: { inputType: "input", address: 64, dataType: "uint16", bit: 0 }
       active-setpoint:
-        type: generic-number
+        type: number
         label: "Active production setpoint"
-        config: { inputType: "input", address: 65, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "input", address: 65, dataType: "uint16", unit: "%" }
       production:
-        type: generic-number
+        type: number
         label: "Production"
-        config: { inputType: "input", address: 66, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "input", address: 66, dataType: "uint16", unit: "%" }
       current:
-        type: generic-number
+        type: number
         label: "Electrode current"
-        config: { inputType: "input", address: 67, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 67, dataType: "uint16", scale: 0.01, unit: "A" }
       voltage:
-        type: generic-number
+        type: number
         label: "Electrode voltage"
-        config: { inputType: "input", address: 68, dataType: "uint16", scale: 0.01, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 68, dataType: "uint16", scale: 0.01, unit: "V" }
       chlorine-today:
-        type: generic-number
+        type: number
         label: "Chlorine today"
-        config: { inputType: "input", address: 70, dataType: "uint16", unitOfMeasurement: "g" }
+        config: { inputType: "input", address: 70, dataType: "uint16", unit: "g" }
       runtime-today:
-        type: generic-number
+        type: number
         label: "Runtime today"
-        config: { inputType: "input", address: 71, dataType: "uint16", unitOfMeasurement: "min" }
+        config: { inputType: "input", address: 71, dataType: "uint16", unit: "min" }
       total-hours:
-        type: generic-number
+        type: number
         label: "Operating hours"
-        config: { inputType: "input", address: 72, dataType: "uint32", swap: "word", unitOfMeasurement: "h" }
+        config: { inputType: "input", address: 72, dataType: "uint32", swap: "word", unit: "h" }
       partial-hours:
-        type: generic-number
+        type: number
         label: "Operating hours since reset"
-        config: { inputType: "input", address: 74, dataType: "uint32", swap: "word", unitOfMeasurement: "h" }
+        config: { inputType: "input", address: 74, dataType: "uint32", swap: "word", unit: "h" }
       ph-status:
-        type: generic-number
+        type: number
         label: "pH measurement status"
         description: "0 = valid"
         config: { inputType: "input", address: 80, dataType: "uint16", bit: 0, bitLength: 3 }
       ph:
-        type: generic-number
+        type: number
         label: "pH"
         config: { inputType: "input", address: 81, dataType: "uint16", scale: 0.01 }
       ph-dosing:
-        type: generic-switch
+        type: switch
         label: "pH dosing"
         config: { inputType: "input", address: 86, dataType: "uint16", bit: 0 }
       temperature:
-        type: generic-number
+        type: number
         label: "Water temperature"
-        config: { inputType: "input", address: 177, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+        config: { inputType: "input", address: 177, dataType: "int16", scale: 0.1, unit: "°C" }
       salt-status:
-        type: generic-number
+        type: number
         label: "Salt measurement status"
         description: "0 = valid"
         config: { inputType: "input", address: 192, dataType: "uint16", bit: 0, bitLength: 3 }
       salt:
-        type: generic-number
+        type: number
         label: "Salt concentration"
-        config: { inputType: "input", address: 193, dataType: "uint16", scale: 0.01, unitOfMeasurement: "kg/m³" }
+        config: { inputType: "input", address: 193, dataType: "uint16", scale: 0.01, unit: "kg/m³" }
       output1-state:
-        type: generic-switch
+        type: switch
         label: "Output 1 relay"
         config: { inputType: "input", address: 272, dataType: "uint16", bit: 0 }
       setpoint:
-        type: generic-number
+        type: number
         label: "Production setpoint"
-        config: { inputType: "holding", address: 65, dataType: "uint16", unitOfMeasurement: "%", minValue: 0, maxValue: 100, step: 1, write: "on-change", verify: true, scanInterval: 300 }
+        config: { inputType: "holding", address: 65, dataType: "uint16", unit: "%", min: 0, max: 100, step: 1, write: "on-change", verify: true, scanInterval: 300 }
       ph-setpoint:
-        type: generic-number
+        type: number
         label: "pH setpoint"
-        config: { inputType: "holding", address: 87, dataType: "uint16", scale: 0.01, minValue: 7.0, maxValue: 7.8, step: 0.01, write: "on-change", verify: true, scanInterval: 300 }
+        config: { inputType: "holding", address: 87, dataType: "uint16", scale: 0.01, min: 7.0, max: 7.8, step: 0.01, write: "on-change", verify: true, scanInterval: 300 }
       output1-mode:
-        type: generic-number
+        type: number
         label: "Output 1 mode"
         description: "Automatic follows the weekly program of the controller"
         config: { inputType: "holding", address: 272, dataType: "uint16", bit: 14, bitLength: 2, options: "0=Off,1=On,2=Automatic", write: "on-change", verify: true }
       clock-hour:
-        type: generic-number
+        type: number
         label: "Clock hour"
         config: { inputType: "holding", address: 241, dataType: "uint16", bit: 0, bitLength: 8 }
       clock-minute:
-        type: generic-number
+        type: number
         label: "Clock minute"
         config: { inputType: "holding", address: 242, dataType: "uint16", bit: 8, bitLength: 8 }

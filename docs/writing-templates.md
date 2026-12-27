@@ -43,10 +43,10 @@ For each register:
 | Factor 10 or "0.1 °C"                 | `scale: 0.1`; writing uses the inverse automatically                     |
 | "Value 0x8000 if not available"       | `nanValue: "0x8000"`, several values separated by commas                 |
 | Counter split into kWh and MWh (or similar) | `dataType: uint32`, `registerFactor: 1000`, `swap: word` if the lower part comes first |
-| Bit-coded status                      | One `generic-contact` or `generic-switch` per bit with `bit`              |
+| Bit-coded status                      | One `contact` or `switch` per bit with `bit`              |
 | Coded values (1 = Standby, 3 = Comfort) | `options: "1=Standby,3=Comfort"`                                       |
-| Min / max / step for set values       | `minValue`, `maxValue`, `step`                                           |
-| Unit                                  | `unitOfMeasurement`                                                      |
+| Min / max / step for set values       | `min`, `max`, `step`                                           |
+| Unit                                  | `unit`                                                      |
 
 - Channel ids are `kebab-case` English names, labels are short English titles, `description` explains anything unusual.
 - Keep the order of the data sheet; group by function with blank comment lines if it helps.
@@ -54,7 +54,7 @@ For each register:
 ## Safety
 
 - Make a register writable only if users need it. Registers that reset, restart, delete settings or acknowledge faults stay read-only or are left out.
-- Give every writable set value `minValue` and `maxValue` from the data sheet, and `step` if the device only accepts steps.
+- Give every writable set value `min` and `max` from the data sheet, and `step` if the device only accepts steps.
 - Use `write: on-change` for values that the device stores in flash memory, to avoid needless writes.
 
 ## Fitting Check

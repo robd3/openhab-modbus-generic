@@ -151,7 +151,7 @@
 			<label>NaN Value</label>
 			<description>Raw values that mean "no value", separated by commas, e.g. 0x8000 or 0x8000,0x9000. Reported as UNDEF.</description>
 		</parameter>
-		<parameter name="unitOfMeasurement" type="text">
+		<parameter name="unit" type="text">
 			<label>Unit</label>
 			<description>Unit of the scaled value, e.g. W, kWh, °C or %.</description>
 		</parameter>
@@ -224,13 +224,13 @@
 			<description>Show it in the Thing status if the device has no value for this channel.</description>
 			<default>false</default>
 		</parameter>
-		<parameter name="minValue" type="decimal">
+		<parameter name="min" type="decimal">
 			<advanced>true</advanced>
 			<label>Lowest Value to Write</label>
 			<description>A command below this value is not written. After scale and offset, in the unit of the channel. Empty
 				means no limit.</description>
 		</parameter>
-		<parameter name="maxValue" type="decimal">
+		<parameter name="max" type="decimal">
 			<advanced>true</advanced>
 			<label>Highest Value to Write</label>
 			<description>A command above this value is not written. After scale and offset, in the unit of the channel. Empty

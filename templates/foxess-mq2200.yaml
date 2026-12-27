@@ -17,178 +17,178 @@ things:
       adaptive: true
     channels:
       battery-temperature:
-        type: generic-number
+        type: number
         label: "Battery temperature"
-        config: { inputType: "holding", address: 37617, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+        config: { inputType: "holding", address: 37617, dataType: "int16", scale: 0.1, unit: "°C" }
       meter-connected:
-        type: generic-contact
+        type: contact
         label: "Meter connected"
         config: { inputType: "holding", address: 38801, dataType: "uint16" }
       status:
-        type: generic-number
+        type: number
         label: "Status (bit 0 standby, bit 2 operation, bit 6 fault)"
         config: { inputType: "holding", address: 39063, dataType: "uint16" }
       alarm1:
-        type: generic-number
+        type: number
         label: "Alarm word 1"
         config: { inputType: "holding", address: 39067, dataType: "uint16" }
       alarm2:
-        type: generic-number
+        type: number
         label: "Alarm word 2"
         config: { inputType: "holding", address: 39068, dataType: "uint16" }
       alarm3:
-        type: generic-number
+        type: number
         label: "Alarm word 3"
         config: { inputType: "holding", address: 39069, dataType: "uint16" }
       mppt1-voltage:
-        type: generic-number
+        type: number
         label: "Mppt1 voltage"
-        config: { inputType: "holding", address: 39070, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39070, dataType: "uint16", scale: 0.1, unit: "V" }
       mppt1-current:
-        type: generic-number
+        type: number
         label: "Mppt1 current"
-        config: { inputType: "holding", address: 39071, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 39071, dataType: "uint16", scale: 0.01, unit: "A" }
       mppt2-voltage:
-        type: generic-number
+        type: number
         label: "Mppt2 voltage"
-        config: { inputType: "holding", address: 39072, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39072, dataType: "uint16", scale: 0.1, unit: "V" }
       mppt2-current:
-        type: generic-number
+        type: number
         label: "Mppt2 current"
-        config: { inputType: "holding", address: 39073, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 39073, dataType: "uint16", scale: 0.01, unit: "A" }
       mppt3-voltage:
-        type: generic-number
+        type: number
         label: "Mppt3 voltage"
-        config: { inputType: "holding", address: 39074, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39074, dataType: "uint16", scale: 0.1, unit: "V" }
       mppt3-current:
-        type: generic-number
+        type: number
         label: "Mppt3 current"
-        config: { inputType: "holding", address: 39075, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 39075, dataType: "uint16", scale: 0.01, unit: "A" }
       mppt4-voltage:
-        type: generic-number
+        type: number
         label: "Mppt4 voltage"
-        config: { inputType: "holding", address: 39076, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39076, dataType: "uint16", scale: 0.1, unit: "V" }
       mppt4-current:
-        type: generic-number
+        type: number
         label: "Mppt4 current"
-        config: { inputType: "holding", address: 39077, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 39077, dataType: "uint16", scale: 0.01, unit: "A" }
       pv-power:
-        type: generic-number
+        type: number
         label: "PV power"
-        config: { inputType: "holding", address: 39118, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39118, dataType: "int32", unit: "W" }
       grid-frequency:
-        type: generic-number
+        type: number
         label: "Grid frequency"
-        config: { inputType: "holding", address: 39139, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+        config: { inputType: "holding", address: 39139, dataType: "uint16", scale: 0.01, unit: "Hz" }
       phase-a-voltage:
-        type: generic-number
+        type: number
         label: "Phase a voltage"
-        config: { inputType: "holding", address: 39123, dataType: "int16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39123, dataType: "int16", scale: 0.1, unit: "V" }
       phase-b-voltage:
-        type: generic-number
+        type: number
         label: "Phase b voltage"
-        config: { inputType: "holding", address: 39124, dataType: "int16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39124, dataType: "int16", scale: 0.1, unit: "V" }
       phase-c-voltage:
-        type: generic-number
+        type: number
         label: "Phase c voltage"
-        config: { inputType: "holding", address: 39125, dataType: "int16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39125, dataType: "int16", scale: 0.1, unit: "V" }
       inverter-power:
-        type: generic-number
+        type: number
         label: "Inverter power"
-        config: { inputType: "holding", address: 39134, dataType: "int32", unitOfMeasurement: "W", nanValue: "-30000" }
+        config: { inputType: "holding", address: 39134, dataType: "int32", unit: "W", nanValue: "-30000" }
       internal-temperature:
-        type: generic-number
+        type: number
         label: "Internal temperature"
-        config: { inputType: "holding", address: 39141, dataType: "int16", scale: 0.1, unitOfMeasurement: "°C" }
+        config: { inputType: "holding", address: 39141, dataType: "int16", scale: 0.1, unit: "°C" }
       total-pv-generation:
-        type: generic-number
+        type: number
         label: "Total PV generation"
-        config: { inputType: "holding", address: 39149, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "holding", address: 39149, dataType: "uint32", scale: 0.01, unit: "kWh", scanInterval: 60 }
       daily-pv-generation:
-        type: generic-number
+        type: number
         label: "Daily PV generation"
-        config: { inputType: "holding", address: 39151, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh" }
+        config: { inputType: "holding", address: 39151, dataType: "uint32", scale: 0.01, unit: "kWh" }
       home-import-power:
-        type: generic-number
+        type: number
         label: "Home import power"
-        config: { inputType: "holding", address: 39162, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39162, dataType: "int32", unit: "W" }
       grid-export-power:
-        type: generic-number
+        type: number
         label: "Grid export power"
-        config: { inputType: "holding", address: 39168, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39168, dataType: "int32", unit: "W" }
       eps-export-power:
-        type: generic-number
+        type: number
         label: "EPS export power"
-        config: { inputType: "holding", address: 39216, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39216, dataType: "int32", unit: "W" }
       battery-voltage:
-        type: generic-number
+        type: number
         label: "Battery voltage"
-        config: { inputType: "holding", address: 39227, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 39227, dataType: "uint16", scale: 0.1, unit: "V" }
       battery-current:
-        type: generic-number
+        type: number
         label: "Battery current"
-        config: { inputType: "holding", address: 39228, dataType: "int32", scale: 0.001, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 39228, dataType: "int32", scale: 0.001, unit: "A" }
       battery-charging-power:
-        type: generic-number
+        type: number
         label: "Battery charging power"
-        config: { inputType: "holding", address: 39237, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39237, dataType: "int32", unit: "W" }
       mppt1-power:
-        type: generic-number
+        type: number
         label: "Mppt1 power"
-        config: { inputType: "holding", address: 39279, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39279, dataType: "int32", unit: "W" }
       mppt2-power:
-        type: generic-number
+        type: number
         label: "Mppt2 power"
-        config: { inputType: "holding", address: 39281, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39281, dataType: "int32", unit: "W" }
       mppt3-power:
-        type: generic-number
+        type: number
         label: "Mppt3 power"
-        config: { inputType: "holding", address: 39283, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39283, dataType: "int32", unit: "W" }
       mppt4-power:
-        type: generic-number
+        type: number
         label: "Mppt4 power"
-        config: { inputType: "holding", address: 39285, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 39285, dataType: "int32", unit: "W" }
       battery-level:
-        type: generic-number
+        type: number
         label: "Battery level"
-        config: { inputType: "holding", address: 39424, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 39424, dataType: "uint16", unit: "%" }
       battery-minimum-soc:
-        type: generic-number
+        type: number
         label: "Battery minimum SOC"
-        config: { inputType: "holding", address: 46609, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 60 }
+        config: { inputType: "holding", address: 46609, dataType: "uint16", unit: "%", scanInterval: 60 }
       battery-maximum-soc:
-        type: generic-number
+        type: number
         label: "Battery maximum SOC"
-        config: { inputType: "holding", address: 46610, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 60 }
+        config: { inputType: "holding", address: 46610, dataType: "uint16", unit: "%", scanInterval: 60 }
       battery-minimum-soc-on-grid:
-        type: generic-number
+        type: number
         label: "Battery minimum SOC on grid"
-        config: { inputType: "holding", address: 46611, dataType: "uint16", unitOfMeasurement: "%", scanInterval: 60 }
+        config: { inputType: "holding", address: 46611, dataType: "uint16", unit: "%", scanInterval: 60 }
       eps-output:
-        type: generic-number
+        type: number
         label: "EPS output (0 off, 2 on)"
         config: { inputType: "holding", address: 46613, dataType: "uint16", options: "0=Off,2=On" }
       status-standby:
-        type: generic-contact
+        type: contact
         label: "Status standby"
         config: { inputType: "holding", address: 39063, dataType: "uint16", bit: 0 }
       status-operation:
-        type: generic-contact
+        type: contact
         label: "Status operation"
         config: { inputType: "holding", address: 39063, dataType: "uint16", bit: 2 }
       status-fault:
-        type: generic-contact
+        type: contact
         label: "Status fault"
         config: { inputType: "holding", address: 39063, dataType: "uint16", bit: 6 }
       model:
-        type: generic-string
+        type: string
         label: "Model"
         config: { inputType: "holding", address: 30000, dataType: "string", count: 8, scanInterval: 3600 }
       serial-number:
-        type: generic-string
+        type: string
         label: "Serial number"
         config: { inputType: "holding", address: 30008, dataType: "string", count: 8, scanInterval: 3600 }
       rated-power:
-        type: generic-number
+        type: number
         label: "Rated power"
-        config: { inputType: "holding", address: 39053, dataType: "uint32", unitOfMeasurement: "W", scanInterval: 3600 }
+        config: { inputType: "holding", address: 39053, dataType: "uint32", unit: "W", scanInterval: 3600 }

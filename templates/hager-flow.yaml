@@ -18,189 +18,189 @@ things:
       maxBlockRegisters: 125
     channels:
       max-current-phase:
-        type: generic-number
+        type: number
         label: "Max Current Phase"
-        config: { inputType: "holding", address: 272, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 272, dataType: "uint16", unit: "A" }
       max-current-phase-derated:
-        type: generic-number
+        type: number
         label: "Max Current Phase Derated (80%)"
-        config: { inputType: "holding", address: 273, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 273, dataType: "uint16", unit: "A" }
       max-power-phase:
-        type: generic-number
+        type: number
         label: "Max Power Phase"
-        config: { inputType: "holding", address: 274, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 274, dataType: "uint32", unit: "W" }
       max-power-phase-derated:
-        type: generic-number
+        type: number
         label: "Max Power Phase Derated (80%)"
-        config: { inputType: "holding", address: 276, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 276, dataType: "uint32", unit: "W" }
       max-power:
-        type: generic-number
+        type: number
         label: "Max Power"
-        config: { inputType: "holding", address: 278, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 278, dataType: "uint32", unit: "W" }
       max-power-derated:
-        type: generic-number
+        type: number
         label: "Max Power Derated (80%)"
-        config: { inputType: "holding", address: 280, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 280, dataType: "uint32", unit: "W" }
       evcs-count:
-        type: generic-number
+        type: number
         label: "EVCS Number"
         config: { inputType: "holding", address: 306, dataType: "uint16" }
       evcs-list-evcs-1:
-        type: generic-contact
+        type: contact
         label: "EVCS 1"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 0 }
       evcs-list-evcs-2:
-        type: generic-contact
+        type: contact
         label: "EVCS 2"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 1 }
       evcs-list-evcs-3:
-        type: generic-contact
+        type: contact
         label: "EVCS 3"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 2 }
       evcs-list-evcs-4:
-        type: generic-contact
+        type: contact
         label: "EVCS 4"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 3 }
       evcs-list-evcs-5:
-        type: generic-contact
+        type: contact
         label: "EVCS 5"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 4 }
       evcs-list-evcs-6:
-        type: generic-contact
+        type: contact
         label: "EVCS 6"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 5 }
       evcs-list-evcs-7:
-        type: generic-contact
+        type: contact
         label: "EVCS 7"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 6 }
       evcs-list-evcs-8:
-        type: generic-contact
+        type: contact
         label: "EVCS 8"
         config: { inputType: "holding", address: 307, dataType: "uint16", bit: 7 }
       phase-number:
-        type: generic-number
+        type: number
         label: "Phase Number"
         config: { inputType: "holding", address: 512, dataType: "uint16" }
       sun-power-priority-battery-first:
-        type: generic-contact
+        type: contact
         label: "Battery First"
         config: { inputType: "holding", address: 513, dataType: "uint16", bit: 0 }
       sun-power-priority-allow-battery-discharge-into-car:
-        type: generic-contact
+        type: contact
         label: "Battery to Car"
         config: { inputType: "holding", address: 513, dataType: "uint16", bit: 1 }
       blackout-active:
-        type: generic-number
+        type: number
         label: "Blackout Active"
         config: { inputType: "holding", address: 514, dataType: "uint16", options: "0=Not possible,1=Active,2=Not active,3=Not available,4=Switching to island mode" }
       sgready-brain-disable:
-        type: generic-number
+        type: number
         label: "SGReady Brain disable"
         config: { inputType: "holding", address: 515, dataType: "uint16", options: "0=SGReady Brain enabled,1=SGReady Brain disabled" }
       sgready-power:
-        type: generic-number
+        type: number
         label: "SGReady Power"
-        config: { inputType: "holding", address: 516, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 516, dataType: "uint32", unit: "W" }
       slaveid-type:
-        type: generic-number
+        type: number
         label: "SlaveID type"
         config: { inputType: "holding", address: 4096, dataType: "uint16" }
       slave-id-index-by-type:
-        type: generic-number
+        type: number
         label: "Slave ID index by type"
         config: { inputType: "holding", address: 4097, dataType: "uint16" }
       root-main-current-sum:
-        type: generic-number
+        type: number
         label: "Root/Main Current (ΣL)"
-        config: { inputType: "holding", address: 4098, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4098, dataType: "uint16", unit: "A" }
       root-main-current-l1:
-        type: generic-number
+        type: number
         label: "Root/Main Current (L1)"
-        config: { inputType: "holding", address: 4099, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4099, dataType: "uint16", unit: "A" }
       root-main-current-l2:
-        type: generic-number
+        type: number
         label: "Root/Main Current (L2)"
-        config: { inputType: "holding", address: 4100, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4100, dataType: "uint16", unit: "A" }
       root-main-current-l3:
-        type: generic-number
+        type: number
         label: "Root/Main Current (L3)"
-        config: { inputType: "holding", address: 4101, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4101, dataType: "uint16", unit: "A" }
       root-main-power-sum:
-        type: generic-number
+        type: number
         label: "Root/Main Power (ΣL)"
-        config: { inputType: "holding", address: 4102, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4102, dataType: "int32", unit: "W" }
       root-main-power-l1:
-        type: generic-number
+        type: number
         label: "Root/Main Power (L1)"
-        config: { inputType: "holding", address: 4104, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4104, dataType: "int32", unit: "W" }
       root-main-power-l2:
-        type: generic-number
+        type: number
         label: "Root/Main Power (L2)"
-        config: { inputType: "holding", address: 4106, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4106, dataType: "int32", unit: "W" }
       root-main-power-l3:
-        type: generic-number
+        type: number
         label: "Root/Main Power (L3)"
-        config: { inputType: "holding", address: 4108, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4108, dataType: "int32", unit: "W" }
       all-evcs-current-sum:
-        type: generic-number
+        type: number
         label: "All EVCS Current (ΣL)"
-        config: { inputType: "holding", address: 4110, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4110, dataType: "uint16", unit: "A" }
       all-evcs-power-sum:
-        type: generic-number
+        type: number
         label: "All EVCS Power (ΣL)"
-        config: { inputType: "holding", address: 4114, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4114, dataType: "uint32", unit: "W" }
       all-pv-current-sum:
-        type: generic-number
+        type: number
         label: "All PV Current (ΣL)"
-        config: { inputType: "holding", address: 4122, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4122, dataType: "uint16", unit: "A" }
       all-pv-power-sum:
-        type: generic-number
+        type: number
         label: "All PV Power (ΣL)"
-        config: { inputType: "holding", address: 4126, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4126, dataType: "uint32", unit: "W" }
       all-battery-current-sum:
-        type: generic-number
+        type: number
         label: "All Battery Current (ΣL)"
-        config: { inputType: "holding", address: 4133, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4133, dataType: "uint16", unit: "A" }
       all-battery-power-sum:
-        type: generic-number
+        type: number
         label: "All Battery Power (ΣL)"
-        config: { inputType: "holding", address: 4138, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4138, dataType: "int32", unit: "W" }
       battery-state-of-charge:
-        type: generic-number
+        type: number
         label: "Battery State of Charge"
-        config: { inputType: "holding", address: 4146, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 4146, dataType: "uint16", unit: "%" }
       all-house-consumption-current-sum:
-        type: generic-number
+        type: number
         label: "All HouseConsumption Current (ΣL)"
-        config: { inputType: "holding", address: 4147, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4147, dataType: "uint16", unit: "A" }
       all-house-consumption-power-sum:
-        type: generic-number
+        type: number
         label: "All HouseConsumption Power (ΣL)"
-        config: { inputType: "holding", address: 4151, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4151, dataType: "int32", unit: "W" }
       autarky-last-hour:
-        type: generic-number
+        type: number
         label: "Autarky (last hour)"
-        config: { inputType: "holding", address: 4224, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 4224, dataType: "uint16", unit: "%" }
       self-consumption-last-hour:
-        type: generic-number
+        type: number
         label: "Self Consumption (last hour)"
-        config: { inputType: "holding", address: 4225, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 4225, dataType: "uint16", unit: "%" }
       margin-to-max-power-total:
-        type: generic-number
+        type: number
         label: "MarginToMaxPowerTotal"
-        config: { inputType: "holding", address: 4240, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4240, dataType: "int32", unit: "W" }
       margin-to-max-power-l1:
-        type: generic-number
+        type: number
         label: "MarginToMaxPowerL1"
-        config: { inputType: "holding", address: 4242, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4242, dataType: "int32", unit: "W" }
       margin-to-max-power-l2:
-        type: generic-number
+        type: number
         label: "MarginToMaxPowerL2"
-        config: { inputType: "holding", address: 4244, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4244, dataType: "int32", unit: "W" }
       margin-to-max-power-l3:
-        type: generic-number
+        type: number
         label: "MarginToMaxPowerL3"
-        config: { inputType: "holding", address: 4246, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4246, dataType: "int32", unit: "W" }
   modbus:generic:hager-evse:
     bridge: modbus:tcp:hager
     label: Hager Flow EVSE
@@ -212,201 +212,201 @@ things:
       maxBlockRegisters: 125
     channels:
       evcs-number:
-        type: generic-number
+        type: number
         label: "EVCS Number"
         config: { inputType: "holding", address: 4097, dataType: "uint16" }
       evcs-type:
-        type: generic-number
+        type: number
         label: "EVCS Type"
         config: { inputType: "holding", address: 4098, dataType: "uint16" }
       evcs-name:
-        type: generic-string
+        type: string
         label: "EVCS Name"
         config: { inputType: "holding", address: 4099, dataType: "string", count: 50, scanInterval: 3600 }
       evcs-state-normal-mode:
-        type: generic-contact
+        type: contact
         label: "Normal Mode"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 0 }
       evcs-state-default-mode:
-        type: generic-contact
+        type: contact
         label: "Default Mode"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 1 }
       evcs-state-sun-mode-active:
-        type: generic-contact
+        type: contact
         label: "Sun Mode"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 2 }
       evcs-state-temperature-derating-active:
-        type: generic-contact
+        type: contact
         label: "Temperature Derating"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 3 }
       evcs-state-schuko-active:
-        type: generic-contact
+        type: contact
         label: "Schuko Socket"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 4 }
       evcs-state-crc-wrong-meter-value-range:
-        type: generic-contact
+        type: contact
         label: "Meter Value Error"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 5 }
       evcs-state-limited-operation:
-        type: generic-contact
+        type: contact
         label: "Limited Operation"
         config: { inputType: "holding", address: 4608, dataType: "uint16", bit: 6 }
       evcs-energy-all:
-        type: generic-number
+        type: number
         label: "EVCS Energy All"
-        config: { inputType: "holding", address: 4609, dataType: "uint32", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4609, dataType: "uint32", unit: "Wh", scanInterval: 60 }
       evcs-solar-energy:
-        type: generic-number
+        type: number
         label: "EVCS Solar Energy"
-        config: { inputType: "holding", address: 4611, dataType: "uint32", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4611, dataType: "uint32", unit: "Wh", scanInterval: 60 }
       evcs-connection-state:
-        type: generic-number
+        type: number
         label: "EVCS Connection State"
         config: { inputType: "holding", address: 4613, dataType: "uint16", options: "0=EVCS disconnected,1=EVCS connected" }
       evcs-working-state:
-        type: generic-number
+        type: number
         label: "EVCS Working State"
         config: { inputType: "holding", address: 4614, dataType: "uint16" }
       evcs-service-state:
-        type: generic-number
+        type: number
         label: "EVCS Service State"
         config: { inputType: "holding", address: 4615, dataType: "uint16" }
       evcs-power-meter-connection-state:
-        type: generic-number
+        type: number
         label: "EVCS Power Meter Connection State"
         config: { inputType: "holding", address: 4616, dataType: "uint16", options: "0=power meter disconnected,1=power meter connected" }
       evcs-power-meter-working-state:
-        type: generic-number
+        type: number
         label: "EVCS Power Meter Working State"
         config: { inputType: "holding", address: 4617, dataType: "uint16" }
       evcs-power-meter-service-state:
-        type: generic-number
+        type: number
         label: "EVCS Power Meter Service State"
         config: { inputType: "holding", address: 4618, dataType: "uint16" }
       evcs-availability:
-        type: generic-number
+        type: number
         label: "EVCS Availability"
         config: { inputType: "holding", address: 4619, dataType: "uint16", options: "0=Unavailable (charge is forbidden),1=Available (charge might be authorized)" }
       evcs-station-enabled:
-        type: generic-number
+        type: number
         label: "EVCS Station Enabled"
         config: { inputType: "holding", address: 4620, dataType: "uint16", options: "0=Disabled,1=Enabled" }
       evcs-max-charging-power:
-        type: generic-number
+        type: number
         label: "EVCS Max Charging Power"
-        config: { inputType: "holding", address: 4621, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4621, dataType: "uint32", unit: "W" }
       evcs-max-charging-power-per-phase:
-        type: generic-number
+        type: number
         label: "EVCS Max Charging Power per Phase"
-        config: { inputType: "holding", address: 4623, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4623, dataType: "uint32", unit: "W" }
       evcs-max-charging-current:
-        type: generic-number
+        type: number
         label: "EVCS Max Charging Current"
-        config: { inputType: "holding", address: 4625, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4625, dataType: "uint16", unit: "A" }
       evcs-min-charging-power:
-        type: generic-number
+        type: number
         label: "EVCS Min Charging Power"
-        config: { inputType: "holding", address: 4626, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4626, dataType: "uint32", unit: "W" }
       evcs-min-charging-power-per-phase:
-        type: generic-number
+        type: number
         label: "EVCS Min Charging Power per Phase"
-        config: { inputType: "holding", address: 4628, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4628, dataType: "uint32", unit: "W" }
       evcs-min-charging-current:
-        type: generic-number
+        type: number
         label: "EVCS Min Charging Current"
-        config: { inputType: "holding", address: 4630, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 4630, dataType: "uint16", unit: "A" }
       evcs-boost-mode:
-        type: generic-switch
+        type: switch
         label: "EVCS Boost Mode"
         config: { inputType: "holding", address: 4631, dataType: "uint16", write: "on-change" }
       evcs-phase-management:
-        type: generic-number
+        type: number
         label: "EVCS Phase Management"
         config: { inputType: "holding", address: 4632, dataType: "uint16", options: "1=mono,3=tri,4=auto" }
       evcs-charge-strategy:
-        type: generic-number
+        type: number
         label: "EVCS Charge Strategy"
         config: { inputType: "holding", address: 4633, dataType: "uint16", options: "0=Boost (Immediate),1=Delayed,2=disabled" }
       evcs-state-session-sun-mode-active:
-        type: generic-contact
+        type: contact
         label: "Sun Mode"
         config: { inputType: "holding", address: 4864, dataType: "uint16", bit: 2 }
       evcs-state-session-temperature-derating-active:
-        type: generic-contact
+        type: contact
         label: "Temperature Derating"
         config: { inputType: "holding", address: 4864, dataType: "uint16", bit: 3 }
       charging-session-id:
-        type: generic-string
+        type: string
         label: "Charging Session ID"
         config: { inputType: "holding", address: 4865, dataType: "string", count: 64, scanInterval: 3600 }
       charging-session-badge-id:
-        type: generic-string
+        type: string
         label: "Charging Session Badge ID"
         config: { inputType: "holding", address: 4929, dataType: "string", count: 16, scanInterval: 3600 }
       active-phase:
-        type: generic-number
+        type: number
         label: "Active Phase"
         config: { inputType: "holding", address: 4949, dataType: "uint16" }
       energy-session:
-        type: generic-number
+        type: number
         label: "Energy Session"
-        config: { inputType: "holding", address: 4950, dataType: "uint32", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4950, dataType: "uint32", unit: "Wh", scanInterval: 60 }
       grid-energy-session:
-        type: generic-number
+        type: number
         label: "Grid Energy Session"
-        config: { inputType: "holding", address: 4952, dataType: "uint32", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4952, dataType: "uint32", unit: "Wh", scanInterval: 60 }
       solar-energy-session:
-        type: generic-number
+        type: number
         label: "Solar Energy Session"
-        config: { inputType: "holding", address: 4954, dataType: "uint32", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4954, dataType: "uint32", unit: "Wh", scanInterval: 60 }
       total-charging-current:
-        type: generic-number
+        type: number
         label: "Total Charging Current"
-        config: { inputType: "holding", address: 5120, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 5120, dataType: "uint16", unit: "A" }
       charging-current-l1:
-        type: generic-number
+        type: number
         label: "Charging Current (L1)"
-        config: { inputType: "holding", address: 5121, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 5121, dataType: "uint16", unit: "A" }
       charging-current-l2:
-        type: generic-number
+        type: number
         label: "Charging Current (L2)"
-        config: { inputType: "holding", address: 5122, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 5122, dataType: "uint16", unit: "A" }
       charging-current-l3:
-        type: generic-number
+        type: number
         label: "Charging Current (L3)"
-        config: { inputType: "holding", address: 5123, dataType: "uint16", unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 5123, dataType: "uint16", unit: "A" }
       charging-power-total:
-        type: generic-number
+        type: number
         label: "Charging Power Total"
-        config: { inputType: "holding", address: 5124, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5124, dataType: "uint32", unit: "W" }
       charging-power-l1:
-        type: generic-number
+        type: number
         label: "Charging Power (L1)"
-        config: { inputType: "holding", address: 5126, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5126, dataType: "uint32", unit: "W" }
       charging-power-l2:
-        type: generic-number
+        type: number
         label: "Charging Power (L2)"
-        config: { inputType: "holding", address: 5128, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5128, dataType: "uint32", unit: "W" }
       charging-power-l3:
-        type: generic-number
+        type: number
         label: "Charging Power (L3)"
-        config: { inputType: "holding", address: 5130, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5130, dataType: "uint32", unit: "W" }
       assign-power-total:
-        type: generic-number
+        type: number
         label: "Assign Power Total"
-        config: { inputType: "holding", address: 5132, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5132, dataType: "uint32", unit: "W" }
       assigned-power-l1:
-        type: generic-number
+        type: number
         label: "Assigned Power (L1)"
-        config: { inputType: "holding", address: 5134, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5134, dataType: "uint32", unit: "W" }
       assigned-power-l2:
-        type: generic-number
+        type: number
         label: "Assigned Power (L2)"
-        config: { inputType: "holding", address: 5136, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5136, dataType: "uint32", unit: "W" }
       assigned-power-l3:
-        type: generic-number
+        type: number
         label: "Assigned Power (L3)"
-        config: { inputType: "holding", address: 5138, dataType: "uint32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 5138, dataType: "uint32", unit: "W" }
   modbus:generic:hager-storage:
     bridge: modbus:tcp:hager
     label: Hager Flow storage
@@ -418,21 +418,21 @@ things:
       maxBlockRegisters: 125
     channels:
       storage-index:
-        type: generic-number
+        type: number
         label: "Storage Index"
         config: { inputType: "holding", address: 4097, dataType: "uint16" }
       storage-dcdc-status:
-        type: generic-number
+        type: number
         label: "Storage DCDC status"
         config: { inputType: "holding", address: 4098, dataType: "uint16" }
       storage-bat-status:
-        type: generic-contact
+        type: contact
         label: "Storage Bat Status"
         config: { inputType: "holding", address: 4099, dataType: "uint16" }
       battery-state-of-charge:
-        type: generic-number
+        type: number
         label: "Battery State of Charge"
-        config: { inputType: "holding", address: 4100, dataType: "uint16", unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 4100, dataType: "uint16", unit: "%" }
   modbus:generic:hager-powermeter:
     bridge: modbus:tcp:hager
     label: Hager Flow power meter
@@ -444,85 +444,85 @@ things:
       maxBlockRegisters: 125
     channels:
       powermeter-id:
-        type: generic-number
+        type: number
         label: "PowerMeter Id"
         config: { inputType: "holding", address: 4097, dataType: "uint16" }
       powermeter-name:
-        type: generic-string
+        type: string
         label: "PowerMeter Name"
         config: { inputType: "holding", address: 4098, dataType: "string", count: 50, scanInterval: 3600 }
       powermeter-type:
-        type: generic-number
+        type: number
         label: "PowerMeter Type"
         config: { inputType: "holding", address: 4148, dataType: "uint16" }
       powermeter-connection-status:
-        type: generic-contact
+        type: contact
         label: "PowerMeter Connection status"
         config: { inputType: "holding", address: 4149, dataType: "uint16" }
       powermeter-working-status:
-        type: generic-contact
+        type: contact
         label: "PowerMeter Working status"
         config: { inputType: "holding", address: 4150, dataType: "uint16" }
       powermeter-in-service-status:
-        type: generic-contact
+        type: contact
         label: "PowerMeter In service status"
         config: { inputType: "holding", address: 4151, dataType: "uint16" }
       powermeter-active-phase-l1-active:
-        type: generic-contact
+        type: contact
         label: "Phase L1"
         config: { inputType: "holding", address: 4152, dataType: "uint16", bit: 0 }
       powermeter-active-phase-l2-active:
-        type: generic-contact
+        type: contact
         label: "Phase L2"
         config: { inputType: "holding", address: 4152, dataType: "uint16", bit: 1 }
       powermeter-active-phase-l3-active:
-        type: generic-contact
+        type: contact
         label: "Phase L3"
         config: { inputType: "holding", address: 4152, dataType: "uint16", bit: 2 }
       powermeter-power-sum:
-        type: generic-number
+        type: number
         label: "PowerMeter Power (ΣL)"
-        config: { inputType: "holding", address: 4153, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4153, dataType: "int32", unit: "W" }
       powermeter-power-l1:
-        type: generic-number
+        type: number
         label: "PowerMeter Power (L1)"
-        config: { inputType: "holding", address: 4155, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4155, dataType: "int32", unit: "W" }
       powermeter-power-l2:
-        type: generic-number
+        type: number
         label: "PowerMeter Power (L2)"
-        config: { inputType: "holding", address: 4157, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4157, dataType: "int32", unit: "W" }
       powermeter-power-l3:
-        type: generic-number
+        type: number
         label: "PowerMeter Power (L3)"
-        config: { inputType: "holding", address: 4159, dataType: "int32", unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 4159, dataType: "int32", unit: "W" }
       powermeter-voltage-l1:
-        type: generic-number
+        type: number
         label: "PowerMeter Voltage (L1)"
-        config: { inputType: "holding", address: 4161, dataType: "uint16", unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 4161, dataType: "uint16", unit: "V" }
       powermeter-voltage-l2:
-        type: generic-number
+        type: number
         label: "PowerMeter Voltage (L2)"
-        config: { inputType: "holding", address: 4162, dataType: "uint16", unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 4162, dataType: "uint16", unit: "V" }
       powermeter-voltage-l3:
-        type: generic-number
+        type: number
         label: "PowerMeter Voltage (L3)"
-        config: { inputType: "holding", address: 4163, dataType: "uint16", unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 4163, dataType: "uint16", unit: "V" }
       powermeter-energy-sum:
-        type: generic-number
+        type: number
         label: "PowerMeter Energy (ΣL)"
-        config: { inputType: "holding", address: 4164, dataType: "float64", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4164, dataType: "float64", unit: "Wh", scanInterval: 60 }
       powermeter-energy-l1:
-        type: generic-number
+        type: number
         label: "PowerMeter Energy (L1)"
-        config: { inputType: "holding", address: 4168, dataType: "float64", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4168, dataType: "float64", unit: "Wh", scanInterval: 60 }
       powermeter-energy-l2:
-        type: generic-number
+        type: number
         label: "PowerMeter Energy (L2)"
-        config: { inputType: "holding", address: 4172, dataType: "float64", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4172, dataType: "float64", unit: "Wh", scanInterval: 60 }
       powermeter-energy-l3:
-        type: generic-number
+        type: number
         label: "PowerMeter Energy (L3)"
-        config: { inputType: "holding", address: 4176, dataType: "float64", unitOfMeasurement: "Wh", scanInterval: 60 }
+        config: { inputType: "holding", address: 4176, dataType: "float64", unit: "Wh", scanInterval: 60 }
   modbus:generic:hager-sgready:
     bridge: modbus:tcp:hager
     label: Hager Flow SG-Ready device
@@ -534,22 +534,22 @@ things:
       maxBlockRegisters: 125
     channels:
       sgready-index:
-        type: generic-number
+        type: number
         label: "SGReady index"
         config: { inputType: "holding", address: 4097, dataType: "uint16" }
       sgready-name:
-        type: generic-string
+        type: string
         label: "SGReady Name"
         config: { inputType: "holding", address: 4098, dataType: "string", count: 50, scanInterval: 3600 }
       sgready-active:
-        type: generic-number
+        type: number
         label: "SGReady active"
         config: { inputType: "holding", address: 4150, dataType: "uint16", options: "0=Inactive,1=active" }
       sgready-working:
-        type: generic-number
+        type: number
         label: "SGReady working"
         config: { inputType: "holding", address: 4151, dataType: "int16" }
       sgready-status:
-        type: generic-number
+        type: number
         label: "SGReady status"
         config: { inputType: "holding", address: 4152, dataType: "int32" }

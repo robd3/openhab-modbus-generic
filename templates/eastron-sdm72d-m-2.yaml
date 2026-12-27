@@ -17,178 +17,178 @@ things:
       maxBlockRegisters: 80
     channels:
       voltage-l1:
-        type: generic-number
+        type: number
         label: "Voltage L1"
-        config: { inputType: "input", address: 0, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 0, dataType: "float32", precision: 1, unit: "V" }
       voltage-l2:
-        type: generic-number
+        type: number
         label: "Voltage L2"
-        config: { inputType: "input", address: 2, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 2, dataType: "float32", precision: 1, unit: "V" }
       voltage-l3:
-        type: generic-number
+        type: number
         label: "Voltage L3"
-        config: { inputType: "input", address: 4, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 4, dataType: "float32", precision: 1, unit: "V" }
       current-l1:
-        type: generic-number
+        type: number
         label: "Current L1"
-        config: { inputType: "input", address: 6, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 6, dataType: "float32", precision: 3, unit: "A" }
       current-l2:
-        type: generic-number
+        type: number
         label: "Current L2"
-        config: { inputType: "input", address: 8, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 8, dataType: "float32", precision: 3, unit: "A" }
       current-l3:
-        type: generic-number
+        type: number
         label: "Current L3"
-        config: { inputType: "input", address: 10, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 10, dataType: "float32", precision: 3, unit: "A" }
       power-l1:
-        type: generic-number
+        type: number
         label: "Active power L1"
-        config: { inputType: "input", address: 12, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 12, dataType: "float32", precision: 1, unit: "W" }
       power-l2:
-        type: generic-number
+        type: number
         label: "Active power L2"
-        config: { inputType: "input", address: 14, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 14, dataType: "float32", precision: 1, unit: "W" }
       power-l3:
-        type: generic-number
+        type: number
         label: "Active power L3"
-        config: { inputType: "input", address: 16, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 16, dataType: "float32", precision: 1, unit: "W" }
       apparent-power-l1:
-        type: generic-number
+        type: number
         label: "Apparent power L1"
-        config: { inputType: "input", address: 18, dataType: "float32", precision: 1, unitOfMeasurement: "VA" }
+        config: { inputType: "input", address: 18, dataType: "float32", precision: 1, unit: "VA" }
       apparent-power-l2:
-        type: generic-number
+        type: number
         label: "Apparent power L2"
-        config: { inputType: "input", address: 20, dataType: "float32", precision: 1, unitOfMeasurement: "VA" }
+        config: { inputType: "input", address: 20, dataType: "float32", precision: 1, unit: "VA" }
       apparent-power-l3:
-        type: generic-number
+        type: number
         label: "Apparent power L3"
-        config: { inputType: "input", address: 22, dataType: "float32", precision: 1, unitOfMeasurement: "VA" }
+        config: { inputType: "input", address: 22, dataType: "float32", precision: 1, unit: "VA" }
       reactive-power-l1:
-        type: generic-number
+        type: number
         label: "Reactive power L1"
-        config: { inputType: "input", address: 24, dataType: "float32", precision: 1, unitOfMeasurement: "var" }
+        config: { inputType: "input", address: 24, dataType: "float32", precision: 1, unit: "var" }
       reactive-power-l2:
-        type: generic-number
+        type: number
         label: "Reactive power L2"
-        config: { inputType: "input", address: 26, dataType: "float32", precision: 1, unitOfMeasurement: "var" }
+        config: { inputType: "input", address: 26, dataType: "float32", precision: 1, unit: "var" }
       reactive-power-l3:
-        type: generic-number
+        type: number
         label: "Reactive power L3"
-        config: { inputType: "input", address: 28, dataType: "float32", precision: 1, unitOfMeasurement: "var" }
+        config: { inputType: "input", address: 28, dataType: "float32", precision: 1, unit: "var" }
       power-factor-l1:
-        type: generic-number
+        type: number
         label: "Power factor L1"
         config: { inputType: "input", address: 30, dataType: "float32", precision: 3 }
       power-factor-l2:
-        type: generic-number
+        type: number
         label: "Power factor L2"
         config: { inputType: "input", address: 32, dataType: "float32", precision: 3 }
       power-factor-l3:
-        type: generic-number
+        type: number
         label: "Power factor L3"
         config: { inputType: "input", address: 34, dataType: "float32", precision: 3 }
       voltage-average:
-        type: generic-number
+        type: number
         label: "Average voltage L-N"
-        config: { inputType: "input", address: 42, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 42, dataType: "float32", precision: 1, unit: "V" }
       current-average:
-        type: generic-number
+        type: number
         label: "Average current"
-        config: { inputType: "input", address: 46, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 46, dataType: "float32", precision: 3, unit: "A" }
       current-sum:
-        type: generic-number
+        type: number
         label: "Sum of line currents"
-        config: { inputType: "input", address: 48, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 48, dataType: "float32", precision: 3, unit: "A" }
       power-total:
-        type: generic-number
+        type: number
         label: "Total active power"
-        config: { inputType: "input", address: 52, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 52, dataType: "float32", precision: 1, unit: "W" }
       apparent-power-total:
-        type: generic-number
+        type: number
         label: "Total apparent power"
-        config: { inputType: "input", address: 56, dataType: "float32", precision: 1, unitOfMeasurement: "VA" }
+        config: { inputType: "input", address: 56, dataType: "float32", precision: 1, unit: "VA" }
       reactive-power-total:
-        type: generic-number
+        type: number
         label: "Total reactive power"
-        config: { inputType: "input", address: 60, dataType: "float32", precision: 1, unitOfMeasurement: "var" }
+        config: { inputType: "input", address: 60, dataType: "float32", precision: 1, unit: "var" }
       power-factor-total:
-        type: generic-number
+        type: number
         label: "Total power factor"
         config: { inputType: "input", address: 62, dataType: "float32", precision: 3 }
       frequency:
-        type: generic-number
+        type: number
         label: "Frequency"
-        config: { inputType: "input", address: 70, dataType: "float32", precision: 2, unitOfMeasurement: "Hz" }
+        config: { inputType: "input", address: 70, dataType: "float32", precision: 2, unit: "Hz" }
       voltage-l1-l2:
-        type: generic-number
+        type: number
         label: "Voltage L1-L2"
-        config: { inputType: "input", address: 200, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 200, dataType: "float32", precision: 1, unit: "V" }
       voltage-l2-l3:
-        type: generic-number
+        type: number
         label: "Voltage L2-L3"
-        config: { inputType: "input", address: 202, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 202, dataType: "float32", precision: 1, unit: "V" }
       voltage-l3-l1:
-        type: generic-number
+        type: number
         label: "Voltage L3-L1"
-        config: { inputType: "input", address: 204, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 204, dataType: "float32", precision: 1, unit: "V" }
       voltage-ll-average:
-        type: generic-number
+        type: number
         label: "Average voltage L-L"
-        config: { inputType: "input", address: 206, dataType: "float32", precision: 1, unitOfMeasurement: "V" }
+        config: { inputType: "input", address: 206, dataType: "float32", precision: 1, unit: "V" }
       current-neutral:
-        type: generic-number
+        type: number
         label: "Neutral current"
-        config: { inputType: "input", address: 224, dataType: "float32", precision: 3, unitOfMeasurement: "A" }
+        config: { inputType: "input", address: 224, dataType: "float32", precision: 3, unit: "A" }
       import-power:
-        type: generic-number
+        type: number
         label: "Total import power"
-        config: { inputType: "input", address: 1280, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 1280, dataType: "float32", precision: 1, unit: "W" }
       export-power:
-        type: generic-number
+        type: number
         label: "Total export power"
-        config: { inputType: "input", address: 1282, dataType: "float32", precision: 1, unitOfMeasurement: "W" }
+        config: { inputType: "input", address: 1282, dataType: "float32", precision: 1, unit: "W" }
       energy-import:
-        type: generic-number
+        type: number
         label: "Import energy"
-        config: { inputType: "input", address: 72, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 72, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-export:
-        type: generic-number
+        type: number
         label: "Export energy"
-        config: { inputType: "input", address: 74, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 74, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-total:
-        type: generic-number
+        type: number
         label: "Total energy (import + export)"
-        config: { inputType: "input", address: 342, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 342, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       reactive-energy-total:
-        type: generic-number
+        type: number
         label: "Total reactive energy"
-        config: { inputType: "input", address: 344, dataType: "float32", precision: 3, unitOfMeasurement: "kvarh", scanInterval: 60 }
+        config: { inputType: "input", address: 344, dataType: "float32", precision: 3, unit: "kvarh", scanInterval: 60 }
       energy-resettable-total:
-        type: generic-number
+        type: number
         label: "Resettable total energy"
-        config: { inputType: "input", address: 384, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 384, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-resettable-import:
-        type: generic-number
+        type: number
         label: "Resettable import energy"
-        config: { inputType: "input", address: 388, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 388, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-resettable-export:
-        type: generic-number
+        type: number
         label: "Resettable export energy"
-        config: { inputType: "input", address: 390, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 390, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       energy-net:
-        type: generic-number
+        type: number
         label: "Net energy (import - export)"
-        config: { inputType: "input", address: 396, dataType: "float32", precision: 3, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "input", address: 396, dataType: "float32", precision: 3, unit: "kWh", scanInterval: 60 }
       system-type:
-        type: generic-number
+        type: number
         label: "System type"
         config: { inputType: "holding", address: 10, dataType: "float32", options: "1=1 phase 2 wire,3=3 phase 4 wire", scanInterval: 3600 }
       serial-number:
-        type: generic-number
+        type: number
         label: "Serial number"
         config: { inputType: "holding", address: 64512, dataType: "uint32", scanInterval: 3600 }
       meter-code:
-        type: generic-number
+        type: number
         label: "Meter code"
         config: { inputType: "holding", address: 64514, dataType: "uint16", scanInterval: 3600, expect: "137" }

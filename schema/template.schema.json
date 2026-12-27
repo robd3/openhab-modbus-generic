@@ -123,13 +123,13 @@
                 "properties": {
                   "type": {
                     "enum": [
-                      "generic-number",
-                      "generic-switch",
-                      "generic-contact",
-                      "generic-dimmer",
-                      "generic-rollershutter",
-                      "generic-string",
-                      "generic-timestamp"
+                      "number",
+                      "switch",
+                      "contact",
+                      "dimmer",
+                      "rollershutter",
+                      "string",
+                      "timestamp"
                     ]
                   },
                   "itemType": {
@@ -144,7 +144,7 @@
                   },
                   "itemDimension": {
                     "type": "string",
-                    "description": "Dimension of a Number item, must fit unitOfMeasurement, e.g. Power, Temperature."
+                    "description": "Dimension of a Number item, must fit unit, e.g. Power, Temperature."
                   },
                   "label": {
                     "type": "string"
@@ -174,7 +174,7 @@
                     "if": {
                       "properties": {
                         "type": {
-                          "const": "generic-timestamp"
+                          "const": "timestamp"
                         }
                       },
                       "required": [
@@ -274,7 +274,7 @@
                               ],
                               "description": "Raw values that mean 'no value', separated by commas, e.g. \"0x8000\" or \"0x8000,0x9000\". Quote hex values."
                             },
-                            "unitOfMeasurement": {
+                            "unit": {
                               "type": "string",
                               "description": "Unit of the scaled value, e.g. W, kWh, °C, %."
                             },
@@ -333,18 +333,18 @@
                               "minimum": 0,
                               "description": "Address that commands are written to, if it differs from address: a holding register, or a coil for coil and discrete_input channels. Needs write. on-change and verify compare with the state read from address."
                             },
-                            "minValue": {
+                            "min": {
                               "type": "number",
-                              "description": "Lowest value a command may write, after scale and offset, in unitOfMeasurement."
+                              "description": "Lowest value a command may write, after scale and offset, in unit."
                             },
-                            "maxValue": {
+                            "max": {
                               "type": "number",
-                              "description": "Highest value a command may write, after scale and offset, in unitOfMeasurement."
+                              "description": "Highest value a command may write, after scale and offset, in unit."
                             },
                             "step": {
                               "type": "number",
                               "exclusiveMinimum": 0,
-                              "description": "Commands are rounded to a multiple of step, counted from minValue or 0."
+                              "description": "Commands are rounded to a multiple of step, counted from min or 0."
                             },
                             "options": {
                               "type": "string",

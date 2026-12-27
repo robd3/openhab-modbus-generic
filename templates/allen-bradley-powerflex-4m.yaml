@@ -19,130 +19,130 @@ things:
       maxBlockRegisters: 8
     channels:
       run:
-        type: generic-switch
+        type: switch
         label: "Run forward / stop"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 1, write: "always", commandAddress: 8192, commandOn: 18, commandOff: 1 }
       logic-command:
-        type: generic-number
+        type: number
         label: "Logic command"
         config: { inputType: "holding", address: 8192, dataType: "uint16", options: "1=Stop,18=Start forward,34=Start reverse,8=Clear faults,4=Jog", write: "only" }
       frequency-reference:
-        type: generic-number
+        type: number
         label: "Frequency reference"
-        config: { inputType: "holding", address: 8193, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz", write: "on-change", minValue: 0, maxValue: 400, step: 0.1 }
+        config: { inputType: "holding", address: 8193, dataType: "uint16", scale: 0.1, unit: "Hz", write: "on-change", min: 0, max: 400, step: 0.1 }
       output-frequency:
-        type: generic-number
+        type: number
         label: "Output frequency"
-        config: { inputType: "holding", address: 8451, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz" }
+        config: { inputType: "holding", address: 8451, dataType: "uint16", scale: 0.1, unit: "Hz" }
       error-code:
-        type: generic-number
+        type: number
         label: "Drive error"
         config: { inputType: "holding", address: 8449, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail" }
       ready:
-        type: generic-contact
+        type: contact
         label: "Ready"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 0 }
       running:
-        type: generic-contact
+        type: contact
         label: "Running"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 1 }
       command-forward:
-        type: generic-contact
+        type: contact
         label: "Commanded forward"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 2 }
       rotating-forward:
-        type: generic-contact
+        type: contact
         label: "Rotating forward"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 3 }
       accelerating:
-        type: generic-contact
+        type: contact
         label: "Accelerating"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 4 }
       decelerating:
-        type: generic-contact
+        type: contact
         label: "Decelerating"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 5 }
       alarm:
-        type: generic-contact
+        type: contact
         label: "Alarm"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 6 }
       faulted:
-        type: generic-contact
+        type: contact
         label: "Faulted"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 7 }
       at-reference:
-        type: generic-contact
+        type: contact
         label: "At reference"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 8 }
       reference-by-comm:
-        type: generic-contact
+        type: contact
         label: "Reference controlled by comm"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 9 }
       operation-by-comm:
-        type: generic-contact
+        type: contact
         label: "Operation controlled by comm"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 10 }
       parameters-locked:
-        type: generic-contact
+        type: contact
         label: "Parameters locked"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 11 }
       digital-input-1:
-        type: generic-contact
+        type: contact
         label: "Digital input 1"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 12 }
       digital-input-2:
-        type: generic-contact
+        type: contact
         label: "Digital input 2"
         config: { inputType: "holding", address: 8448, dataType: "uint16", bit: 13 }
       commanded-frequency:
-        type: generic-number
+        type: number
         label: "Commanded frequency (d002)"
-        config: { inputType: "holding", address: 2, dataType: "uint16", scale: 0.1, unitOfMeasurement: "Hz" }
+        config: { inputType: "holding", address: 2, dataType: "uint16", scale: 0.1, unit: "Hz" }
       output-current:
-        type: generic-number
+        type: number
         label: "Output current (d003)"
-        config: { inputType: "holding", address: 3, dataType: "uint16", scale: 0.01, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 3, dataType: "uint16", scale: 0.01, unit: "A" }
       output-voltage:
-        type: generic-number
+        type: number
         label: "Output voltage (d004)"
-        config: { inputType: "holding", address: 4, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 4, dataType: "uint16", scale: 0.1, unit: "V" }
       dc-bus-voltage:
-        type: generic-number
+        type: number
         label: "DC bus voltage (d005)"
-        config: { inputType: "holding", address: 5, dataType: "uint16", unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 5, dataType: "uint16", unit: "V" }
       fault-1:
-        type: generic-number
+        type: number
         label: "Last fault (d007)"
         config: { inputType: "holding", address: 7, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
       fault-2:
-        type: generic-number
+        type: number
         label: "Fault 2 (d008)"
         config: { inputType: "holding", address: 8, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
       fault-3:
-        type: generic-number
+        type: number
         label: "Fault 3 (d009)"
         config: { inputType: "holding", address: 9, dataType: "uint16", options: "0=No fault,2=Auxiliary input,3=Power loss,4=Undervoltage,5=Overvoltage,6=Motor stalled,7=Motor overload,8=Heatsink overtemperature,12=HW overcurrent (300%),13=Ground fault,29=Analog input loss,33=Auto restart tries,38=Phase U to ground short,39=Phase V to ground short,40=Phase W to ground short,41=Phase UV short,42=Phase UW short,43=Phase VW short,63=Software overcurrent,64=Drive overload,70=Power unit fail,80=AutoTune fail,81=Communication loss,100=Parameter checksum error,122=I/O board fail", scanInterval: 60 }
       elapsed-run-time:
-        type: generic-number
+        type: number
         label: "Elapsed run time (d018)"
-        config: { inputType: "holding", address: 18, dataType: "uint16", scale: 10, unitOfMeasurement: "h", scanInterval: 600 }
+        config: { inputType: "holding", address: 18, dataType: "uint16", scale: 10, unit: "h", scanInterval: 600 }
       analog-in-voltage:
-        type: generic-number
+        type: number
         label: "Analog input 0-10 V (d020)"
-        config: { inputType: "holding", address: 20, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 20, dataType: "uint16", scale: 0.1, unit: "%" }
       analog-in-current:
-        type: generic-number
+        type: number
         label: "Analog input 4-20 mA (d021)"
-        config: { inputType: "holding", address: 21, dataType: "uint16", scale: 0.1, unitOfMeasurement: "%" }
+        config: { inputType: "holding", address: 21, dataType: "uint16", scale: 0.1, unit: "%" }
       drive-temperature:
-        type: generic-number
+        type: number
         label: "Drive temperature (d022)"
-        config: { inputType: "holding", address: 22, dataType: "uint16", unitOfMeasurement: "°C", scanInterval: 60 }
+        config: { inputType: "holding", address: 22, dataType: "uint16", unit: "°C", scanInterval: 60 }
       accel-time:
-        type: generic-number
+        type: number
         label: "Accel time 1 (P109)"
-        config: { inputType: "holding", address: 39, dataType: "uint16", scale: 0.1, unitOfMeasurement: "s", write: "on-change", minValue: 0, maxValue: 600, scanInterval: 300 }
+        config: { inputType: "holding", address: 39, dataType: "uint16", scale: 0.1, unit: "s", write: "on-change", min: 0, max: 600, scanInterval: 300 }
       decel-time:
-        type: generic-number
+        type: number
         label: "Decel time 1 (P110)"
-        config: { inputType: "holding", address: 40, dataType: "uint16", scale: 0.1, unitOfMeasurement: "s", write: "on-change", minValue: 0, maxValue: 600, scanInterval: 300 }
+        config: { inputType: "holding", address: 40, dataType: "uint16", scale: 0.1, unit: "s", write: "on-change", min: 0, max: 600, scanInterval: 300 }

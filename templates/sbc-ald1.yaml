@@ -16,30 +16,30 @@ things:
       maxGap: 8
     channels:
       total-energy:
-        type: generic-number
+        type: number
         label: "Total energy"
-        config: { inputType: "holding", address: 28, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "holding", address: 28, dataType: "uint32", scale: 0.01, unit: "kWh", scanInterval: 60 }
       partial-energy:
-        type: generic-number
+        type: number
         label: "Partial energy (unidirectional meter) or fed back energy (bidirectional meter)"
-        config: { inputType: "holding", address: 30, dataType: "uint32", scale: 0.01, unitOfMeasurement: "kWh", scanInterval: 60 }
+        config: { inputType: "holding", address: 30, dataType: "uint32", scale: 0.01, unit: "kWh", scanInterval: 60 }
       voltage:
-        type: generic-number
+        type: number
         label: "Voltage"
-        config: { inputType: "holding", address: 36, dataType: "uint16", unitOfMeasurement: "V" }
+        config: { inputType: "holding", address: 36, dataType: "uint16", unit: "V" }
       current:
-        type: generic-number
+        type: number
         label: "Current"
-        config: { inputType: "holding", address: 37, dataType: "uint16", scale: 0.1, unitOfMeasurement: "A" }
+        config: { inputType: "holding", address: 37, dataType: "uint16", scale: 0.1, unit: "A" }
       active-power:
-        type: generic-number
+        type: number
         label: "Active power"
-        config: { inputType: "holding", address: 38, dataType: "int16", scale: 10, unitOfMeasurement: "W" }
+        config: { inputType: "holding", address: 38, dataType: "int16", scale: 10, unit: "W" }
       reactive-power:
-        type: generic-number
+        type: number
         label: "Reactive power"
-        config: { inputType: "holding", address: 39, dataType: "int16", scale: 10, unitOfMeasurement: "var" }
+        config: { inputType: "holding", address: 39, dataType: "int16", scale: 10, unit: "var" }
       power-factor:
-        type: generic-number
+        type: number
         label: "Power factor"
         config: { inputType: "holding", address: 40, dataType: "int16", scale: 0.01 }

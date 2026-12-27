@@ -42,17 +42,17 @@ Checked against the Home Assistant documentation of December 2026.
 | `scale`, `offset`       | `scale`, `offset`     | Same formula: `value * scale + offset`.                                                            |
 | `precision`             | `precision`           | Or a state pattern on the item.                                                                    |
 | `nan_value`             | `nanValue`            | Write it as a quoted hex string, e.g. `"0x8000"`. The channel becomes `UNDEF`. This binding also takes a list, e.g. `"0x8000,0x9000"`. |
-| `unit_of_measurement`   | `unitOfMeasurement`   | Makes the item a `Number:<dimension>`.                                                             |
+| `unit_of_measurement`   | `unit`   | Makes the item a `Number:<dimension>`.                                                             |
 | `device_class`          | item dimension        | `temperature` → `Temperature`, `power` → `Power`, `energy` → `Energy`, `voltage` → `ElectricPotential`, `current` → `ElectricCurrent`, `frequency` → `Frequency`, `pressure` → `Pressure`, `battery` and `humidity` → `Dimensionless`. Semantic tags go on the item. |
 | `state_class`           | none                  | Decided by persistence, not by the channel.                                                         |
-| `min_value`, `max_value`| none                  | Home Assistant clamps read values. This binding's `minValue` and `maxValue` limit writes instead.   |
+| `min_value`, `max_value`| none                  | Home Assistant clamps read values. This binding's `min` and `max` limit writes instead.   |
 | `zero_suppress`         | none                  | Use a transformation profile if needed.                                                            |
 | `virtual_count`, `slave_count` | one channel each | Add a channel per value at consecutive addresses (one step per register of the data type).        |
-| `binary_sensors:`       | `generic-contact` or `generic-switch` | Read-only. A bit inside a register needs `bit` here, Home Assistant has no equivalent. |
+| `binary_sensors:`       | `contact` or `switch` | Read-only. A bit inside a register needs `bit` here, Home Assistant has no equivalent. |
 
 ## Switches, Lights and Fans
 
-All three are written the same way in Home Assistant and become a `generic-switch` here.
+All three are written the same way in Home Assistant and become a `switch` here.
 
 | Home Assistant                    | This binding                        | Notes                                                               |
 |-----------------------------------|-------------------------------------|---------------------------------------------------------------------|
@@ -70,11 +70,11 @@ All three are written the same way in Home Assistant and become a `generic-switc
 
 These are composite entities in Home Assistant. Split them into channels:
 
-- Current temperature: a read-only `generic-number` with `scale`, `offset` and `unitOfMeasurement`.
-- `target_temp_register`: a `generic-number` with `write: always`. `min_temp`, `max_temp` and `temp_step` become `minValue`, `maxValue` and `step`.
-- `hvac_mode_register`, `fan_mode_register`, `swing_mode_register`: a `generic-number` with `write: always`. Map the numbers to text with `options`, e.g. `options: "0=Off,1=Heat,2=Cool"` from `hvac_mode_values`.
-- `hvac_onoff_register`: a `generic-switch` with `commandOn` and `commandOff` from `hvac_on_value` and `hvac_off_value`.
-- Covers: a `generic-switch` with `commandOn`/`commandOff` for open and close, or a `generic-rollershutter` if the device takes a position from 0 to 100.
+- Current temperature: a read-only `number` with `scale`, `offset` and `unit`.
+- `target_temp_register`: a `number` with `write: always`. `min_temp`, `max_temp` and `temp_step` become `min`, `max` and `step`.
+- `hvac_mode_register`, `fan_mode_register`, `swing_mode_register`: a `number` with `write: always`. Map the numbers to text with `options`, e.g. `options: "0=Off,1=Heat,2=Cool"` from `hvac_mode_values`.
+- `hvac_onoff_register`: a `switch` with `commandOn` and `commandOff` from `hvac_on_value` and `hvac_off_value`.
+- Covers: a `switch` with `commandOn`/`commandOff` for open and close, or a `rollershutter` if the device takes a position from 0 to 100.
 
 ## Example
 
@@ -123,11 +123,11 @@ things:
     config: { scanInterval: 30 }
     channels:
       outdoor-temperature:
-        type: generic-number
+        type: number
         label: Outdoor Temperature
-        config: { inputType: input, address: 506, dataType: int16, scale: 0.1, precision: 1, nanValue: "0x8000", unitOfMeasurement: "°C" }
+        config: { inputType: input, address: 506, dataType: int16, scale: 0.1, precision: 1, nanValue: "0x8000", unit: "°C" }
       sg-ready:
-        type: generic-switch
+        type: switch
         label: SG Ready
         config: { address: 4000, commandOn: 1, commandOff: 0, write: always, verify: true }
 ```
@@ -138,8 +138,8 @@ things:
 2. Keep the addresses, they are 0-based in both. Leave `addressing` at `0`.
 3. Rename the keys by the tables above. Drop `unique_id`, `state_class` and `zero_suppress`.
 4. Use the most common `scan_interval` as the Thing's `scanInterval`, and set `scanInterval` only on channels that differ.
-5. Pick the channel type by entity kind: sensor → `generic-number` (or `generic-string` for `data_type: string`), binary sensor → `generic-contact`, switch, light and fan → `generic-switch`.
+5. Pick the channel type by entity kind: sensor → `number` (or `string` for `data_type: string`), binary sensor → `contact`, switch, light and fan → `switch`.
 6. Set `write` only on channels that Home Assistant writes: `always` for switches with `verify:`, `only` for switches without it.
 7. Split `custom` structs, `virtual_count` and climate entities into single channels.
-8. Do not convert `min_value` and `max_value` into `minValue` and `maxValue`: they mean different things.
+8. Do not convert `min_value` and `max_value` into `min` and `max`: they mean different things.
 9. For a template, add a header comment with the source of the registers and the device it was tested on, and add `expect` or `expectAvailable` to a channel that identifies the device (see [Device Templates](../README.md#device-templates)).

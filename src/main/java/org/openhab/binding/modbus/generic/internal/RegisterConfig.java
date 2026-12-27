@@ -40,7 +40,7 @@ public class RegisterConfig {
     public @Nullable Integer precision;
     /** Raw values that the device sends for "no value", separated by commas, reported as UNDEF. */
     public @Nullable String nanValue;
-    public @Nullable String unitOfMeasurement;
+    public @Nullable String unit;
     /** Register count of a string. */
     public @Nullable Integer count;
     /** Lowest bit of the value that the channel uses, 0 = least significant; null means the whole value. */
@@ -67,21 +67,21 @@ public class RegisterConfig {
     public String write = "never";
     /**
      * Values that a fitting device shows, separated by commas, after {@link #scale} and {@link #offset} and in
-     * {@link #unitOfMeasurement}; another value is reported in the Thing status. Null means any value.
+     * {@link #unit}; another value is reported in the Thing status. Null means any value.
      */
     public @Nullable String expect;
     /** Report it in the Thing status if the device has no value, see {@link #nanValue}. */
     public boolean expectAvailable = false;
     /**
      * Lowest value that a command may write, after {@link #scale} and {@link #offset} and in
-     * {@link #unitOfMeasurement}; a command below it is not written. Null means no limit.
+     * {@link #unit}; a command below it is not written. Null means no limit.
      */
-    public @Nullable BigDecimal minValue;
-    /** Highest value that a command may write, see {@link #minValue}. */
-    public @Nullable BigDecimal maxValue;
+    public @Nullable BigDecimal min;
+    /** Highest value that a command may write, see {@link #min}. */
+    public @Nullable BigDecimal max;
     /**
-     * Commands are rounded to a multiple of this value, counted from {@link #minValue} or 0, in the same units as
-     * {@link #minValue}. Null means no rounding.
+     * Commands are rounded to a multiple of this value, counted from {@link #min} or 0, in the same units as
+     * {@link #min}. Null means no rounding.
      */
     public @Nullable BigDecimal step;
     /**
