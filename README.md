@@ -220,7 +220,7 @@ For example, this switch reads bit 3 of holding register 100 and writes coil 200
 
 ```yaml
 relay:
-  type: generic-switch
+  type: switch
   config: { address: 100, bit: 3, commandType: coil, commandAddress: 200, write: always }
 ```
 
@@ -230,7 +230,7 @@ Here the state is in bits 3 and 4 of register 100, and commands update bits 6 an
 
 ```yaml
 mode:
-  type: generic-number
+  type: number
   config: { address: 100, bit: 3, bitLength: 2, commandAddress: 200, commandBit: 6, commandBitLength: 2, write: on-change }
 ```
 
