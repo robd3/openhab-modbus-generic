@@ -27,6 +27,41 @@ See [Compare a legacy poller with a Generic Thing](docs/legacy-poller.md) for a 
 
 The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds the connection settings (host, port, baud rate, parity, ...).
 
+### Two devices on one TCP gateway
+
+For example, two fans expose speed at holding register 100 on different unit IDs.
+The first Thing inherits unit ID 1 from the existing TCP bridge.
+The second overrides it with `slave: 7`.
+Each Thing reads and writes its own fan even though the addresses match.
+
+```yaml
+version: 1
+things:
+  modbus:generic:plant:first:
+    bridge: modbus:tcp:plant
+    channels:
+      speed:
+        itemType: Number
+        config: { address: 100, write: always, min: 0, max: 100 }
+  modbus:generic:plant:second:
+    bridge: modbus:tcp:plant
+    config: { slave: 7 }
+    channels:
+      speed:
+        itemType: Number
+        config: { address: 100, write: always, min: 0, max: 100 }
+items:
+  FirstFanSpeed:
+    type: Number
+    channel: modbus:generic:plant:first:speed
+  SecondFanSpeed:
+    type: Number
+    channel: modbus:generic:plant:second:speed
+```
+
+Check the unit IDs and permitted speed range for your devices before enabling writes.
+Sending `60` to `SecondFanSpeed` writes 60 to register 100 on unit 7.
+
 ## Discovery
 
 There is no discovery: a Modbus device does not tell which registers it has.
