@@ -233,7 +233,12 @@ Type switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, comman
 
 `commandType: auto` selects `holding` for `holding` and `input`, or `coil` for `coil` and `discrete_input`.
 Set `commandAddress` whenever the state and command use different tables, even if their addresses have the same number.
-For example, this switch reads bit 3 of holding register 100 and writes coil 200.
+
+#### Read a relay status bit and write a coil
+
+Suppose a controller reports the relay state in bit 3 of holding register 100 but takes commands on coil 200.
+Add this channel under the Generic Thing's `channels` and link it to a Switch Item.
+The examples use zero-based addresses and the default `writeMultiple: false`.
 
 ```yaml
 relay:
@@ -241,15 +246,37 @@ relay:
   config: { address: 100, bit: 3, commandType: coil, commandAddress: 200, write: always }
 ```
 
-Use `commandBit` and optionally `commandBitLength` to write a field in a holding register.
-They require an integer `dataType` without `registerFactor`.
-Here the state is in bits 3 and 4 of register 100, and commands update bits 6 and 7 of register 200.
+A value of `0x0008` in register 100 shows the relay as `ON`.
+Sending `OFF` writes `false` to coil 200 using FC05.
+The next poll reads register 100 to report the actual state.
+
+#### Change a fan speed without disturbing other settings
+
+On a different controller, the fan reports its speed in bits 3 and 4 of holding register 100.
+Commands select the speed in bits 6 and 7 of holding register 200.
+Use `commandBit` and optionally `commandBitLength` with an integer `dataType` and no `registerFactor`.
 
 ```yaml
-mode:
+fan-speed:
   type: number
-  config: { address: 100, bit: 3, bitLength: 2, commandAddress: 200, commandBit: 6, commandBitLength: 2, write: on-change }
+  config:
+    address: 100
+    bit: 3
+    bitLength: 2
+    commandAddress: 200
+    commandBit: 6
+    commandBitLength: 2
+    options: "0=Off,1=Low,2=Medium,3=High"
+    write: on-change
 ```
+
+Send the number `2` to the linked Number Item to select Medium.
+If register 100 already reports Medium, the binding skips the command.
+If it reports Low, the binding reads register 200 and replaces just the two speed bits.
+For example, `0xA57F` becomes `0xA5BF` in the FC06 request.
+If the destination read fails, nothing is written.
+
+#### Command mapping rules
 
 - Without `commandBit`, writing to the same holding register keeps the state field, including the byte selected by `int8` or `uint8`.
   **Upgrade note:** Earlier versions overwrote the whole register when `commandAddress` repeated `address`.
