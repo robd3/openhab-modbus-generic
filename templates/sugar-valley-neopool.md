@@ -1,7 +1,7 @@
 # Sugar Valley Pool Controllers with the Modbus Generic Binding
 
 Template for Sugar Valley salt chlorinators and pool controllers (Oxilife, Hidrolife, Aquascenic and other Vistapool/NeoPool boxes, also sold as Hayward AquaRite+).
-It reads pH, redox, chlorine, conductivity, water temperature, module and relay states, and writes the setpoints and the filtration mode.
+It reads pH, redox, chlorine, conductivity, water temperature, module and relay states, and writes the setpoints, filtration mode and speed, heating and smart mode settings and the lighting mode.
 
 ## Setup
 
@@ -30,7 +30,10 @@ The `*-module` contacts show which modules the box has. Values of modules it doe
 - **Settings stay in RAM:** the box saves them every 10 minutes. `save-to-eeprom` saves at once; the EEPROM lasts for about 100,000 writes, so do not save after every change.
 - **pH limits:** `ph-upper` must stay above `ph-lower`.
 - **Hydrolysis setpoint:** % or g/h depending on the box; it must not exceed `hydrolysis-max`.
-- **Redox:** the official document gives the unit as ppm × 100; most boxes show mV. Check the value against the display.
+- **Redox:** in mV, as most boxes show it. The official document gives ppm × 100; check the value against the display.
+- **Apply settings:** after writing `filtration-speed` or `light-mode`, send ON to `exec` so the box takes them over (a rule can do this). The other settings apply at once.
+- **pH alarms** are in `ph-alarm` (register 263), not in bits of the pH value (258).
+- **Writes:** the box only accepts function 16, so the Thing has `writeMultiple: true`.
 - **Filtration:** `filtration-manual` only works in filtration mode Manual (0); `filtration` shows whether the pump runs.
 
 ## Test

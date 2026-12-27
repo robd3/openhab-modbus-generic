@@ -1,7 +1,7 @@
 # Allen-Bradley PowerFlex 4M with the Modbus Generic Binding
 
 Template for the Allen-Bradley PowerFlex 4M variable frequency drive (catalog numbers 22F-..., e.g. 22F-D2P5N113) on its RS485 (DSI) port.
-It starts and stops the drive, sets the frequency reference and the ramp times, and reads the output frequency, the status bits and the error code.
+It starts and stops the drive, sets the frequency reference and the ramp times, and reads the output frequency, current and voltage, the status bits, fault codes, run time and drive temperature.
 
 ## Setup
 
@@ -33,6 +33,7 @@ If every value is off by one register, your master counts from 1: set `addressin
 - **Logic command:** `logic-command` writes other commands: start reverse (34), jog (4), clear faults (8).
 - **Frequency reference:** 0.1 Hz steps; the drive limits it to P104/P105.
 - **Ramp times:** register = parameter number. P109 [Accel Time 1] is 39 according to the manual; P110 [Decel Time 1] at 40 is derived from that, check it once.
+- **Display parameters** d002–d022 are read from registers 2–22. `elapsed-run-time` counts in steps of 10 h.
 - **Writes to parameters** go to non-volatile storage unless C307 [Comm Write Mode] is set to RAM; avoid writing them often.
 
 ## Test

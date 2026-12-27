@@ -121,6 +121,66 @@ things:
         type: generic-number
         label: "Grid power factor L3"
         config: { inputType: "holding", address: 16453, dataType: "int16", scale: 0.001 }
+      inverter-voltage-l1:
+        type: generic-number
+        label: "Inverter voltage L1"
+        config: { inputType: "holding", address: 16454, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      inverter-current-l1:
+        type: generic-number
+        label: "Inverter current L1"
+        config: { inputType: "holding", address: 16455, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      inverter-frequency-l1:
+        type: generic-number
+        label: "Inverter frequency L1"
+        config: { inputType: "holding", address: 16456, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      inverter-power-l1:
+        type: generic-number
+        label: "Inverter power L1"
+        config: { inputType: "holding", address: 16457, dataType: "int16", unitOfMeasurement: "W" }
+      inverter-apparent-power-l1:
+        type: generic-number
+        label: "Inverter apparent power L1"
+        config: { inputType: "holding", address: 16458, dataType: "uint16", unitOfMeasurement: "VA" }
+      inverter-voltage-l2:
+        type: generic-number
+        label: "Inverter voltage L2"
+        config: { inputType: "holding", address: 16459, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      inverter-current-l2:
+        type: generic-number
+        label: "Inverter current L2"
+        config: { inputType: "holding", address: 16460, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      inverter-frequency-l2:
+        type: generic-number
+        label: "Inverter frequency L2"
+        config: { inputType: "holding", address: 16461, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      inverter-power-l2:
+        type: generic-number
+        label: "Inverter power L2"
+        config: { inputType: "holding", address: 16462, dataType: "int16", unitOfMeasurement: "W" }
+      inverter-apparent-power-l2:
+        type: generic-number
+        label: "Inverter apparent power L2"
+        config: { inputType: "holding", address: 16463, dataType: "uint16", unitOfMeasurement: "VA" }
+      inverter-voltage-l3:
+        type: generic-number
+        label: "Inverter voltage L3"
+        config: { inputType: "holding", address: 16464, dataType: "uint16", scale: 0.1, unitOfMeasurement: "V" }
+      inverter-current-l3:
+        type: generic-number
+        label: "Inverter current L3"
+        config: { inputType: "holding", address: 16465, dataType: "int16", scale: 0.01, unitOfMeasurement: "A" }
+      inverter-frequency-l3:
+        type: generic-number
+        label: "Inverter frequency L3"
+        config: { inputType: "holding", address: 16466, dataType: "uint16", scale: 0.01, unitOfMeasurement: "Hz" }
+      inverter-power-l3:
+        type: generic-number
+        label: "Inverter power L3"
+        config: { inputType: "holding", address: 16467, dataType: "int16", unitOfMeasurement: "W" }
+      inverter-apparent-power-l3:
+        type: generic-number
+        label: "Inverter apparent power L3"
+        config: { inputType: "holding", address: 16468, dataType: "uint16", unitOfMeasurement: "VA" }
       pv1-voltage:
         type: generic-number
         label: "PV1 voltage"
