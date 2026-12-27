@@ -1193,6 +1193,172 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void comparesARegisterBitBeforeWritingACoil() {
+        RecordingHandler h = start(Map.of("addressing", 1), channel("relay", "switch",
+                Map.of("address", 101, "bit", 3, "commandType", "coil", "commandAddress", 201, "write", "on-change")));
+        command(h, "relay", "ON");
+        assertEquals(100, h.oneTimePolls.getFirst().request().getReference());
+        answerRead(h, 0, 0x0008);
+        assertTrue(h.writes.isEmpty());
+
+        command(h, "relay", "ON");
+        answerRead(h, 1, 0x0001);
+        Write write = h.writes.getFirst();
+        assertEquals(200, write.address());
+        assertEquals(ModbusWriteFunctionCode.WRITE_COIL, write.request().getFunctionCode());
+        assertTrue(((ModbusWriteCoilRequestBlueprint) write.request()).getCoils().getBit(0));
+    }
+
+    @Test
+    void autoWritesACoilForADiscreteInput() {
+        RecordingHandler h = start(Map.of(), channel("relay", "switch", Map.of("address", 1, "inputType",
+                "discrete_input", "commandType", "auto", "commandAddress", 2, "write", "always")));
+        command(h, "relay", "OFF");
+        assertEquals(ModbusWriteFunctionCode.WRITE_COIL, h.writes.getFirst().request().getFunctionCode());
+        assertEquals(2, h.writes.getFirst().address());
+    }
+
+    @Test
+    void readsAndUpdatesOnlyTheCommandFieldAfterComparingTheState() {
+        RecordingHandler h = start(Map.of(),
+                channel("mode", "number",
+                        Map.of("inputType", "input", "address", 100, "bit", 3, "bitLength", 2, "commandAddress", 200,
+                                "commandBit", 6, "commandBitLength", 2, "write", "on-change")),
+                channel("other", "number", Map.of("address", 300, "write", "always")));
+        command(h, "mode", "2");
+        answerRead(h, 0, 0x0010);
+        assertTrue(h.writes.isEmpty());
+        assertEquals(1, h.oneTimePolls.size());
+
+        command(h, "mode", "2");
+        command(h, "other", "5");
+        assertEquals(ModbusReadFunctionCode.READ_INPUT_REGISTERS, h.oneTimePolls.get(1).request().getFunctionCode());
+        answerRead(h, 1, 0x0008);
+        assertTrue(h.writes.isEmpty());
+        Poll target = h.oneTimePolls.get(2);
+        assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, target.request().getFunctionCode());
+        assertEquals(200, target.request().getReference());
+        answerRead(h, 2, 0xAA55);
+        assertEquals(200, h.writes.getFirst().address());
+        assertEquals(0xAA95, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+        assertEquals(300, h.writes.get(1).address());
+    }
+
+    @Test
+    void readsAllCommandWordsEvenWhenTheStateIsACoil() {
+        RecordingHandler h = start(Map.of(),
+                channel("relay", "switch",
+                        Map.of("inputType", "coil", "address", 5, "commandType", "holding", "commandAddress", 5,
+                                "dataType", "uint32", "swap", "word", "commandBit", 17, "write", "always")));
+        command(h, "relay", "ON");
+        Poll target = h.oneTimePolls.getFirst();
+        assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, target.request().getFunctionCode());
+        assertEquals(2, target.request().getDataLength());
+        answerRead(h, 0, 0x1111, 0x8000);
+        Write write = h.writes.getFirst();
+        assertEquals(ModbusWriteFunctionCode.WRITE_MULTIPLE_REGISTERS, write.request().getFunctionCode());
+        assertEquals(0x1111, write.register(0));
+        assertEquals(0x8002, write.register(1));
+    }
+
+    @Test
+    void failedOrShortTargetReadNeverWritesEvenIfTheStateReadFailed() {
+        RecordingHandler h = start(Map.of(),
+                channel("relay", "switch", Map.of("address", 10, "dataType", "uint32", "commandAddress", 20,
+                        "commandBit", 3, "write", "on-change")),
+                channel("other", "number", Map.of("address", 30, "write", "always")));
+        command(h, "relay", "ON");
+        command(h, "relay", "ON");
+        command(h, "other", "7");
+        fail(h.oneTimePolls.getFirst(), new ModbusSlaveIOException());
+        assertEquals(20, h.oneTimePolls.get(1).request().getReference());
+        fail(h.oneTimePolls.get(1), new ModbusSlaveIOException());
+        answerRead(h, 2, 0, 0);
+        assertTrue(h.writes.isEmpty());
+        answerRead(h, 3, 0);
+        assertEquals(1, h.writes.size());
+        assertEquals(30, h.writes.getFirst().address());
+    }
+
+    @Test
+    void redundantCommandAddressKeepsTheReadField() {
+        RecordingHandler h = start(Map.of(),
+                channel("flag", "switch", Map.of("address", 3, "bit", 4, "commandAddress", 3, "write", "always")));
+        command(h, "flag", "ON");
+        answerRead(h, 0, 0xA00A);
+        assertEquals(0xA01A, h.writes.getFirst().register(0));
+    }
+
+    @Test
+    void independentFieldsInOneRegisterUseOneReadAndCompareTheState() {
+        RecordingHandler h = start(Map.of(), channel("flag", "switch", Map.of("address", 3, "bit", 4, "commandBit", 8,
+                "commandBitLength", 2, "commandOn", 2, "write", "on-change")));
+        command(h, "flag", "ON");
+        answerRead(h, 0, 0x0010);
+        assertTrue(h.writes.isEmpty());
+        command(h, "flag", "ON");
+        answerRead(h, 1, 0xA10A);
+        assertEquals(2, h.oneTimePolls.size());
+        assertEquals(0xA20A, h.writes.getFirst().register(0));
+    }
+
+    @Test
+    void writeOnlyFieldChecksTheValueAndReadsOnlyTheDestination() {
+        RecordingHandler h = start(Map.of(), channel("mode", "number", Map.of("inputType", "input", "address", 12,
+                "commandAddress", 12, "commandBit", 2, "commandBitLength", 2, "write", "only")));
+        assertTrue(h.polls.isEmpty());
+        command(h, "mode", "4");
+        assertTrue(h.oneTimePolls.isEmpty());
+        assertTrue(h.writes.isEmpty());
+        command(h, "mode", "3");
+        assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS,
+                h.oneTimePolls.getFirst().request().getFunctionCode());
+        answerRead(h, 0, 0xA002);
+        assertEquals(0xA00E, h.writes.getFirst().register(0));
+    }
+
+    @Test
+    void autoKeepsReadOnlyTablesReadableWithoutACommandAddress() {
+        RecordingHandler h = start(Map.of(),
+                channel("status", "number", Map.of("inputType", "input", "address", 2, "commandType", "auto")),
+                channel("flag", "switch", Map.of("inputType", "discrete_input", "address", 3)));
+        assertEquals(2, h.polls.size());
+        command(h, "status", "1");
+        command(h, "flag", "ON");
+        assertTrue(h.oneTimePolls.isEmpty());
+        assertTrue(h.writes.isEmpty());
+    }
+
+    @Test
+    void rejectsInvalidCommandMappings() {
+        RecordingHandler h = start(Map.of(), channel("ok", "number", Map.of("address", 1)),
+                channel("unknown", "number", Map.of("address", 2, "commandType", "input", "write", "always")),
+                channel("missing", "number", Map.of("address", 2, "commandType", "coil", "write", "always")),
+                channel("coil", "switch",
+                        Map.of("address", 2, "commandType", "coil", "commandAddress", 3, "commandBit", 1, "write",
+                                "always")),
+                channel("orphan", "number", Map.of("address", 2, "commandBitLength", 1, "write", "always")),
+                channel("wide", "number",
+                        Map.of("address", 2, "commandBit", 15, "commandBitLength", 2, "write", "always")),
+                channel("float", "number",
+                        Map.of("address", 2, "dataType", "float32", "commandBit", 1, "write", "always")),
+                channel("overlap", "number",
+                        Map.of("address", 2, "dataType", "uint32", "commandAddress", 3, "write", "always")),
+                channel("end", "number",
+                        Map.of("address", 2, "dataType", "uint32", "commandAddress", 65535, "write", "always")));
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("unknown: unknown commandType"), description);
+        assertTrue(description.contains("missing: writing to another table needs commandAddress"), description);
+        assertTrue(description.contains("coil: commandBit needs holding"), description);
+        assertTrue(description.contains("orphan: commandBitLength needs commandBit"), description);
+        assertTrue(description.contains("wide: commandBit 15 with commandBitLength 2"), description);
+        assertTrue(description.contains("float: commandBit needs an integer dataType"), description);
+        assertTrue(description.contains("overlap: commandAddress overlaps"), description);
+        assertTrue(description.contains("end: commandAddress outside"), description);
+    }
+
+    @Test
     void commandAddressNeedsWrite() {
         RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "commandAddress", 2)),
                 channel("b", "number", Map.of("address", 3)));

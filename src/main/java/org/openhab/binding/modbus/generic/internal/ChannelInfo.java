@@ -39,21 +39,30 @@ import org.openhab.core.types.util.UnitUtils;
  * @param length number of registers, or bits for coils and discrete inputs
  * @param bits the configured part of the value, or null for the whole value
  * @param intervalMs 0 if the channel is not polled
- * @param commandType the type that commands are written to: {@code inputType}, or holding or coil for a
- *            {@code commandAddress}
+ * @param commandType the resolved destination table
  * @param commandStart the protocol address that commands are written to
+ * @param commandBits explicit command field, or null to use the default for the destination
  * @author Robert Danzmayr - Initial contribution
  */
 @NonNullByDefault
 record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputType, int start, int length,
         DataType type, Swap swap, @Nullable BitField bits, long intervalMs, @Nullable Unit<?> unit, WriteMode writeMode,
-        Map<BigDecimal, String> options, String commandType, int commandStart) {
+        Map<BigDecimal, String> options, String commandType, int commandStart, @Nullable BitField commandBits) {
 
     private static final long MIN_INTERVAL_MS = 10;
 
-    /** Whether commands go to another address than the one that is read. */
+    /** The same numeric address in two tables still needs two different read requests. */
     boolean separateCommand() {
-        return cfg.commandAddress != null;
+        return commandStart != start || !inputType.equals(commandType);
+    }
+
+    /** Inherit the state field only when writing back to the same holding registers. */
+    @Nullable
+    BitField writeBits() {
+        if (!"holding".equals(commandType)) {
+            return null;
+        }
+        return commandBits != null || separateCommand() ? commandBits : ownBits();
     }
 
     /** The part of the registers that belongs to this channel, or null if it fills them. */
@@ -147,46 +156,77 @@ record ChannelInfo(ChannelUID uid, Kind kind, RegisterConfig cfg, String inputTy
         if (min != null && max != null && min.compareTo(max) > 0) {
             throw new IllegalArgumentException("minValue is above maxValue");
         }
+        BitField bits = BlockPlanner.isBitType(inputType) ? null
+                : bitField(type, "bit", rc.bit, "bitLength", rc.bitLength);
         Integer commandAddress = rc.commandAddress;
-        String commandType = inputType;
-        int commandStart = start;
-        if (commandAddress != null) {
-            commandStart = commandAddress - cfg.addressing;
-            if (commandStart < 0) {
-                throw new IllegalArgumentException("commandAddress below " + cfg.addressing);
+        String commandType = resolveCommandType(rc, inputType, writeMode);
+        int commandStart = commandAddress == null ? start : commandAddress - cfg.addressing;
+        if (writeMode != WriteMode.NEVER) {
+            int width = "coil".equals(commandType) ? 1 : type.registers;
+            if (commandStart < 0 || commandStart > 65536 - width) {
+                throw new IllegalArgumentException("commandAddress outside the table");
             }
-            if (writeMode == WriteMode.NEVER) {
+            if ("holding".equals(inputType) && "holding".equals(commandType) && start != commandStart
+                    && Math.abs(commandStart - start) < width) {
+                throw new IllegalArgumentException("commandAddress overlaps part of the state");
+            }
+        }
+        Integer commandLength = rc.commandBitLength;
+        if (commandLength != null && rc.commandBit == null) {
+            throw new IllegalArgumentException("commandBitLength needs commandBit");
+        }
+        if (rc.commandBit != null && (!"holding".equals(commandType) || factor != null)) {
+            throw new IllegalArgumentException("commandBit needs holding registers without registerFactor");
+        }
+        BitField commandBits = bitField(type, "commandBit", rc.commandBit, "commandBitLength",
+                commandLength == null ? 1 : commandLength);
+        return new ChannelInfo(ch.getUID(), kind, rc, inputType, start, length, type,
+                Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap), bits,
+                writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode, parseOptions(rc.options), commandType,
+                commandStart, commandBits);
+    }
+
+    private static String resolveCommandType(RegisterConfig rc, String inputType, WriteMode writeMode) {
+        String commandType = rc.commandType.trim().toLowerCase(Locale.ROOT);
+        if (writeMode == WriteMode.NEVER) {
+            if (rc.commandAddress != null) {
                 throw new IllegalArgumentException("commandAddress needs write");
             }
-            commandType = BlockPlanner.isBitType(inputType) ? "coil" : "holding";
+            if (!"auto".equals(commandType) || rc.commandBit != null || rc.commandBitLength != null) {
+                throw new IllegalArgumentException("command mapping needs write");
+            }
         }
-        return new ChannelInfo(ch.getUID(), kind, rc, inputType, start, length, type,
-                Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap),
-                BlockPlanner.isBitType(inputType) ? null : bitField(rc, type),
-                writeMode == WriteMode.ONLY ? 0 : intervalMs, unit, writeMode, parseOptions(rc.options), commandType,
-                commandStart);
+        if ("auto".equals(commandType)) {
+            commandType = BlockPlanner.isBitType(inputType) ? "coil" : "holding";
+        } else if (!"holding".equals(commandType) && !"coil".equals(commandType)) {
+            throw new IllegalArgumentException("unknown commandType " + rc.commandType);
+        }
+        if (rc.commandAddress == null && writeMode != WriteMode.NEVER && !commandType.equals(inputType)) {
+            throw new IllegalArgumentException("writing to another table needs commandAddress");
+        }
+        return commandType;
     }
 
     static long millis(BigDecimal seconds) {
         return seconds.movePointRight(3).longValue();
     }
 
-    private static @Nullable BitField bitField(RegisterConfig rc, DataType type) {
-        Integer bit = rc.bit;
+    private static @Nullable BitField bitField(DataType type, String name, @Nullable Integer bit, String lengthName,
+            int length) {
         if (bit == null) {
-            if (rc.bitLength != 1) {
-                throw new IllegalArgumentException("bitLength needs bit");
+            if (length != 1) {
+                throw new IllegalArgumentException(lengthName + " needs " + name);
             }
             return null;
         }
         if (type.addressableBits() == 0) {
-            throw new IllegalArgumentException("bit needs an integer dataType");
+            throw new IllegalArgumentException(name + " needs an integer dataType");
         }
-        if (bit < 0 || rc.bitLength < 1 || bit + rc.bitLength > type.addressableBits()) {
-            throw new IllegalArgumentException(
-                    "bit " + bit + " with bitLength " + rc.bitLength + " is outside of " + rc.dataType);
+        if (bit < 0 || length < 1 || bit > type.addressableBits() - length) {
+            throw new IllegalArgumentException(name + " " + bit + " with " + lengthName + " " + length
+                    + " is outside of " + type.name().toLowerCase(Locale.ROOT));
         }
-        return new BitField(bit, rc.bitLength);
+        return new BitField(bit, length);
     }
 
     static ModbusReadFunctionCode functionCode(String inputType) {
