@@ -233,6 +233,11 @@ If it answers, only some blocks fail and the Thing stays `ONLINE` with a descrip
 Blocks that never answered do not count once another block has answered, because some devices stay silent for registers they do not have.
 The first answer brings the Thing back `ONLINE`, and blocks that were not read in between are read at once.
 
+All Things on one bridge share the bus, and requests run one after another.
+When the whole bus is down, every request waits for the timeout `maxTries` times, so the Things slow each other down and take longer to go `OFFLINE`.
+Blocks of registers a device does not answer have the same effect while the bus works.
+With `maxTries=1` the Things notice a dead bus about twice as fast; use it when the bus is reliable.
+
 ## Full Example
 
 ### Thing File
