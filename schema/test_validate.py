@@ -1,0 +1,46 @@
+"""Regression tests for the Thing UIDs used in Generic YAML configurations."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import re
+import unittest
+
+import jsonschema
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "schema/template.schema.json").read_text(encoding="utf-8"))
+
+
+class TemplateSchemaTest(unittest.TestCase):
+    def setUp(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        blocks = re.findall(r"^```yaml\n(version: .*?)^```$", readme, re.MULTILINE | re.DOTALL)
+        self.examples = [yaml.safe_load(block) for block in blocks]
+        self.validator = jsonschema.Draft202012Validator(SCHEMA)
+
+    def test_readme_configurations(self):
+        self.assertTrue(self.examples, "Expected at least one full YAML example in README.md")
+        for example in self.examples:
+            with self.subTest(things=list(example["things"])):
+                self.validator.validate(example)
+
+    def test_invalid_channel_parameter_in_both_uid_forms(self):
+        # Keep the TCP bridge in the example. Only Generic Things use the channel schema.
+        qualified = "modbus:generic:battery:device"
+        battery = next(doc for doc in self.examples if qualified in doc["things"])
+        for uid in (qualified, "modbus:generic:device"):
+            with self.subTest(uid=uid):
+                example = deepcopy(battery)
+                device = example["things"].pop(qualified)
+                example["things"][uid] = device
+                config = device["channels"]["power"]["config"]
+                self.validator.validate(example)
+                config["scanIntervall"] = config.pop("scanInterval")
+                paths = [list(error.path) for error in self.validator.iter_errors(example)]
+                self.assertEqual(paths, [["things", uid, "channels", "power", "config"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
