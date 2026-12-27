@@ -1,4 +1,4 @@
--include: itest-common.bndrun
+-include: ../itest-common.bndrun
 
 Bundle-SymbolicName: ${project.artifactId}
 Fragment-Host: org.openhab.binding.modbus
