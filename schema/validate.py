@@ -28,7 +28,7 @@ def config_parameters():
 
 
 def schema_parameters(schema):
-    thing = schema["properties"]["things"]["patternProperties"]["^modbus:generic:[A-Za-z0-9_-]+$"]
+    thing = schema["properties"]["things"]["patternProperties"]["^modbus:generic:"]
     channel = thing["properties"]["channels"]["additionalProperties"]["allOf"][0]
     return {
         "thing-type:modbus:generic": set(thing["properties"]["config"]["properties"]),

@@ -15,7 +15,7 @@
     "things": {
       "type": "object",
       "patternProperties": {
-        "^modbus:generic:[A-Za-z0-9_-]+$": {
+        "^modbus:generic:": {
           "type": "object",
           "required": [
             "channels"
