@@ -990,6 +990,85 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void convertsUnitsBeforeLimitsAndInverseScaling() {
+        RecordingHandler h = start(Map.of(),
+                untyped("power", "Number:Power", Map.of("address", 12, "unit", "W", "write", "always", "scale",
+                        new BigDecimal("0.1"), "offset", new BigDecimal("10"), "max", 1100, "dataType", "uint16")));
+        ChannelUID uid = new ChannelUID(THING_UID, "power");
+        h.handleCommand(uid, QuantityType.valueOf("1 kW"));
+        assertEquals(9900, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+        h.handleCommand(uid, QuantityType.valueOf("1.2 kW"));
+        h.handleCommand(uid, QuantityType.valueOf("1 kWh"));
+        assertEquals(1, h.writes.size());
+        Poll read = h.polls.getFirst();
+        read.callback().handle(registers(read.request(), 9900));
+        verify(callback).stateUpdated(eq(uid), eq(QuantityType.valueOf("1000 W")));
+    }
+
+    @Test
+    void distinguishesDimensionlessQuantitiesFromPercentageControls() {
+        RecordingHandler h = start(Map.of(), untyped("soc", "Number:Dimensionless", Map.of("address", 10, "unit", "%")),
+                untyped("light", "Dimmer", Map.of("address", 11, "write", "always")),
+                untyped("blind", "Rollershutter", Map.of("address", 12, "write", "always")));
+        assertEquals("Number:Dimensionless", acceptedItemType(h, "soc"));
+        assertEquals("modbus:number", channelType(h, "soc"));
+        assertEquals("modbus:dimmer", channelType(h, "light"));
+        assertEquals("modbus:rollershutter", channelType(h, "blind"));
+        Poll read = h.polls.getFirst();
+        read.callback().handle(registers(read.request(), 50, 50, 50));
+        var state = org.mockito.ArgumentCaptor.forClass(State.class);
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "soc")), state.capture());
+        assertTrue(state.getValue() instanceof QuantityType<?>);
+        assertEquals(QuantityType.valueOf("50 %"), state.getValue());
+        for (String id : List.of("light", "blind")) {
+            verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, id)), state.capture());
+            assertTrue(state.getValue() instanceof PercentType);
+            assertEquals(new PercentType(50), state.getValue());
+        }
+    }
+
+    @Test
+    void commandAddressSelectsTheWritableTableForTheReadFamily() {
+        RecordingHandler h = start(Map.of(),
+                channel("input", "switch",
+                        Map.of("inputType", "input", "address", 1, "bit", 2, "commandAddress", 11, "write", "always")),
+                channel("discrete", "switch",
+                        Map.of("inputType", "discrete_input", "address", 2, "commandAddress", 12, "write", "always")));
+        command(h, "input", "ON");
+        Write register = h.writes.getFirst();
+        assertInstanceOf(ModbusWriteRegisterRequestBlueprint.class, register.request());
+        assertEquals(11, register.address());
+        assertEquals(1, register.register(0));
+        register.succeed();
+        command(h, "discrete", "ON");
+        Write coil = h.writes.getLast();
+        assertInstanceOf(ModbusWriteCoilRequestBlueprint.class, coil.request());
+        assertEquals(12, coil.address());
+        assertTrue(h.oneTimePolls.isEmpty());
+    }
+
+    @Test
+    void resolvedChannelTypesSurviveHandlerRecreation() {
+        RecordingHandler initial = start(Map.of(), untyped("power", "Number:Power", Map.of("address", 1, "unit", "W")),
+                untyped("lamp", "Dimmer", Map.of("address", 2)),
+                untyped("blind", "Rollershutter", Map.of("address", 3)),
+                untyped("door", "Contact", Map.of("address", 4, "inputType", "discrete_input")),
+                untyped("status", "String", Map.of("address", 5)), untyped("pump", "Switch", Map.of("address", 6)));
+        Thing resolved = initial.getThing();
+        initial.dispose();
+        RecordingHandler restored = start(resolved);
+        assertEquals("Number:Power", acceptedItemType(restored, "power"));
+        assertEquals("modbus:number", channelType(restored, "power"));
+        for (var entry : Map
+                .of("lamp", "Dimmer", "blind", "Rollershutter", "door", "Contact", "status", "String", "pump", "Switch")
+                .entrySet()) {
+            assertEquals(entry.getValue(), acceptedItemType(restored, entry.getKey()));
+            assertEquals("modbus:" + entry.getValue().toLowerCase(Locale.ROOT), channelType(restored, entry.getKey()));
+        }
+    }
+
+    @Test
     void thingWithWriteOnlyChannelsIsOnline() {
         RecordingHandler h = start(Map.of(), channel("a", "switch",
                 Map.of("address", 1, "commandOn", 2, "commandOff", 1, "write", "only", "verify", true)));

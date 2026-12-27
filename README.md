@@ -233,6 +233,17 @@ They are compared after unit conversion, so `22 °C` and `71.6 °F` are both che
 `step` rounds a command to a value that the device accepts, for example `step: 0.5` turns `21.3 °C` into `21.5 °C`; rounding happens before the limits are checked.
 `min`, `max` and `step` also set the range and step of sliders in the UI.
 
+For a power limit stored in tenths of a watt with a 10 W offset, use `unit: W`, `scale: 0.1` and `offset: 10`.
+A linked `Number:Power` Item can send `1.2 kW`.
+The binding converts it to 1200 W before reversing the scaling, so the device receives `(1200 - 10) / 0.1 = 11900`.
+
+```yaml
+power-limit:
+  itemType: Number
+  itemDimension: Power
+  config: { address: 100, dataType: uint16, unit: W, scale: 0.1, offset: 10, write: always, min: 10, max: 2000 }
+```
+
 Modbus can only write complete registers.
 When writing part of a register, the binding reads the destination just before writing and keeps all other bits.
 This requires a readable destination even with `write: only`.
@@ -469,6 +480,9 @@ Bridge modbus:tcp:battery "Battery" [ host="192.168.1.50", port=502, id=1 ] {
 
 The same device, with the standard `itemType` and `itemDimension` of openHAB instead of a channel type.
 `itemDimension` must fit `unit`.
+For a battery charge of 50%, use `Number` with `itemDimension: Dimensionless` and `unit: "%"`.
+A lamp brightness of 50% uses `itemType: Dimmer` and a shade position uses `itemType: Rollershutter`.
+Both controls take values from 0 to 100 without a configured unit.
 
 ```yaml
 version: 1

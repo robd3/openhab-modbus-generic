@@ -58,13 +58,13 @@ import org.openhab.core.thing.link.ItemChannelLinkRegistry;
  */
 @NonNullByDefault
 public abstract class GenericWireFixture extends JavaOSGiTest {
-    private static final ThingUID ENDPOINT = new ThingUID("modbus:tcp:generic-test");
+    protected static final ThingUID ENDPOINT = new ThingUID("modbus:tcp:generic-test");
     protected static final ThingUID DEVICE = new ThingUID("modbus:generic:generic-test:device");
     protected static final String ITEM = "GenericYamlValue";
 
     private @NonNullByDefault({}) ManagedThingProvider managed;
     protected @NonNullByDefault({}) ThingRegistry things;
-    private @NonNullByDefault({}) ItemChannelLinkRegistry links;
+    protected @NonNullByDefault({}) ItemChannelLinkRegistry links;
     protected @NonNullByDefault({}) ItemRegistry items;
     protected @NonNullByDefault({}) EventPublisher events;
     private @NonNullByDefault({}) WatchService.WatchEventListener yaml;
@@ -115,12 +115,16 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
     }
 
     protected void load(String content) throws IOException {
-        Files.writeString(file, content);
-        yaml.processWatchEvent(WatchService.Kind.CREATE, file);
+        applyYaml(WatchService.Kind.CREATE, content);
         waitForAssert(() -> {
             assertNotNull(things.get(DEVICE));
             assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(DEVICE)).getStatus());
         });
+    }
+
+    protected void applyYaml(WatchService.Kind kind, String content) throws IOException {
+        Files.writeString(file, content);
+        yaml.processWatchEvent(kind, file);
     }
 
     protected final Map<Integer, Integer> registers = new ConcurrentHashMap<>();
