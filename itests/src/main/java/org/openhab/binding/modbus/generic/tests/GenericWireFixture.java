@@ -126,6 +126,11 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
     protected final Map<Integer, Integer> registers = new ConcurrentHashMap<>();
     private final BlockingQueue<String> writes = new LinkedBlockingQueue<>();
 
+    protected Map<Integer, Integer> registersFor(int unit) {
+        assertEquals(1, unit);
+        return registers;
+    }
+
     protected void expectWrite(String pdu) throws InterruptedException {
         assertEquals(pdu, writes.poll(5, TimeUnit.SECONDS));
     }
@@ -163,7 +168,7 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
         private void respond(Socket socket, byte[] request) throws IOException {
             assertEquals(12, request.length);
             assertEquals(0, word(request, 2));
-            assertEquals(1, request[6]);
+            Map<Integer, Integer> values = registersFor(Byte.toUnsignedInt(request[6]));
             int address = word(request, 8);
             int data = word(request, 10);
             int length = word(request, 4);
@@ -171,9 +176,9 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             if (function == 3 || function == 4) {
                 assertEquals(6, length);
                 assertEquals(1, data);
-                int value = registers.getOrDefault(address, 0);
-                socket.getOutputStream().write(new byte[] { request[0], request[1], 0, 0, 0, 5, 1, request[7], 2,
-                        (byte) (value >>> 8), (byte) value });
+                int value = values.getOrDefault(address, 0);
+                socket.getOutputStream().write(new byte[] { request[0], request[1], 0, 0, 0, 5, request[6], request[7],
+                        2, (byte) (value >>> 8), (byte) value });
                 return;
             }
 
@@ -188,6 +193,9 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             assertEquals(6 + bytes, length);
             byte[] payload = socket.getInputStream().readNBytes(bytes);
             assertEquals(bytes, payload.length);
+            if (function == 6) {
+                values.put(address, data);
+            }
             request[5] = 6;
             socket.getOutputStream().write(request);
             HexFormat hex = HexFormat.of();
