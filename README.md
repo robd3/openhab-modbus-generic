@@ -17,6 +17,8 @@ Highlights:
 The `poller` and `data` Things of the Modbus Binding remain the better choice for single registers that need transformations or a custom read/write layout.
 This binding is meant for devices with many registers, where one `poller` and one `data` Thing per value would be hard to maintain.
 
+See [Compare a legacy poller with a Generic Thing](docs/legacy-poller.md) for a read-only example with byte and word ordering.
+
 ## Supported Things
 
 | Thing type | Description                                                           |
@@ -197,6 +199,9 @@ This requires a readable destination even with `write: only`.
 If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
+When a Thing is reinitialized, pending commands are discarded and late responses cannot update the new channels.
+A command already sent to the device can still take effect.
+Relinking an Item keeps in-flight commands for unchanged channels.
 
 ### Raw Writes from Scripts
 
@@ -224,14 +229,31 @@ A successful raw write does not trigger a read or post channel states or timesta
 Linked readable channels update on their next scheduled poll or when their Items receive a `REFRESH` command.
 With `scanInterval: 0`, use `REFRESH` after the device has applied the change.
 
-For example, in JavaScript Scripting, a device requires two words at addresses 100 and 101 in a single FC16 request.
+#### Set a lighting schedule with one request
+
+Suppose a lighting controller accepts the start and end of its daily lighting period only as a pair.
+Holding registers 100 and 101 store minutes since midnight.
+For 07:30 to 19:00, send 450 and 1140 in one FC16 request.
+Use the UID of the Generic Thing in your JavaScript Scripting rule and check the addresses against your device manual.
 
 ```javascript
-const device = actions.get('modbus', 'modbus:generic:bridge:device');
-if (!device || !device.writeHoldingRegisters(100, Java.to([0x1234, 0x5678], 'int[]'))) {
-  console.warn('Could not queue the Modbus write');
+const lights = actions.get('modbus', 'modbus:generic:plant:lights');
+const schedule = Java.to([7 * 60 + 30, 19 * 60], 'int[]');
+if (!lights || !lights.writeHoldingRegisters(100, schedule)) {
+  console.warn('Could not queue the lighting schedule');
 }
 ```
+
+#### Select the required function code
+
+Suppose the controller also has an indicator on coil 8 and stores brightness from 0 to 100 in holding register 110.
+With the same `lights` object, choose the call specified by the device manual for each operation.
+Each row is an independent example.
+
+| Operation | Single write | Multiple write with one value |
+|---|---|---|
+| Turn on the indicator | `lights.writeCoil(8, true)` (FC05) | `lights.writeCoils(8, Java.to([true], 'boolean[]'))` (FC15) |
+| Set brightness to 60% | `lights.writeHoldingRegister(110, 60)` (FC06) | `lights.writeHoldingRegisters(110, Java.to([60], 'int[]'))` (FC16) |
 
 A return value of `true` means the request was queued for asynchronous execution.
 Check the device separately to confirm the result.
@@ -265,7 +287,12 @@ Type switch : relay "Relay" [ address=14240, bit=0, commandAddress=14241, comman
 
 `commandType: auto` selects `holding` for `holding` and `input`, or `coil` for `coil` and `discrete_input`.
 Set `commandAddress` whenever the state and command use different tables, even if their addresses have the same number.
-For example, this switch reads bit 3 of holding register 100 and writes coil 200.
+
+#### Read a relay status bit and write a coil
+
+Suppose a controller reports the relay state in bit 3 of holding register 100 but takes commands on coil 200.
+Add this channel under the Generic Thing's `channels` and link it to a Switch Item.
+The examples use zero-based addresses and the default `writeMultiple: false`.
 
 ```yaml
 relay:
@@ -273,15 +300,37 @@ relay:
   config: { address: 100, bit: 3, commandType: coil, commandAddress: 200, write: always }
 ```
 
-Use `commandBit` and optionally `commandBitLength` to write a field in a holding register.
-They require an integer `dataType` without `registerFactor`.
-Here the state is in bits 3 and 4 of register 100, and commands update bits 6 and 7 of register 200.
+A value of `0x0008` in register 100 shows the relay as `ON`.
+Sending `OFF` writes `false` to coil 200 using FC05.
+The next poll reads register 100 to report the actual state.
+
+#### Change a fan speed without disturbing other settings
+
+On a different controller, the fan reports its speed in bits 3 and 4 of holding register 100.
+Commands select the speed in bits 6 and 7 of holding register 200.
+Use `commandBit` and optionally `commandBitLength` with an integer `dataType` and no `registerFactor`.
 
 ```yaml
-mode:
+fan-speed:
   type: number
-  config: { address: 100, bit: 3, bitLength: 2, commandAddress: 200, commandBit: 6, commandBitLength: 2, write: on-change }
+  config:
+    address: 100
+    bit: 3
+    bitLength: 2
+    commandAddress: 200
+    commandBit: 6
+    commandBitLength: 2
+    options: "0=Off,1=Low,2=Medium,3=High"
+    write: on-change
 ```
+
+Send the number `2` to the linked Number Item to select Medium.
+If register 100 already reports Medium, the binding skips the command.
+If it reports Low, the binding reads register 200 and replaces just the two speed bits.
+For example, `0xA57F` becomes `0xA5BF` in the FC06 request.
+If the destination read fails, nothing is written.
+
+#### Command mapping rules
 
 - Without `commandBit`, writing to the same holding register keeps the state field, including the byte selected by `int8` or `uint8`.
   **Upgrade note:** Earlier versions overwrote the whole register when `commandAddress` repeated `address`.
