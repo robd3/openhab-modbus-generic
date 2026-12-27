@@ -12,7 +12,7 @@
 			<label>Unit ID</label>
 			<description>Empty means the unit id of the bridge.</description>
 		</parameter>
-		<parameter name="scanInterval" type="decimal" min="0" unit="s">
+		<parameter name="scanInterval" type="decimal" min="0" unit="s" step="0.001">
 			<label>Poll Interval</label>
 			<description>0 means that the channels are only read once at the start and on a refresh command.</description>
 			<default>30</default>
@@ -190,7 +190,7 @@
 			<description>Raw value read as ON or OPEN. Defaults to the configured ON value unless commandAddress or commandBit is
 				set. Otherwise any non-zero value means ON.</description>
 		</parameter>
-		<parameter name="scanInterval" type="decimal" min="0" unit="s">
+		<parameter name="scanInterval" type="decimal" min="0" unit="s" step="0.001">
 			<label>Poll Interval</label>
 			<description>Empty means the Thing default, 0 means only once at the start and on a refresh command.</description>
 		</parameter>

@@ -86,6 +86,11 @@ With `expect`, a template checks after the start that it fits the connected devi
 | `errorPolicy`             | text    | undef   | Value of a channel that cannot be read: `undef` or `keepLast`. With `undef`, all channels become UNDEF when the Thing goes OFFLINE. |
 | `updateUnchangedInterval` | decimal | 600     | Seconds after which an unchanged value is posted again. `0`: after every poll.                               |
 
+The Thing and individual channels accept `scanInterval` in seconds with millisecond steps.
+For example, set the Thing to `5` and a fast power channel to `0.125` to poll that channel every 125 ms.
+The minimum positive interval is 10 ms.
+The device response time and other traffic on the bus can slow down polling.
+
 ## Channels
 
 The user adds one channel for each value of the device.
