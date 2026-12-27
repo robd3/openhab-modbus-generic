@@ -38,14 +38,18 @@ final class WriteQueue {
     private @Nullable Future<?> running;
     private boolean closed;
 
-    /** Runs the step after all earlier writes. */
-    synchronized void add(Step step) {
+    /** Returns true if the step was submitted or queued behind earlier writes. */
+    synchronized boolean add(Step step) {
+        if (closed) {
+            return false;
+        }
         waiting.addLast(step);
         Future<?> request = running;
         // the Future is done after the callback, so this is only true for a request that ended without one
         if (request == null || request.isDone()) {
             next();
         }
+        return running != null;
     }
 
     /** Continues the running write with another request. */

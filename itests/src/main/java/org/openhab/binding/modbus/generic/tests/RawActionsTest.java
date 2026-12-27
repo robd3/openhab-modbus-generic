@@ -1,0 +1,66 @@
+/*
+ * Copyright (c) 2010-2026 Contributors to the openHAB project
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
+package org.openhab.binding.modbus.generic.tests;
+
+import static java.util.Objects.requireNonNull;
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.junit.jupiter.api.Test;
+import org.openhab.core.automation.module.script.ScriptExtensionProvider;
+import org.openhab.core.automation.module.script.defaultscope.ScriptThingActions;
+
+/**
+ * Look up the actions as a script does and check the complete request PDUs.
+ *
+ * @author Sami Salonen - Integration tests
+ */
+@NonNullByDefault
+public class RawActionsTest extends GenericWireFixture {
+    @Test
+    public void arrayLengthDoesNotChooseTheFunctionCode() throws Exception {
+        load("""
+                version: 1
+                things:
+                  modbus:generic:generic-test:device:
+                    bridge: modbus:tcp:generic-test
+                    config: { addressing: 1, writeMultiple: true, maxTries: 1 }
+                    channels:
+                      state:
+                        itemType: Number
+                        config: { address: 100, scale: 0.1 }
+                """);
+        var provider = getServices(ScriptExtensionProvider.class, ref -> true).stream()
+                .filter(p -> p.getTypes().contains("actions")).findFirst().orElseThrow();
+        var scripts = assertInstanceOf(ScriptThingActions.class, provider.get("generic-test", "actions"));
+        waitForAssert(() -> assertNotNull(scripts.get("modbus", DEVICE.toString())));
+        var actions = requireNonNull(scripts.get("modbus", DEVICE.toString()));
+        // The binding implementation is private to its OSGi bundle.
+        var type = actions.getClass();
+        var coils = type.getMethod("writeCoils", int.class, boolean[].class);
+        var words = type.getMethod("writeHoldingRegisters", int.class, int[].class);
+        assertEquals(true, type.getMethod("writeCoil", int.class, boolean.class).invoke(actions, 0, true));
+        assertEquals(true, coils.invoke(actions, 1, new boolean[] { false }));
+        assertEquals(true, type.getMethod("writeHoldingRegister", int.class, int.class).invoke(actions, 100, 65535));
+        assertEquals(true, words.invoke(actions, 101, new int[] { 0x1234 }));
+        assertEquals(true,
+                coils.invoke(actions, 2, new boolean[] { true, false, true, false, false, false, false, false, true }));
+        assertEquals(true, words.invoke(actions, 102, new int[] { 0x8000, 0x1234 }));
+        expectWrite("050000ff00");
+        expectWrite("0f000100010100");
+        expectWrite("060064ffff");
+        expectWrite("1000650001021234");
+        expectWrite("0f00020009020501");
+        expectWrite("10006600020480001234");
+    }
+}

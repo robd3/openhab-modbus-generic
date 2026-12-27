@@ -145,6 +145,46 @@ If that read fails, nothing is written.
 Writes of a Thing are sent one after the other, so channels that share a register can be commanded at the same time.
 A change that the device or another Modbus client makes between that read and the write is lost.
 
+### Raw Writes from Scripts
+
+For devices that need a specific Modbus function or several values in one request, use the actions of the Generic Thing.
+They take **zero-based protocol addresses** from 0 to 65535, regardless of `addressing`.
+The last address must also fit in this range.
+
+| Action                                     | Function | Values                                      |
+|--------------------------------------------|----------|---------------------------------------------|
+| `writeCoil(address, value)`                | FC05     | One boolean                                 |
+| `writeHoldingRegister(address, value)`     | FC06     | One unsigned integer from 0 to 65535        |
+| `writeCoils(address, values)`              | FC15     | A `boolean[]` with 1 to 1968 values         |
+| `writeHoldingRegisters(address, values)`   | FC16     | An `int[]` with 1 to 123 unsigned words     |
+
+Arrays start at the given address and occupy consecutive addresses.
+A one-element array selects FC15 or FC16 even when `writeMultiple` is false.
+Scalar methods always use FC05 or FC06.
+
+**Check the device manual before using these actions.**
+Raw writes can target any address, including addresses without channels and those of read-only channels.
+They bypass channel limits, scaling, byte and word swaps, bit preservation and verification.
+They share the Thing's unit ID, write retries, queue and write statistics with channel commands.
+Scripts call these actions directly on the Thing without an Item or channel.
+A successful raw write does not trigger a read or post channel states or timestamps.
+Linked readable channels update on their next scheduled poll or when their Items receive a `REFRESH` command.
+With `scanInterval: 0`, use `REFRESH` after the device has applied the change.
+
+For example, in JavaScript Scripting, a device requires two words at addresses 100 and 101 in a single FC16 request.
+
+```javascript
+const device = actions.get('modbus', 'modbus:generic:bridge:device');
+if (!device || !device.writeHoldingRegisters(100, Java.to([0x1234, 0x5678], 'int[]'))) {
+  console.warn('Could not queue the Modbus write');
+}
+```
+
+A return value of `true` means the request was queued for asynchronous execution.
+Check the device separately to confirm the result.
+The action returns `false` if the Thing is unavailable or immediate submission fails.
+Invalid addresses, lengths and register values throw `IllegalArgumentException`.
+
 ### Options
 
 Devices often code a mode or state as a number.

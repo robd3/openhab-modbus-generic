@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -75,6 +77,7 @@ import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.Command;
@@ -174,6 +177,11 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     public GenericDeviceHandler(Thing thing, GenericStateDescriptionProvider stateDescriptions) {
         super(thing);
         this.stateDescriptions = stateDescriptions;
+    }
+
+    @Override
+    public Collection<Class<? extends ThingHandlerService>> getServices() {
+        return Set.of(GenericActions.class);
     }
 
     @Override
@@ -815,6 +823,47 @@ public class GenericDeviceHandler extends BaseModbusThingHandler {
     }
 
     // ---------------------------------------------------------------- writing
+
+    /** Capture the payload before returning to the script and serialize it with channel read-modify-write cycles. */
+    boolean enqueueRawWrite(BiFunction<Integer, Integer, ModbusWriteRequestBlueprint> create) {
+        WriteQueue queue = writeQueue;
+        if (!canWriteRaw(queue)) {
+            return false;
+        }
+        ModbusWriteRequestBlueprint write = create.apply(slaveId, writeTries());
+        return queue.add(() -> submitRawWrite(queue, write));
+    }
+
+    private boolean canWriteRaw(WriteQueue queue) {
+        ThingStatus status = thing.getStatus();
+        // Each initialization owns a new WriteQueue. Ignore requests from a previous initialization.
+        return plan != null && queue.equals(writeQueue)
+                && (status == ThingStatus.ONLINE || status == ThingStatus.UNKNOWN);
+    }
+
+    private @Nullable Future<?> submitRawWrite(WriteQueue queue, ModbusWriteRequestBlueprint write) {
+        if (!canWriteRaw(queue)) {
+            writeErrors.incrementAndGet();
+            return null;
+        }
+        try {
+            return submitOneTimeWrite(write, r -> {
+                writes.incrementAndGet();
+                queue.next();
+            }, f -> {
+                rawWriteFailed(write, f.getCause());
+                queue.next();
+            });
+        } catch (IllegalStateException e) {
+            rawWriteFailed(write, e);
+            return null;
+        }
+    }
+
+    private void rawWriteFailed(ModbusWriteRequestBlueprint write, Exception cause) {
+        writeErrors.incrementAndGet();
+        logger.debug("{}: raw write at {} failed: {}", thing.getUID(), write.getReference(), cause.getMessage());
+    }
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {

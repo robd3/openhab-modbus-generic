@@ -1002,6 +1002,151 @@ class GenericDeviceHandlerTest {
         verifyPosted("readOnly", 8, 2);
     }
 
+    private static GenericActions actions(RecordingHandler h) {
+        assertTrue(h.getServices().contains(GenericActions.class));
+        GenericActions actions = new GenericActions();
+        actions.setThingHandler(h);
+        return actions;
+    }
+
+    @Test
+    void rawActionsSelectFunctionByMethodAndUseProtocolAddresses() {
+        RecordingHandler h = start(
+                Map.of("slave", 7, "addressing", 1, "swap", "byte", "writeMultiple", true, "writeMaxTries", 2));
+        GenericActions actions = actions(h);
+
+        assertTrue(actions.writeCoil(0, true));
+        assertTrue(actions.writeHoldingRegister(65535, 0xFE12));
+        assertTrue(actions.writeCoils(2, new boolean[] { false }));
+        assertTrue(actions.writeHoldingRegisters(3, new int[] { 0 }));
+        for (int i = 0; i < 4; i++) {
+            assertEquals(i + 1, h.writes.size());
+            Write write = h.writes.get(i);
+            assertEquals(7, write.request().getUnitID());
+            assertEquals(2, write.request().getMaxTries());
+            write.succeed();
+        }
+        assertEquals(List.of(0, 65535, 2, 3), h.writes.stream().map(Write::address).toList());
+        assertEquals(
+                List.of(ModbusWriteFunctionCode.WRITE_COIL, ModbusWriteFunctionCode.WRITE_SINGLE_REGISTER,
+                        ModbusWriteFunctionCode.WRITE_MULTIPLE_COILS, ModbusWriteFunctionCode.WRITE_MULTIPLE_REGISTERS),
+                h.writes.stream().map(w -> w.request().getFunctionCode()).toList());
+        assertEquals(0xFE12, h.writes.get(1).register(0));
+        assertEquals(0, h.writes.get(3).register(0));
+        assertTrue(((ModbusWriteCoilRequestBlueprint) h.writes.getFirst().request()).getCoils().getBit(0));
+        assertFalse(((ModbusWriteCoilRequestBlueprint) h.writes.get(2).request()).getCoils().getBit(0));
+        assertTrue(h.oneTimePolls.isEmpty());
+    }
+
+    @Test
+    void rawWritesKeepPayloadAndWaitForReadModifyWrite() {
+        RecordingHandler h = start(Map.of(),
+                channel("bit", "switch", Map.of("address", 10, "bit", 0, "write", "always")));
+        GenericActions actions = actions(h);
+        command(h, "bit", "ON");
+        int[] words = { 0xFFFF, 42 };
+        boolean[] bits = { true, false };
+        assertTrue(actions.writeHoldingRegisters(10, words));
+        assertTrue(actions.writeCoils(4, bits));
+        words[0] = 0;
+        bits[0] = false;
+        command(h, "bit", "OFF");
+
+        assertTrue(h.writes.isEmpty());
+        answerRead(h, 0, 2);
+        assertEquals(3, h.writes.getFirst().register(0));
+        h.writes.getFirst().succeed();
+        Write registers = h.writes.get(1);
+        assertEquals(0xFFFF, registers.register(0));
+        assertEquals(42, registers.register(1));
+        registers.failure().handle(new AsyncModbusFailure<>(registers.request(), new ModbusSlaveIOException()));
+        Write coils = h.writes.get(2);
+        BitArray written = ((ModbusWriteCoilRequestBlueprint) coils.request()).getCoils();
+        assertTrue(written.getBit(0));
+        assertFalse(written.getBit(1));
+        assertEquals(1, h.oneTimePolls.size());
+        coils.succeed();
+        assertEquals(2, h.oneTimePolls.size());
+    }
+
+    @Test
+    void rawActionsCheckEntireRangeBeforeQueueing() {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        assertThrows(IllegalArgumentException.class, () -> actions.writeCoil(-1, true));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeCoils(0, new boolean[0]));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeCoils(65535, new boolean[2]));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeCoils(0, new boolean[1969]));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegister(Integer.MAX_VALUE, 0));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegister(0, -1));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegisters(0, new int[] { 1, 65536 }));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegisters(0, new int[0]));
+        assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegisters(0, new int[124]));
+        assertTrue(h.writes.isEmpty());
+        assertTrue(actions.writeCoils(65536 - 1968, new boolean[1968]));
+        h.writes.getFirst().succeed();
+        assertTrue(actions.writeHoldingRegisters(65536 - 123, new int[123]));
+        assertEquals(2, h.writes.size());
+    }
+
+    @Test
+    void rawActionsRejectUnavailableHandlerAndDropPendingWritesOnDispose() {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        assertTrue(actions.writeCoil(1, true));
+        assertTrue(actions.writeCoil(2, true));
+        h.dispose();
+        assertFalse(actions.writeCoil(3, true));
+        h.modbusInitialize();
+        assertTrue(actions.writeCoil(4, true));
+        assertTrue(actions.writeCoil(5, true));
+        h.writes.getFirst().succeed();
+        assertEquals(List.of(1, 4), h.writes.stream().map(Write::address).toList());
+        h.writes.get(1).succeed();
+        assertEquals(5, h.writes.getLast().address());
+
+        actions.setThingHandler(null);
+        assertFalse(actions.writeHoldingRegister(6, 1));
+    }
+
+    @Test
+    void rawActionsCheckAvailabilityAgainWhenDequeued() {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        assertTrue(actions.writeCoil(1, true));
+        assertTrue(actions.writeCoil(2, true));
+
+        ThingStatusInfo offline = mock(ThingStatusInfo.class);
+        when(offline.getStatus()).thenReturn(ThingStatus.OFFLINE);
+        h.bridgeStatusChanged(offline);
+        assertFalse(actions.writeCoil(3, true));
+        h.writes.getFirst().succeed();
+        assertEquals(1, h.writes.size());
+    }
+
+    @Test
+    void rawActionsReportImmediateSubmissionFailureAndKeepQueueUsable() {
+        RecordingHandler h = new RecordingHandler(thing(Map.of())) {
+            private boolean first = true;
+
+            @Override
+            public Future<?> submitOneTimeWrite(ModbusWriteRequestBlueprint request, ModbusWriteCallback resultCallback,
+                    ModbusFailureCallback<ModbusWriteRequestBlueprint> failureCallback) {
+                if (first) {
+                    first = false;
+                    throw new IllegalStateException("no connection");
+                }
+                return super.submitOneTimeWrite(request, resultCallback, failureCallback);
+            }
+        };
+        handler = h;
+        connect(h);
+        GenericActions actions = actions(h);
+        assertFalse(actions.writeHoldingRegister(1, 123));
+        assertTrue(actions.writeHoldingRegister(2, 42));
+        assertEquals(2, h.writes.getFirst().address());
+    }
+
     @Test
     void functionsForSeveralAndTriesOfWrites() {
         RecordingHandler h = start(Map.of("writeMultiple", true, "maxTries", 3, "writeMaxTries", 1),
