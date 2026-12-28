@@ -1,15 +1,18 @@
 """Run the Generic bundle in the released openHAB integration test runtime."""
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+from rtu import virtual_bus
 
-def maven(directory, *args):
-    subprocess.run(["mvn", "-B", "-ntp", *args], cwd=directory, check=True)
+
+def maven(directory, *args, env=None):
+    subprocess.run(["mvn", "-B", "-ntp", *args], cwd=directory, env=env, check=True)
 
 
 def check_results(module):
@@ -44,7 +47,9 @@ def main():
         for name in ("pom.xml", "itest.bndrun"):
             shutil.copy(here / name, module)
         shutil.copytree(here / "src", module / "src")
-        maven(module, "-DskipChecks", "-Dmarkdownlint.skip=true", "verify")
+        with virtual_bus() as port:
+            maven(module, "-DskipChecks", "-Dmarkdownlint.skip=true", "verify",
+                  env={**os.environ, "GENERIC_RTU_PORT": port})
         check_results(module)
 
 

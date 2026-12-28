@@ -43,13 +43,17 @@ mvn i18n:generate-default-translations
 
 `templates/` holds YAML device definitions (one Thing per device) that can be copied to `conf/yaml/` and adapted (bridge UID, Thing ID).
 
-## Modbus TCP integration tests
+## Modbus TCP and serial RTU integration tests
 
 The `integration-tests` CI job runs the binding with the official openHAB 5.3.0 runtime.
-It uses native YAML, volatile storage and a simulated Modbus TCP device on an ephemeral loopback port.
+It uses native YAML, volatile storage, a loopback TCP device and a virtual serial bus.
+The runner creates a private pseudo-terminal with Python's standard library.
+The openHAB serial bridge opens one end and a simulator answers as units 3 and 7 on the other.
+Both units expose holding register 100. The simulator checks the RTU CRC, read requests and exact writes.
+No serial hardware or external simulator is required.
 The standalone Maven build still runs only the unit tests.
 
-To run the same integration tests locally, use Java 21, Maven and Python 3.
+To run the same integration tests locally, use Java 21, Maven and Python 3 on a POSIX system with pseudo-terminal support.
 From the Generic repository root, run the following commands.
 
 ```sh

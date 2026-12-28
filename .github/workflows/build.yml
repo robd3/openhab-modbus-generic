@@ -106,6 +106,6 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Test the Generic bundle over Modbus TCP
+      - name: Test the Generic bundle over Modbus TCP and serial RTU
         working-directory: generic
         run: python3 itests/run.py ../openhab-addons
