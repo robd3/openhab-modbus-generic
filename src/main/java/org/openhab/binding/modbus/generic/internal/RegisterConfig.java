@@ -29,7 +29,9 @@ import org.eclipse.jdt.annotation.Nullable;
 public class RegisterConfig {
     /** holding, input, coil or discrete_input. */
     public String inputType = "holding";
-    public @Nullable Integer address;
+    public @Nullable String address;
+    /** Channel transformation chain for a read-only hex record. */
+    public @Nullable String readTransform;
     /** Address that commands are written to, if it differs from the one that is read; null means {@link #address}. */
     public @Nullable Integer commandAddress;
     /** auto, holding or coil. */

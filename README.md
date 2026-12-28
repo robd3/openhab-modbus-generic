@@ -14,7 +14,8 @@ Highlights:
 - write modes `never`, `always`, `on-change` (skips writes of values the register already holds) and `only`, with limits, step, options, read-back and a separate command register
 - fast `OFFLINE` detection after 3 failed reads and a failed check, not delayed by rarely polled blocks
 
-The `poller` and `data` Things of the Modbus Binding remain the better choice for single registers that need transformations or a custom read/write layout.
+Use `readTransform` for binary records.
+The `poller` and `data` Things also support custom read/write layouts.
 This binding is meant for devices with many registers, where one `poller` and one `data` Thing per value would be hard to maintain.
 
 See [Compare a legacy poller with a Generic Thing](docs/legacy-poller.md) for a read-only example with byte and word ordering.
@@ -113,7 +114,8 @@ All channel types except `timestamp` share these parameters:
 | Parameter           | Type    | Default | Description                                                                                                                      |
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
 | `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
-| `address`           | integer |         | Register address (required), interpreted according to `addressing`.                                                              |
+| `address`           | text    |         | Register address or a comma-separated list for `hex`, interpreted according to `addressing`. |
+| `readTransform`     | text    |         | Transformation chain for a read-only `hex` record. Separate steps with `  ∩  `.                                                              |
 | `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`, `hex`.             |
 | `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
 | `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                                 |
@@ -634,7 +636,43 @@ If the destination read fails, nothing is written.
 ### Transformations
 
 Scaling, units and values for `ON` and `OFF` are parameters of the channel.
-For anything else, use a [transformation profile](https://www.openhab.org/docs/configuration/transformations.html) on the link between the channel and the item.
+A [transformation profile](https://www.openhab.org/docs/configuration/transformations.html) can process the value on an individual Item link.
+For a calculation shared by all links, use `readTransform` on a read-only `hex` channel.
+The chain receives uppercase hex and must return text for a String channel or a bare number for a Number channel.
+The binding applies numeric scaling and attaches `unit` after the transformation.
+An empty transformation result or an invalid number produces `UNDEF`.
+
+#### SunSpec phase A power
+
+A SunSpec integer meter stores phase A watts at model offset 19 and the shared power exponent at offset 22.
+See the [openHAB SunSpec meter parser](https://github.com/openhab/openhab-addons/blob/5.3.0/bundles/org.openhab.binding.modbus.sunspec/src/main/java/org/openhab/binding/modbus/sunspec/internal/parser/MeterModelParser.java).
+This example assumes the model ID is at protocol address 40069 and `addressing: 0`.
+Adjust both addresses to your meter and install Binary to JSON and JavaScript Scripting.
+Add this channel under `channels`.
+
+```yaml
+phase-a-power:
+  itemType: Number
+  itemDimension: Power
+  config:
+    address: "40088,40091"
+    dataType: hex
+    swap: none
+    nanValue: "0x8000"
+    readTransform: >-
+      BIN2JSON:short watts; short sf;  ∩  JS:|((v) => v.watts * 10 ** v.sf)(JSON.parse(input))
+    unit: W
+```
+
+The poller reads 40088 through 40091 together, so all four registers must be readable.
+Only the two listed words enter the chain, in the order given.
+The list replaces `count` and must fit within 125 consecutive registers.
+Swaps apply to the selected record as a whole.
+If either selected word is `0x8000`, the channel reports `UNDEF` before running the transformation.
+
+For example, `4650FFFF` decodes to 18000 and −1.
+The script calculates 18000 × 10⁻¹ and the channel publishes 1800 W.
+A linked `Number:Power` Item with `unit="kW"` receives 1.8 kW.
 
 ### Timestamps
 

@@ -145,7 +145,7 @@ public class GenericDeviceHandler extends GenericWritingHandler {
             throw new IllegalArgumentException("unsupported item type " + itemType);
         }
         Configuration parameters = new Configuration(channel.getConfiguration());
-        for (String text : List.of("nanValue", "block", "expect", "options")) {
+        for (String text : List.of("address", "nanValue", "block", "expect", "options")) {
             if (parameters.get(text) instanceof BigDecimal number) {
                 parameters.put(text, number.toPlainString());
             }
@@ -177,8 +177,8 @@ public class GenericDeviceHandler extends GenericWritingHandler {
     }
 
     private static String numberItemType(Channel channel) {
-        String unitText = channel.getConfiguration().as(RegisterConfig.class).unit;
-        Unit<?> unit = unitText != null ? UnitUtils.parseUnit(unitText.trim()) : null;
+        Object unitText = channel.getConfiguration().get("unit");
+        Unit<?> unit = unitText instanceof String text ? UnitUtils.parseUnit(text.trim()) : null;
         String dimension = unit != null ? UnitUtils.getDimensionName(unit) : null;
         return dimension != null ? CoreItemFactory.NUMBER + ":" + dimension : CoreItemFactory.NUMBER;
     }

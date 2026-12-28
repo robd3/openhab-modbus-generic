@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -74,6 +75,7 @@ import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.binding.builder.ThingBuilder;
+import org.openhab.core.thing.binding.generic.ChannelTransformation;
 import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
@@ -761,6 +763,64 @@ class GenericDeviceHandlerTest {
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "swapped")), eq(new StringType("ABCD0001")));
         poll.callback().handle(registers(poll.request(), 99, 1));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(UnDefType.UNDEF));
+    }
+
+    @Test
+    void sunSpecPowerUsesTheSelectedWordsOfOneRead() {
+        String expression = "BIN2JSON:short watts; short sf;  ∩  JS:|((v) => v.watts * 10 ** v.sf)(JSON.parse(input))";
+        try (var chains = mockConstruction(ChannelTransformation.class, (chain, context) -> {
+            assertEquals(List.of(expression), context.arguments());
+            when(chain.apply("4650FFFF")).thenReturn(Optional.of("1800"));
+            when(chain.apply("00010000")).thenReturn(Optional.of("invalid"));
+        })) {
+            RecordingHandler h = start(Map.of(),
+                    untyped("power", "Number:Power", Map.of("address", "40088,40091", "dataType", "hex",
+                            "readTransform", expression, "nanValue", "0x8000", "unit", "W")),
+                    channel("other", "number", Map.of("address", 40089)));
+            assertEquals("Number:Power", acceptedItemType(h, "power"));
+            assertEquals(1, h.polls.size());
+            Poll poll = h.polls.getFirst();
+            assertEquals(40088, poll.request().getReference());
+            assertEquals(4, poll.request().getDataLength());
+            ChannelUID uid = new ChannelUID(THING_UID, "power");
+            poll.callback().handle(registers(poll.request(), 18000, 0x8000, 0, 0xFFFF));
+            verify(callback).stateUpdated(eq(uid), eq(QuantityType.valueOf("1800 W")));
+            poll.callback().handle(registers(poll.request(), 18000, 1, 2, 0x8000));
+            verify(callback).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+            poll.callback().handle(registers(poll.request(), 0x8000, 1, 2, 0));
+            poll.callback().handle(registers(poll.request(), 18000, 1, 2));
+            poll.callback().handle(registers(poll.request(), 1, 2, 3, 0));
+            poll.callback().handle(registers(poll.request(), 2, 2, 3, 0));
+            assertEquals(1, chains.constructed().size());
+            ChannelTransformation chain = chains.constructed().getFirst();
+            verify(chain).apply("4650FFFF");
+            verify(chain).apply("00010000");
+            verify(chain).apply("00020000");
+            verifyNoMoreInteractions(chain);
+        }
+    }
+
+    @Test
+    void hexSelectionKeepsDeclaredOrderAndUsesOneBasedAddresses() {
+        RecordingHandler h = start(Map.of("addressing", 1),
+                channel("record", "string", Map.of("address", "13, 11", "dataType", "hex")));
+        Poll poll = h.polls.getFirst();
+        assertEquals(10, poll.request().getReference());
+        assertEquals(3, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 1, 42, 0xABCD));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(new StringType("ABCD0001")));
+    }
+
+    @Test
+    void invalidSelectionsAreNeverPolled() {
+        RecordingHandler h = start(Map.of(), channel("gap", "string", Map.of("address", "0,125", "dataType", "hex")),
+                channel("empty", "string", Map.of("address", "0,", "dataType", "hex")),
+                channel("count", "string", Map.of("address", "0,1", "dataType", "hex", "count", 2)),
+                channel("scalar", "number", Map.of("address", "0,1")),
+                channel("outside", "string", Map.of("address", "0,65536", "dataType", "hex")),
+                channel("transform", "number", Map.of("address", 0, "readTransform", "JS:|input")));
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, h.getThing().getStatusInfo().getStatusDetail());
+        assertTrue(h.polls.isEmpty());
     }
 
     @Test
