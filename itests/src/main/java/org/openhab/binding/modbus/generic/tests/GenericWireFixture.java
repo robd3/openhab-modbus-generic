@@ -21,7 +21,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -62,6 +64,7 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
     protected static final ThingUID DEVICE = new ThingUID("modbus:generic:generic-test:device");
     protected static final String ITEM = "GenericYamlValue";
 
+    private final List<ThingUID> endpoints = new ArrayList<>();
     private @NonNullByDefault({}) ManagedThingProvider managed;
     protected @NonNullByDefault({}) ThingRegistry things;
     protected @NonNullByDefault({}) ItemChannelLinkRegistry links;
@@ -84,13 +87,18 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
         Path directory = requireNonNull(getService(WatchService.class)).getWatchPath().resolve("things");
         file = Files.createTempFile(Files.createDirectories(directory), "generic-test-", ".yaml");
         peer = new Peer();
-        managed.add(BridgeBuilder.create(new ThingTypeUID("modbus", "tcp"), ENDPOINT)
-                .withConfiguration(new Configuration(Map.of("host", "127.0.0.1", "port", peer.server.getLocalPort(),
-                        "id", 1, "reconnectAfterMillis", 0)))
+        addTcpBridge(ENDPOINT, 1);
+    }
+
+    protected void addTcpBridge(ThingUID uid, int unit) {
+        endpoints.add(uid);
+        managed.add(BridgeBuilder
+                .create(new ThingTypeUID("modbus", "tcp"), uid).withConfiguration(new Configuration(Map.of("host",
+                        "127.0.0.1", "port", peer.server.getLocalPort(), "id", unit, "reconnectAfterMillis", 0)))
                 .build());
         waitForAssert(() -> {
-            assertNotNull(things.get(ENDPOINT));
-            assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(ENDPOINT)).getStatus());
+            assertNotNull(things.get(uid));
+            assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(uid)).getStatus());
         });
     }
 
@@ -104,7 +112,7 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
         } finally {
             try {
                 if (managed != null) {
-                    managed.remove(ENDPOINT);
+                    endpoints.forEach(managed::remove);
                 }
             } finally {
                 if (peer != null) {

@@ -22,6 +22,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 import org.openhab.core.items.events.ItemEventFactory;
 import org.openhab.core.library.types.DecimalType;
+import org.openhab.core.thing.ThingUID;
 
 /**
  * Two units on one TCP gateway may use identical register maps.
@@ -39,6 +40,16 @@ public class SharedGatewayTest extends GenericWireFixture {
 
     @Test
     public void inheritsOrOverridesTheBridgeUnitForReadsAndWrites() throws Exception {
+        checkRouting("generic-test", "slave: 7");
+    }
+
+    @Test
+    public void inheritsDifferentIdsFromTwoBridgesOnTheSameEndpoint() throws Exception {
+        addTcpBridge(new ThingUID("modbus:tcp:second-bridge"), 7);
+        checkRouting("second-bridge", "");
+    }
+
+    private void checkRouting(String bridge, String configuration) throws Exception {
         registers.put(100, 25);
         secondUnit.put(100, 50);
         load("""
@@ -50,9 +61,9 @@ public class SharedGatewayTest extends GenericWireFixture {
                       speed:
                         itemType: Number
                         config: { address: 100, write: always, min: 0, max: 100 }
-                  modbus:generic:generic-test:second:
-                    bridge: modbus:tcp:generic-test
-                    config: { slave: 7 }
+                  modbus:generic:%1$s:second:
+                    bridge: modbus:tcp:%1$s
+                    config: { %2$s }
                     channels:
                       speed:
                         itemType: Number
@@ -63,8 +74,8 @@ public class SharedGatewayTest extends GenericWireFixture {
                     channel: modbus:generic:generic-test:device:speed
                   SecondFanSpeed:
                     type: Number
-                    channel: modbus:generic:generic-test:second:speed
-                """);
+                    channel: modbus:generic:%1$s:second:speed
+                """.formatted(bridge, configuration));
         waitForAssert(() -> {
             assertEquals(new DecimalType(25), requireNonNull(items.get("FirstFanSpeed")).getState());
             assertEquals(new DecimalType(50), requireNonNull(items.get("SecondFanSpeed")).getState());
