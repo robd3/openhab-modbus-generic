@@ -4,7 +4,7 @@
 # Registers from "Vistapool Europe official registers list and description" v10.23 and the Sugar Valley / Hayward
 # Modbus protocol manual. Holding registers, protocol addresses (addressing 0).
 # Changed settings stay in RAM; the box saves them every 10 minutes, or at once with save-to-eeprom (100,000 writes).
-# Not tested on a device. Setup and notes: see the .md file next to this file.
+# Filtration speed and lighting tested on a device by a community user. Setup and notes: see the .md file next to this file.
 version: 1
 things:
   modbus:generic:neopool:
@@ -210,6 +210,10 @@ things:
         type: number
         label: "Chlorine setpoint"
         config: { inputType: "holding", address: 1290, dataType: "uint16", scale: 0.01, unit: "ppm", write: "on-change", min: 0, max: 10, scanInterval: 60 }
+      manual-control:
+        type: switch
+        label: "Manual control (lighting)"
+        config: { inputType: "holding", address: 649, dataType: "uint16", write: "only" }
       save-to-eeprom:
         type: switch
         label: "Save settings to EEPROM"

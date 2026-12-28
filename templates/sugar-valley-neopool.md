@@ -31,12 +31,36 @@ The `*-module` contacts show which modules the box has. Values of modules it doe
 - **pH limits:** `ph-upper` must stay above `ph-lower`.
 - **Hydrolysis setpoint:** % or g/h depending on the box; it must not exceed `hydrolysis-max`.
 - **Redox:** in mV, as most boxes show it. The official document gives ppm × 100; check the value against the display.
-- **Apply settings:** after writing `filtration-speed` or `light-mode`, send ON to `exec` so the box takes them over (a rule can do this). The other settings apply at once.
+- **Lighting:** the box takes a new `light-mode` only in manual control and after `exec`: `manual-control` ON, write `light-mode`, after 1 s `manual-control` OFF, then `exec` ON. See the rule below.
+- **Light color:** the light changes to the next color when it is switched off and on again.
+- The other settings, `filtration-speed` included, apply at once without `exec`.
 - **pH alarms** are in `ph-alarm` (register 263), not in bits of the pH value (258).
 - **Writes:** the box only accepts function 16, so the Thing has `writeMultiple: true`.
 - **Filtration:** `filtration-manual` only works in filtration mode Manual (0); `filtration` shows whether the pump runs.
 
+## Lighting Rule
+
+A rule for the steps above (DSL, based on the rules of a community user).
+`Pool_Light` is a Switch item without a channel, `Pool_LightMode` is linked to `light-mode`, `Pool_ManualCtrl` to `manual-control` and `Pool_Exec` to `exec`.
+
+```java
+rule "Pool light"
+when
+    Item Pool_Light received command
+then
+    Pool_ManualCtrl.sendCommand(ON)
+    Pool_LightMode.sendCommand(if (receivedCommand == ON) 3 else 4)
+    createTimer(now.plusSeconds(1), [|
+        Pool_ManualCtrl.sendCommand(OFF)
+        Pool_Exec.sendCommand(ON)
+    ])
+end
+```
+
+For the next color, send OFF and then ON to `Pool_Light`, at least 2 s apart.
+
 ## Test
 
-Not tested on a device yet. Registers from "Vistapool Europe official registers list and description" v10.23 and the Sugar Valley / Hayward Modbus protocol manual.
+Filtration speed and lighting were tested on a device by a community user (see the rule above).
+Registers from "Vistapool Europe official registers list and description" v10.23 and the Sugar Valley / Hayward Modbus protocol manual.
 If you use it, please report what worked in the openHAB community or in an issue.
