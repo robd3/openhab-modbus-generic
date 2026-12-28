@@ -45,5 +45,5 @@ public class DeviceConfig {
     /** What happens to a value that cannot be read: undef or keepLast. */
     public String errorPolicy = "undef";
     /** Seconds after which an unchanged value is posted again, 0 posts the result of every poll. */
-    public BigDecimal updateUnchangedInterval = BigDecimal.valueOf(600);
+    public BigDecimal updateUnchangedInterval = BigDecimal.ONE;
 }

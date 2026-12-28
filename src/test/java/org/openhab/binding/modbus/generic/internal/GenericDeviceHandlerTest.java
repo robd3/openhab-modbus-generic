@@ -1148,7 +1148,10 @@ class GenericDeviceHandlerTest {
         poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 1));
         poll.callback().handle(registers(poll.request(), 1));
-        verify(callback, times(1)).stateUpdated(eq(new ChannelUID(THING_UID, "b")), eq(new DecimalType(1)));
+        verifyPosted("b", 1, 1);
+        h.lastStateTime.put("b", System.currentTimeMillis() - 1000);
+        poll.callback().handle(registers(poll.request(), 1));
+        verifyPosted("b", 1, 2);
     }
 
     @Test

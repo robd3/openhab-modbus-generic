@@ -108,7 +108,7 @@
                 "updateUnchangedInterval": {
                   "type": "number",
                   "minimum": 0,
-                  "default": 600
+                  "default": 1
                 }
               },
               "additionalProperties": false

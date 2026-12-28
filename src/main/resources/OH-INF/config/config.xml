@@ -89,7 +89,7 @@
 			<advanced>true</advanced>
 			<label>Repeat Unchanged Values</label>
 			<description>An unchanged value is posted again after this time, 0 means after every poll.</description>
-			<default>600</default>
+			<default>1</default>
 		</parameter>
 	</config-description>
 

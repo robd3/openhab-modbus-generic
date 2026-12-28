@@ -84,7 +84,7 @@ With `expect`, a template checks after the start that it fits the connected devi
 | `writeMaxTries`           | integer |         | Tries per write. If empty, `maxTries` is used.                                                               |
 | `writeMultiple`           | boolean | false   | Write single coils and registers with function 15 and 16 instead of 5 and 6.                                 |
 | `errorPolicy`             | text    | undef   | Default for failed reads. `undef` posts UNDEF when a block fails or the device goes offline. `keepLast` leaves the value alone. |
-| `updateUnchangedInterval` | decimal | 600     | Seconds after which an unchanged value is posted again. `0`: after every poll.                               |
+| `updateUnchangedInterval` | decimal | 1       | Minimum seconds between unchanged updates. `0` posts every successful poll.                               |
 
 The Thing and individual channels accept `scanInterval` in seconds with millisecond steps.
 For example, set the Thing to `5` and a fast power channel to `0.125` to poll that channel every 125 ms.
@@ -149,7 +149,11 @@ All channel types except `timestamp` share these parameters:
 ### Expiring a Slow-Changing Reading
 
 Each register channel inherits both settings independently.
-The Thing defaults to `errorPolicy: undef` and `updateUnchangedInterval: 600` seconds.
+The Thing defaults to `errorPolicy: undef` and `updateUnchangedInterval: 1` (one second).
+An unchanged value is posted on the first successful poll at least one second after the last update.
+Changed values are posted immediately.
+This setting does not change the polling frequency.
+To keep the previous ten-minute interval, set `updateUnchangedInterval: 600` on the Thing.
 Channels in the same read block can use different settings.
 
 For example, a tank level may stay constant all day.
@@ -178,7 +182,7 @@ items:
 ```
 
 Every successful poll updates `TankLevel`, even when the value is unchanged.
-With the default 600-second repeat interval, a steady level could expire while the device is still responding.
+Setting the interval to `0` keeps this true even if you later poll faster than once a second.
 With `keepLast`, a failed read leaves the Item alone even if the Thing goes OFFLINE.
 Choose an expiry longer than the expected time between updates, including retries.
 Expire runs on the Item, so updates from other sources and, by default, commands can also restart the timer.

@@ -99,8 +99,8 @@ public class VirtualSerialTest extends GenericWireFixture {
     }
 
     @Test
-    public void unchangedReadsRenewItemExpiryUntilTheUnitStopsAnswering() throws Exception {
-        checkExpiry("", "", ", errorPolicy: keepLast, updateUnchangedInterval: 0", ", errorPolicy: keepLast");
+    public void defaultOneSecondIntervalRenewsItemExpiryUntilTheUnitStopsAnswering() throws Exception {
+        checkExpiry("", "", ", errorPolicy: keepLast", ", errorPolicy: keepLast, updateUnchangedInterval: 600");
     }
 
     @Test

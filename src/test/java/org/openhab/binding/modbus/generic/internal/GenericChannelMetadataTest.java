@@ -47,7 +47,7 @@ class GenericChannelMetadataTest {
     void onlyTheThingSuppliesReadPolicyDefaults() throws Exception {
         var config = read("/OH-INF/config/config.xml");
         var xpath = XPathFactory.newInstance().newXPath();
-        for (var entry : Map.of("errorPolicy", "undef", "updateUnchangedInterval", "600").entrySet()) {
+        for (var entry : Map.of("errorPolicy", "undef", "updateUnchangedInterval", "1").entrySet()) {
             String parameter = "/parameter[@name='" + entry.getKey() + "']";
             String thing = "/*/config-description[@uri='thing-type:modbus:generic']" + parameter;
             String channel = "/*/config-description[@uri='channel-type:modbus:generic-register']" + parameter;
