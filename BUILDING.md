@@ -49,7 +49,9 @@ The `integration-tests` CI job runs the binding with the official openHAB 5.3.0 
 It uses native YAML, volatile storage, a loopback TCP device and a virtual serial bus.
 The runner creates a private pseudo-terminal with Python's standard library.
 The openHAB serial bridge opens one end and a simulator answers as units 3 and 7 on the other.
-Both units expose holding register 100. The simulator checks the RTU CRC, read requests and exact writes.
+The tests cover two ways to address the units on one port. One bridge supplies a default ID with a per-device override, or each unit inherits its own bridge's ID.
+In both cases the units share a register address. The simulator checks the RTU CRC, read requests and exact writes.
+An outage test makes unit 7 stop responding while unit 3 continues to accept commands, then checks that unit 7 resumes polling and accepts a write.
 No serial hardware or external simulator is required.
 The standalone Maven build still runs only the unit tests.
 

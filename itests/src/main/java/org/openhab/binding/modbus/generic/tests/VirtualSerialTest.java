@@ -23,7 +23,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.openhab.core.items.events.ItemEventFactory;
 import org.openhab.core.library.types.DecimalType;
+import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingUID;
+import org.openhab.core.types.UnDefType;
 
 /**
  * Exchange RTU frames with the two units simulated by the integration test runner.
@@ -39,8 +41,14 @@ public class VirtualSerialTest extends GenericWireFixture {
     protected void setUpBridge() {
         String port = requireNonNull(System.getenv("GENERIC_RTU_PORT"), "Run with itests/run.py");
         previousPorts = System.setProperty(SERIAL_PORTS, port);
-        addBridge("serial", new ThingUID("modbus:serial:generic-test"), Map.of("port", port, "baud", 9600, "dataBits",
-                8, "stopBits", "1.0", "parity", "none", "encoding", "rtu", "id", 3));
+        addSerialBridge("generic-test", 3);
+    }
+
+    private void addSerialBridge(String name, int unit) {
+        addBridge("serial", new ThingUID("modbus:serial:" + name),
+                Map.of("port", requireNonNull(System.getenv("GENERIC_RTU_PORT")), "baud", 9600, "dataBits", 8,
+                        "stopBits", "1.0", "parity", "none", "encoding", "rtu", "id", unit, "receiveTimeoutMillis",
+                        150));
     }
 
     @AfterEach
@@ -55,6 +63,43 @@ public class VirtualSerialTest extends GenericWireFixture {
 
     @Test
     public void routesReadsAndWritesToInheritedAndOverriddenUnits() throws Exception {
+        loadFans(100, "generic-test", "slave: 7,");
+        checkWrites();
+    }
+
+    @Test
+    public void inheritsDifferentIdsFromTwoBridgesOnOneSerialPort() throws Exception {
+        addSerialBridge("second-bridge", 7);
+        loadFans(101, "second-bridge", "");
+        checkWrites();
+    }
+
+    @Test
+    public void silentUnitRecoversWithoutInterruptingItsSibling() throws Exception {
+        loadFans(102, "generic-test", "slave: 7,");
+        ThingUID second = new ThingUID("modbus:generic:generic-test:second");
+        // The simulator stops answering unit 7 until unit 3 is commanded to 33.
+        command("FirstFanSpeed", 31);
+        expectOutage(second, 31);
+        command("FirstFanSpeed", 32);
+        expectOutage(second, 32);
+        command("FirstFanSpeed", 33);
+        expectSpeeds(33, 55);
+        waitForAssert(() -> assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(second)).getStatus()));
+        command("SecondFanSpeed", 65);
+        expectSpeeds(33, 65);
+    }
+
+    private void expectOutage(ThingUID second, int firstSpeed) {
+        waitForAssert(() -> {
+            assertEquals(ThingStatus.OFFLINE, requireNonNull(things.get(second)).getStatus());
+            assertEquals(UnDefType.UNDEF, requireNonNull(items.get("SecondFanSpeed")).getState());
+            assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(DEVICE)).getStatus());
+            assertEquals(new DecimalType(firstSpeed), requireNonNull(items.get("FirstFanSpeed")).getState());
+        });
+    }
+
+    private void loadFans(int address, String secondBridge, String override) throws Exception {
         load("""
                 version: 1
                 things:
@@ -64,26 +109,33 @@ public class VirtualSerialTest extends GenericWireFixture {
                     channels:
                       speed:
                         itemType: Number
-                        config: { address: 100, write: always, min: 0, max: 100 }
-                  modbus:generic:generic-test:second:
-                    bridge: modbus:serial:generic-test
-                    config: { slave: 7, scanInterval: 0.25 }
+                        config: { address: %1$d, write: always, min: 0, max: 100 }
+                  modbus:generic:%2$s:second:
+                    bridge: modbus:serial:%2$s
+                    config: { %3$s scanInterval: 0.25, maxTries: 1 }
                     channels:
                       speed:
                         itemType: Number
-                        config: { address: 100, write: always, min: 0, max: 100 }
+                        config: { address: %1$d, write: always, min: 0, max: 100 }
                 items:
                   FirstFanSpeed:
                     type: Number
                     channel: modbus:generic:generic-test:device:speed
                   SecondFanSpeed:
                     type: Number
-                    channel: modbus:generic:generic-test:second:speed
-                """);
+                    channel: modbus:generic:%2$s:second:speed
+                """.formatted(address, secondBridge, override));
         expectSpeeds(25, 50);
-        events.post(ItemEventFactory.createCommandEvent("SecondFanSpeed", new DecimalType(60)));
+    }
+
+    private void command(String item, int value) {
+        events.post(ItemEventFactory.createCommandEvent(item, new DecimalType(value)));
+    }
+
+    private void checkWrites() {
+        command("SecondFanSpeed", 60);
         expectSpeeds(25, 60);
-        events.post(ItemEventFactory.createCommandEvent("FirstFanSpeed", new DecimalType(30)));
+        command("FirstFanSpeed", 30);
         expectSpeeds(30, 60);
     }
 

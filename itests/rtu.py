@@ -19,8 +19,9 @@ def frame(payload):
 
 
 def serve(master, stop):
-    values = {3: 25, 7: 50}
-    writes = []
+    # Each test has its own register so JUnit can run them in either order.
+    values = {address: {3: 25, 7: 50} for address in (100, 101, 102)}
+    writes = {address: [] for address in values}
     pending = b""
     while not stop.is_set():
         if not select.select([master], [], [], 0.1)[0]:
@@ -31,13 +32,18 @@ def serve(master, stop):
             continue
         request, pending = pending, b""
         unit, function, address, data = struct.unpack(">BBHH", request[:6])
-        if frame(request[:6]) != request or unit not in values or address != 100:
+        if frame(request[:6]) != request or address not in values or unit not in values[address]:
             raise ValueError(f"Unexpected RTU frame or invalid CRC: {request.hex()}")
         if function == 3 and data == 1:
-            reply = frame(struct.pack(">BBBH", unit, 3, 2, values[unit]))
+            # In the outage scenario, a command to unit 3 controls when unit 7 responds.
+            if address == 102 and unit == 7 and values[102][3] in (31, 32):
+                continue
+            reply = frame(struct.pack(">BBBH", unit, 3, 2, values[address][unit]))
         elif function == 6:
-            writes.append((unit, data))
-            values[unit] = data
+            writes[address].append((unit, data))
+            values[address][unit] = data
+            if (address, unit, data) == (102, 3, 33):
+                values[102][7] = 55
             reply = request
         else:
             raise ValueError(f"Unexpected RTU request: {request.hex()}")
@@ -60,7 +66,12 @@ def virtual_bus():
             finally:
                 stop.set()
                 writes = peer.result()
-        if writes != [(7, 60), (3, 30)]:
+        expected = {
+            100: [(7, 60), (3, 30)],
+            101: [(7, 60), (3, 30)],
+            102: [(3, 31), (3, 32), (3, 33), (7, 65)],
+        }
+        if writes != expected:
             raise AssertionError(f"Unexpected RTU writes: {writes}")
     finally:
         os.close(master)
