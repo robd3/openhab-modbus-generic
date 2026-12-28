@@ -134,6 +134,9 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         }
         DataType type = DataType.parse(rc.dataType);
         int length = BlockPlanner.isBitType(inputType) ? 1 : ValueCodec.registerCount(type, rc.count);
+        if (start > 65536 - length) {
+            throw new IllegalArgumentException("read extends beyond address 65535");
+        }
         String swap = rc.swap;
         BigDecimal interval = rc.scanInterval;
         long intervalMs = millis(interval != null ? interval : cfg.scanInterval);
