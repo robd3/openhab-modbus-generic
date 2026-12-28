@@ -65,7 +65,7 @@ With these links, expect FC03 at address 100 for three registers every five seco
 | `readStart="100.1"` with `uint8` | `address: 100, dataType: uint8, swap: byte` selects the upper byte. |
 | `float32_swap` | `dataType: float32, swap: word` reverses the order of the two words. |
 | `readTransform` or a transformation profile | Check units, scaling, sentinel values and rounding using known samples. Apply each conversion once. |
-| `updateUnchangedValuesEveryMillis` | Compare with the Thing-wide `updateUnchangedInterval` in seconds. Check rules that depend on repeated events. |
+| `updateUnchangedValuesEveryMillis` | Convert milliseconds to seconds for `updateUnchangedInterval`. Both default to one second. A channel can override the Thing setting. |
 
 A Generic block follows the linked channels.
 Removing both firmware links can shrink the request to registers 101 and 102.

@@ -55,7 +55,7 @@ The items kept their names, so rules, charts and history went on.
 | script that divides by 1000                                | `scale=0.001`                                                                  |
 | `writeStart="14241"` and a script that writes 2 or 1       | `commandAddress=14241`, `commandOn=2`, `commandOff=1`, `write="always"`               |
 | channel `lastReadError`, `lastWriteSuccess`, ...           | `timestamp` channel                                                    |
-| `updateUnchangedValuesEveryMillis`, 1 second by default    | `updateUnchangedInterval`, 10 minutes by default                               |
+| `updateUnchangedValuesEveryMillis`, 1 second by default    | `updateUnchangedInterval`, 1 second by default                                 |
 
 Steps that worked well:
 
@@ -63,7 +63,7 @@ Steps that worked well:
 2. Change the links of the real items, device by device.
 3. Remove the old Things.
 
-If rules use the time of the last update to see that a meter is alive, set `updateUnchangedInterval` to a small value first. The house uses `1`.
+If rules use the last update to check that a meter is alive, allow for both the poll interval and `updateUnchangedInterval`. The house uses the default of `1` second.
 
 ## Test
 
