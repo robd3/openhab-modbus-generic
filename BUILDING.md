@@ -47,15 +47,18 @@ mvn i18n:generate-default-translations
 
 The `integration-tests` CI job runs the binding with the official openHAB 5.3.0 runtime.
 It uses native YAML, volatile storage, a loopback TCP device and a virtual serial bus.
-The runner creates a private pseudo-terminal with Python's standard library.
-The openHAB serial bridge opens one end and a simulator answers as units 3 and 7 on the other.
+Each serial JUnit test creates a private pseudo-terminal through JNA and closes it during teardown.
+The openHAB serial bridge opens one end and a Java simulator answers as units 3 and 7 on the other.
 The tests cover two ways to address the units on one port. One bridge supplies a default ID with a per-device override, or each unit inherits its own bridge's ID.
 In both cases the units share a register address. The simulator checks the RTU CRC, read requests and exact writes.
 An outage test makes unit 7 stop responding while unit 3 continues to accept commands, then checks that unit 7 resumes polling and accepts a write.
 No serial hardware or external simulator is required.
 The standalone Maven build still runs only the unit tests.
 
-To run the same integration tests locally, use Java 21, Maven and Python 3 on a POSIX system with pseudo-terminal support.
+Use Java 21 and Maven on Linux or macOS with pseudo-terminal support.
+In a prepared openHAB integration test module, Maven `verify` runs the serial tests directly.
+No port environment variable or separate peer process is needed.
+For this standalone repository, the Python 3 helper prepares the openHAB module and checks the JUnit reports.
 From the Generic repository root, run the following commands.
 
 ```sh

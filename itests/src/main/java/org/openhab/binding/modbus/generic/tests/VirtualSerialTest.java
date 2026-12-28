@@ -28,7 +28,7 @@ import org.openhab.core.thing.ThingUID;
 import org.openhab.core.types.UnDefType;
 
 /**
- * Exchange RTU frames with the two units simulated by the integration test runner.
+ * Exchange RTU frames with the two simulated units on a private pseudo-terminal.
  *
  * @author Sami Salonen - Initial contribution
  */
@@ -36,58 +36,66 @@ import org.openhab.core.types.UnDefType;
 public class VirtualSerialTest extends GenericWireFixture {
     private static final String SERIAL_PORTS = "gnu.io.rxtx.SerialPorts";
     private @Nullable String previousPorts;
+    private @NonNullByDefault({}) VirtualRtuBus bus;
 
     @Override
     protected void setUpBridge() {
-        String port = requireNonNull(System.getenv("GENERIC_RTU_PORT"), "Run with itests/run.py");
-        previousPorts = System.setProperty(SERIAL_PORTS, port);
+        bus = new VirtualRtuBus();
+        previousPorts = System.setProperty(SERIAL_PORTS, bus.port());
         addSerialBridge("generic-test", 3);
     }
 
     private void addSerialBridge(String name, int unit) {
-        addBridge("serial", new ThingUID("modbus:serial:" + name),
-                Map.of("port", requireNonNull(System.getenv("GENERIC_RTU_PORT")), "baud", 9600, "dataBits", 8,
-                        "stopBits", "1.0", "parity", "none", "encoding", "rtu", "id", unit, "receiveTimeoutMillis",
-                        150));
+        addBridge("serial", new ThingUID("modbus:serial:" + name), Map.of("port", bus.port(), "baud", 9600, "dataBits",
+                8, "stopBits", "1.0", "parity", "none", "encoding", "rtu", "id", unit, "receiveTimeoutMillis", 150));
     }
 
+    @Override
     @AfterEach
-    public void restorePorts() {
-        String previous = previousPorts;
-        if (previous == null) {
-            System.clearProperty(SERIAL_PORTS);
-        } else {
-            System.setProperty(SERIAL_PORTS, previous);
+    public void tearDown() throws Exception {
+        try {
+            super.tearDown();
+        } finally {
+            if (bus != null) {
+                String previous = previousPorts;
+                if (previous == null) {
+                    System.clearProperty(SERIAL_PORTS);
+                } else {
+                    System.setProperty(SERIAL_PORTS, previous);
+                }
+                bus.close();
+            }
         }
     }
 
     @Test
     public void routesReadsAndWritesToInheritedAndOverriddenUnits() throws Exception {
-        loadFans(100, "generic-test", "slave: 7,");
+        loadFans("generic-test", "slave: 7,");
         checkWrites();
     }
 
     @Test
     public void inheritsDifferentIdsFromTwoBridgesOnOneSerialPort() throws Exception {
         addSerialBridge("second-bridge", 7);
-        loadFans(101, "second-bridge", "");
+        loadFans("second-bridge", "");
         checkWrites();
     }
 
     @Test
     public void silentUnitRecoversWithoutInterruptingItsSibling() throws Exception {
-        loadFans(102, "generic-test", "slave: 7,");
+        loadFans("generic-test", "slave: 7,");
         ThingUID second = new ThingUID("modbus:generic:generic-test:second");
-        // The simulator stops answering unit 7 until unit 3 is commanded to 33.
-        command("FirstFanSpeed", 31);
-        expectOutage(second, 31);
+        bus.silenceSecondUnit();
+        expectOutage(second, 25);
         command("FirstFanSpeed", 32);
+        bus.expectWrite(3, 32);
         expectOutage(second, 32);
-        command("FirstFanSpeed", 33);
-        expectSpeeds(33, 55);
+        bus.restoreSecondUnit(55);
+        expectSpeeds(32, 55);
         waitForAssert(() -> assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(second)).getStatus()));
         command("SecondFanSpeed", 65);
-        expectSpeeds(33, 65);
+        bus.expectWrite(7, 65);
+        expectSpeeds(32, 65);
     }
 
     private void expectOutage(ThingUID second, int firstSpeed) {
@@ -99,7 +107,7 @@ public class VirtualSerialTest extends GenericWireFixture {
         });
     }
 
-    private void loadFans(int address, String secondBridge, String override) throws Exception {
+    private void loadFans(String secondBridge, String override) throws Exception {
         load("""
                 version: 1
                 things:
@@ -109,22 +117,22 @@ public class VirtualSerialTest extends GenericWireFixture {
                     channels:
                       speed:
                         itemType: Number
-                        config: { address: %1$d, write: always, min: 0, max: 100 }
-                  modbus:generic:%2$s:second:
-                    bridge: modbus:serial:%2$s
-                    config: { %3$s scanInterval: 0.25, maxTries: 1 }
+                        config: { address: 100, write: always, min: 0, max: 100 }
+                  modbus:generic:%1$s:second:
+                    bridge: modbus:serial:%1$s
+                    config: { %2$s scanInterval: 0.25, maxTries: 1 }
                     channels:
                       speed:
                         itemType: Number
-                        config: { address: %1$d, write: always, min: 0, max: 100 }
+                        config: { address: 100, write: always, min: 0, max: 100 }
                 items:
                   FirstFanSpeed:
                     type: Number
                     channel: modbus:generic:generic-test:device:speed
                   SecondFanSpeed:
                     type: Number
-                    channel: modbus:generic:%2$s:second:speed
-                """.formatted(address, secondBridge, override));
+                    channel: modbus:generic:%1$s:second:speed
+                """.formatted(secondBridge, override));
         expectSpeeds(25, 50);
     }
 
@@ -132,10 +140,12 @@ public class VirtualSerialTest extends GenericWireFixture {
         events.post(ItemEventFactory.createCommandEvent(item, new DecimalType(value)));
     }
 
-    private void checkWrites() {
+    private void checkWrites() throws InterruptedException {
         command("SecondFanSpeed", 60);
+        bus.expectWrite(7, 60);
         expectSpeeds(25, 60);
         command("FirstFanSpeed", 30);
+        bus.expectWrite(3, 30);
         expectSpeeds(30, 60);
     }
 
