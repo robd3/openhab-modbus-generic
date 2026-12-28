@@ -240,7 +240,12 @@
                                 { "type": "integer", "minimum": 0, "maximum": 65535 },
                                 { "type": "string", "pattern": "^[0-9]+( *, *[0-9]+)*$" }
                               ],
-                              "description": "One address or a comma-separated selection in one read."
+                              "description": "One address or a comma-separated selection."
+                            },
+                            "skipGaps": {
+                              "type": "boolean",
+                              "default": false,
+                              "description": "Read consecutive runs separately, skipping unselected addresses."
                             },
                             "readTransform": {
                               "type": "string",
@@ -444,6 +449,15 @@
                             "address"
                           ],
                           "additionalProperties": false,
+                          "allOf": [{
+                            "if": { "required": ["skipGaps"], "properties": { "skipGaps": { "const": true } } },
+                            "then": {
+                              "properties": {
+                                "address": { "type": "string", "pattern": "," },
+                                "block": { "const": "none" }
+                              }
+                            }
+                          }],
                           "if": {
                             "required": ["dataType"],
                             "properties": { "dataType": { "const": "hex" } }

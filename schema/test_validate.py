@@ -61,6 +61,23 @@ class TemplateSchemaTest(unittest.TestCase):
                 channel["config"] = {**config, **change}
                 self.assertFalse(self.validator.is_valid(example))
 
+    def test_skip_gaps_example(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for name in ("measurements", "house-power"):
+            with self.subTest(channel=name):
+                snippet = re.search(rf"^```yaml\n({name}:.*?)^```$", readme, re.MULTILINE | re.DOTALL)
+                channel = yaml.safe_load(snippet.group(1))[name]
+                uid = "modbus:generic:battery:device"
+                example = deepcopy(next(doc for doc in self.examples if uid in doc["things"]))
+                example["things"][uid]["channels"][name] = channel
+                self.validator.validate(example)
+                config = channel["config"]
+                self.assertIn("  ∩  ", config["readTransform"])
+                for change in ({"address": 0, "count": 5}, {"block": "named"}, {"skipGaps": "true"}):
+                    with self.subTest(change=change):
+                        channel["config"] = {**config, **change}
+                        self.assertFalse(self.validator.is_valid(example))
+
     def test_invalid_channel_parameter_in_both_uid_forms(self):
         # Keep the TCP bridge in the example. Only Generic Things use the channel schema.
         qualified = "modbus:generic:battery:device"

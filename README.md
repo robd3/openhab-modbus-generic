@@ -115,6 +115,7 @@ All channel types except `timestamp` share these parameters:
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
 | `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
 | `address`           | text    |         | Register address or a comma-separated list for `hex`, interpreted according to `addressing`. |
+| `skipGaps`          | boolean | false   | Read the contiguous ranges of a hex address list separately. |
 | `readTransform`     | text    |         | Transformation chain for a read-only `hex` record. Separate steps with `∩`.                                                              |
 | `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`, `hex`.             |
 | `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
@@ -758,13 +759,95 @@ phase-a-power:
 
 The poller reads 40088 through 40091 together, so all four registers must be readable.
 Only the two listed words enter the chain, in the order given.
-The list replaces `count` and must fit within 125 consecutive registers.
+The list replaces `count` and by default must fit within 125 consecutive registers.
 Swaps apply to the selected record as a whole.
 If either selected word is `0x8000`, the channel reports `UNDEF` before running the transformation.
 
 For example, `4650FFFF` decodes to 18000 and −1.
 The script calculates 18000 × 10⁻¹ and the channel publishes 1800 W.
 A linked `Number:Power` Item with `unit="kW"` receives 1.8 kW.
+
+#### Reading measurements and status without polling the gap
+
+The [NIVUS Modbus TCP/RTU register map](https://www.nivus.com/en-uk/services/downloadcenter?cHash=28dc02f0cb8fe67ff4d0a26da176c6b9&tx_avnivus_download%5Baction%5D=download&tx_avnivus_download%5Bcontroller%5D=Download&tx_avnivus_download%5Bdownload%5D=2104#page=19) gives the first measurement point five scaled readings and a shared status register.
+A set bit marks the corresponding reading invalid.
+The example keeps the raw register words because scaling depends on the device configuration.
+It requires Binary to JSON and JavaScript Scripting.
+
+With `addressing: 0` and the default block size, the channel reads input registers 0–4 in one request and register 90 in a second request.
+It never requests registers 5–89.
+A device may change between the two requests.
+Keep `skipGaps` off when the calculation requires one Modbus response.
+
+```yaml
+measurements:
+  itemType: String
+  config:
+    inputType: input
+    address: "0,1,2,3,4,90"
+    skipGaps: true
+    dataType: hex
+    swap: none
+    readTransform: >-
+      BIN2JSON:ushort flow; ushort level; ushort velocity;
+      ushort water; ushort air; ushort status;  ∩  JS:|((v) => {
+        const reading = (raw, mask) => ({raw, valid: (v.status & mask) === 0});
+        return JSON.stringify({
+          flow: reading(v.flow, 1),
+          level: reading(v.level, 2),
+          velocity: reading(v.velocity, 4),
+          water: reading(v.water, 8),
+          air: reading(v.air, 16)
+        });
+      })(JSON.parse(input))
+```
+
+With `skipGaps: true`, the channel has its own poll and cannot join a named block.
+The binding reads up to 125 selected words in ascending address order, splitting long runs at `maxBlockRegisters`.
+It restores the configured order before transforming the record.
+Other channels retain their own polling settings.
+Set the interval long enough for every request to finish, including retries.
+A newer first response supersedes any incomplete sample.
+
+The Thing's `maxTries` applies to each request.
+If a request fails after retries or returns a short response, the binding discards the entire partial sample and records a read error.
+With the default `errorPolicy: undef`, a failed multi-request sample immediately publishes `UNDEF`.
+With `errorPolicy: keepLast`, the previous complete record stays visible and can become stale.
+The next poll starts over at the first range.
+The binding never fills missing words from a previous sample or retries by reading through a gap.
+A successful read with status `0x000A` produces a complete JSON record with `valid: false` for level and water temperature only.
+
+#### Calculating house power from a Huawei SUN2000 inverter and grid meter
+
+This example assumes one inverter and a grid meter accessible through the same Modbus unit.
+With `addressing: 0`, the channel reads three ranges from the [SUN2000 register map](https://www.photovoltaikforum.com/core/file-download/279936/#page=53).
+Addresses 32080–32081 give inverter active power in watts, 37100 gives meter status and 37113–37114 give grid active power in watts.
+The span of 5,035 registers exceeds the [FC03 limit of 125](https://www.modbus.org/file/secure/modbusprotocolspecification.pdf#page=15), so this channel requires `skipGaps: true`.
+
+```yaml
+house-power:
+  itemType: Number
+  itemDimension: Power
+  config:
+    inputType: holding
+    address: "32080,32081,37100,37113,37114"
+    skipGaps: true
+    dataType: hex
+    swap: none
+    readTransform: >-
+      BIN2JSON:int inverter; ushort status; int grid;  ∩  JS:|((v) =>
+      v.status === 1 && [v.inverter, v.grid].every(w => w > -0x80000000 && w < 0x7FFFFFFF)
+      ? v.inverter - v.grid : "UNDEF")(JSON.parse(input))
+    unit: W
+```
+
+Link the channel to a `Number:Power` Item.
+Grid power is positive for export and negative for import.
+For example, generating 3500 W and exporting 1200 W gives a house load of 2300 W.
+The readings come from separate requests, so rapid changes can briefly skew the result.
+
+The script returns `UNDEF` unless the meter reports normal operation (1) and both readings pass the range check.
+It rejects the [Huawei Solar library's invalid signed 32-bit value](https://github.com/wlcrs/huawei-solar-lib/blob/v3.2.4/src/huawei_solar/register_definitions/number.py#L154-L159) (`0x7FFFFFFF`) and also excludes the signed minimum (`-0x80000000`) as a precaution.
 
 ### Timestamps
 

@@ -32,6 +32,8 @@ public class RegisterConfig {
     public @Nullable String address;
     /** Channel transformation chain for a read-only hex record. */
     public @Nullable String readTransform;
+    /** Read separate contiguous runs of a register list. */
+    public boolean skipGaps = false;
     /** Address that commands are written to, if it differs from the one that is read; null means {@link #address}. */
     public @Nullable Integer commandAddress;
     /** auto, holding or coil. */

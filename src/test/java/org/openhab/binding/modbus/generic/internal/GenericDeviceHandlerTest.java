@@ -1033,6 +1033,167 @@ class GenericDeviceHandlerTest {
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(new StringType("ABCD0001")));
     }
 
+    private static Channel sparseRecord() {
+        return channel("record", "string",
+                Map.of("address", "0,1,2,3,4,90", "inputType", "input", "dataType", "hex", "skipGaps", true));
+    }
+
+    @Test
+    void skipsUnselectedRegistersAndDiscardsIncompleteSamples() {
+        RecordingHandler h = start(Map.of("maxGap", 100, "maxTries", 2), sparseRecord());
+        ChannelUID uid = new ChannelUID(THING_UID, "record");
+        Poll first = h.polls.getFirst();
+        assertEquals(1, h.polls.size());
+        assertEquals(0, first.request().getReference());
+        assertEquals(5, first.request().getDataLength());
+        first.callback().handle(registers(first.request(), 100, 200, 50, 215, 180));
+        verify(callback, never()).stateUpdated(eq(uid), any());
+        Poll status = h.oneTimePolls.getFirst();
+        assertEquals(ModbusReadFunctionCode.READ_INPUT_REGISTERS, first.request().getFunctionCode());
+        assertEquals(ModbusReadFunctionCode.READ_INPUT_REGISTERS, status.request().getFunctionCode());
+        assertEquals(2, first.request().getMaxTries());
+        assertEquals(2, status.request().getMaxTries());
+        assertEquals(90, status.request().getReference());
+        assertEquals(1, status.request().getDataLength());
+        status.callback().handle(registers(status.request(), 10));
+        verify(callback).stateUpdated(eq(uid), eq(new StringType("006400C8003200D700B4000A")));
+
+        first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));
+        fail(h.oneTimePolls.getLast(), new ModbusSlaveIOException());
+        verify(callback).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+        first.callback().handle(registers(first.request(), 6, 7, 8, 9, 10));
+        Poll retry = h.oneTimePolls.getLast();
+        retry.callback().handle(registers(retry.request(), 0));
+        verify(callback).stateUpdated(eq(uid), eq(new StringType("0006000700080009000A0000")));
+        first.callback().handle(registers(first.request(), 6, 7));
+        assertEquals(3, h.oneTimePolls.size());
+        verify(callback, times(2)).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+    }
+
+    @Test
+    void failedOrSupersededSamplesCannotOverwriteLastCompleteRecord() {
+        RecordingHandler h = start(Map.of("errorPolicy", "keepLast"), sparseRecord());
+        ChannelUID uid = new ChannelUID(THING_UID, "record");
+        Poll first = h.polls.getFirst();
+        first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));
+        Poll late = h.oneTimePolls.getLast();
+        first.callback().handle(registers(first.request(), 6, 7, 8, 9, 10));
+        Poll current = h.oneTimePolls.getLast();
+        current.callback().handle(registers(current.request(), 0));
+        late.callback().handle(registers(late.request(), 1));
+        first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));
+        fail(h.oneTimePolls.getLast(), new ModbusSlaveIOException());
+        fail(first, new ModbusSlaveIOException());
+        assertEquals(3, h.oneTimePolls.size());
+        verify(callback).stateUpdated(eq(uid), eq(new StringType("0006000700080009000A0000")));
+        verify(callback, times(1)).stateUpdated(eq(uid), any());
+    }
+
+    @Test
+    void sparseRefreshNeverReadsThroughAGapOrReusesFailedWords() {
+        RecordingHandler h = start(Map.of(), sparseRecord());
+        ChannelUID uid = new ChannelUID(THING_UID, "record");
+        h.handleCommand(uid, RefreshType.REFRESH);
+        Poll first = h.oneTimePolls.getFirst();
+        assertEquals(5, first.request().getDataLength());
+        first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));
+        Poll status = h.oneTimePolls.getLast();
+        assertEquals(90, status.request().getReference());
+        assertEquals(1, status.request().getDataLength());
+        fail(status, new ModbusSlaveIOException());
+        verify(callback).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+        h.handleCommand(uid, RefreshType.REFRESH);
+        Poll retry = h.oneTimePolls.getLast();
+        assertEquals(0, retry.request().getReference());
+        assertEquals(5, retry.request().getDataLength());
+        retry.callback().handle(registers(retry.request(), 6, 7, 8, 9, 10));
+        Poll last = h.oneTimePolls.getLast();
+        last.callback().handle(registers(last.request(), 1));
+        verify(callback).stateUpdated(eq(uid), eq(new StringType("0006000700080009000A0001")));
+    }
+
+    @Test
+    void sparseRunsHonourBlockLimitAndRemainIsolatedFromOtherChannels() {
+        RecordingHandler h = start(Map.of("maxBlockRegisters", 2, "maxGap", 100), sparseRecord(),
+                channel("other", "number", Map.of("inputType", "input", "address", 6)));
+        assertEquals(2, h.polls.size());
+        Poll first = h.polls.stream().filter(p -> p.request().getReference() == 0).findFirst().orElseThrow();
+        assertEquals(2, first.request().getDataLength());
+        first.callback().handle(registers(first.request(), 10, 11));
+        Poll second = h.oneTimePolls.getLast();
+        assertEquals(2, second.request().getReference());
+        assertEquals(2, second.request().getDataLength());
+        second.callback().handle(registers(second.request(), 12, 13));
+        Poll third = h.oneTimePolls.getLast();
+        assertEquals(4, third.request().getReference());
+        assertEquals(1, third.request().getDataLength());
+        third.callback().handle(registers(third.request(), 14));
+        Poll last = h.oneTimePolls.getLast();
+        assertEquals(90, last.request().getReference());
+        h.dispose();
+        last.callback().handle(registers(last.request(), 0));
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(THING_UID, "record")), any());
+    }
+
+    @Test
+    void readsHuaweiHousePowerAcrossThreeRanges() {
+        String expression = "BIN2JSON:int inverter; ushort status; int grid;  ∩  JS:|((v) => "
+                + "v.status === 1 && [v.inverter, v.grid].every(w => w > -0x80000000 && w < 0x7FFFFFFF) "
+                + "? v.inverter - v.grid : \"UNDEF\")(JSON.parse(input))";
+        try (var chains = mockConstruction(ChannelTransformation.class, (chain, context) -> {
+            assertEquals(List.of(expression), context.arguments());
+            when(chain.apply("00000DAC0001000004B0")).thenReturn(Optional.of("2300"));
+            when(chain.apply("00000DAC0000000004B0")).thenReturn(Optional.of("UNDEF"));
+        })) {
+            RecordingHandler h = start(Map.of(), untyped("house-power", "Number:Power", Map.of("inputType", "holding",
+                    "address", "32080,32081,37100,37113,37114", "skipGaps", true, "dataType", "hex", "swap", "none",
+                    "readTransform", expression, "unit", "W")));
+            assertEquals(1, h.polls.size());
+            Poll inverter = h.polls.getFirst();
+            assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, inverter.request().getFunctionCode());
+            assertEquals(32080, inverter.request().getReference());
+            assertEquals(2, inverter.request().getDataLength());
+            ChannelUID uid = new ChannelUID(THING_UID, "house-power");
+            for (int status : List.of(1, 0)) {
+                inverter.callback().handle(registers(inverter.request(), 0, 3500));
+                Poll meter = h.oneTimePolls.getLast();
+                assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, meter.request().getFunctionCode());
+                assertEquals(37100, meter.request().getReference());
+                assertEquals(1, meter.request().getDataLength());
+                meter.callback().handle(registers(meter.request(), status));
+                Poll grid = h.oneTimePolls.getLast();
+                assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, grid.request().getFunctionCode());
+                assertEquals(37113, grid.request().getReference());
+                assertEquals(2, grid.request().getDataLength());
+                grid.callback().handle(registers(grid.request(), 0, 1200));
+            }
+            assertEquals(4, h.oneTimePolls.size());
+            assertEquals(1, chains.constructed().size());
+            verify(callback).stateUpdated(eq(uid), eq(QuantityType.valueOf("2300 W")));
+            verify(callback).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+        }
+    }
+
+    @Test
+    void sparseRefreshUsesOnlyRequestedRunsAndRestoresDeclarationOrder() {
+        RecordingHandler h = start(Map.of("addressing", 1), channel("record", "string",
+                Map.of("address", "301,2,3,19", "dataType", "hex", "skipGaps", true, "scanInterval", 0)));
+        assertTrue(h.polls.isEmpty());
+        Poll first = h.oneTimePolls.getFirst();
+        assertEquals(1, first.request().getReference());
+        assertEquals(2, first.request().getDataLength());
+        first.callback().handle(registers(first.request(), 1, 2));
+        Poll second = h.oneTimePolls.get(1);
+        assertEquals(18, second.request().getReference());
+        assertEquals(1, second.request().getDataLength());
+        second.callback().handle(registers(second.request(), 3));
+        Poll third = h.oneTimePolls.get(2);
+        assertEquals(300, third.request().getReference());
+        assertEquals(1, third.request().getDataLength());
+        third.callback().handle(registers(third.request(), 4));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(new StringType("0004000100020003")));
+    }
+
     @Test
     void invalidSelectionsAreNeverPolled() {
         RecordingHandler h = start(Map.of(), channel("gap", "string", Map.of("address", "0,125", "dataType", "hex")),

@@ -14,6 +14,7 @@ package org.openhab.binding.modbus.generic.internal;
 
 import static org.openhab.binding.modbus.generic.internal.GenericBindingConstants.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.modbus.generic.internal.BlockPlanner.Spec;
 import org.openhab.binding.modbus.generic.internal.GenericHandlerBase.Timestamp;
+import org.openhab.core.thing.ChannelUID;
 
 /**
  * A complete set of resolved channels and active polls. It is replaced as a whole on every re-plan and takes over
@@ -35,6 +37,8 @@ final class Plan {
     final boolean linked;
     /** The ordered specs determine the request and its consumers. Automatic block names may change on a replan. */
     final Map<List<Spec>, BlockState> blocks = new ConcurrentHashMap<>();
+    /** Identity of the latest incomplete sparse read per channel, guarded by planLock. */
+    final Map<ChannelUID, Object> pending = new HashMap<>();
     final List<String> configErrors;
 
     /**
