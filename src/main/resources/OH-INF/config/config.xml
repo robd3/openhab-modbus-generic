@@ -194,6 +194,20 @@
 			<label>Poll Interval</label>
 			<description>Empty means the Thing default, 0 means only once at the start and on a refresh command.</description>
 		</parameter>
+		<parameter name="errorPolicy" type="text">
+			<advanced>true</advanced>
+			<label>On Read Errors</label>
+			<description>Leave empty to use the Thing setting for failed reads.</description>
+			<options>
+				<option value="undef">Set to UNDEF</option>
+				<option value="keepLast">Keep the last value</option>
+			</options>
+		</parameter>
+		<parameter name="updateUnchangedInterval" type="decimal" min="0" unit="s">
+			<advanced>true</advanced>
+			<label>Repeat Unchanged Values</label>
+			<description>Leave empty to use the Thing interval. Set to 0 to post every successful read.</description>
+		</parameter>
 		<parameter name="write" type="text">
 			<label>Write</label>
 			<description>on-change skips a matching state. only skips state polling. Writing a field still reads its destination.</description>

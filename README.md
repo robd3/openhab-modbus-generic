@@ -83,7 +83,7 @@ With `expect`, a template checks after the start that it fits the connected devi
 | `maxTries`                | integer | 3       | Tries per request.                                                                                           |
 | `writeMaxTries`           | integer |         | Tries per write. If empty, `maxTries` is used.                                                               |
 | `writeMultiple`           | boolean | false   | Write single coils and registers with function 15 and 16 instead of 5 and 6.                                 |
-| `errorPolicy`             | text    | undef   | Value of a channel that cannot be read: `undef` or `keepLast`. With `undef`, all channels become UNDEF when the Thing goes OFFLINE. |
+| `errorPolicy`             | text    | undef   | Default for failed reads. `undef` posts UNDEF when a block fails or the device goes offline. `keepLast` leaves the value alone. |
 | `updateUnchangedInterval` | decimal | 600     | Seconds after which an unchanged value is posted again. `0`: after every poll.                               |
 
 The Thing and individual channels accept `scanInterval` in seconds with millisecond steps.
@@ -129,6 +129,8 @@ All channel types except `timestamp` share these parameters:
 | `commandOff`        | decimal |         | Raw value written for `OFF`. If empty, `0`.                                                                                      |
 | `stateOn`           | decimal |         | Raw value read as `ON` or `OPEN`. If empty, `commandOn` if one of the two values above is set and neither `commandAddress` nor `commandBit` is set, otherwise every value except `0`. |
 | `scanInterval`      | decimal |         | Poll interval in seconds; overrides the Thing's value. `0`: read once at the start and on a `REFRESH` command.                   |
+| `errorPolicy`       | text    | Thing   | Override the Thing's read error policy with `undef` or `keepLast`. |
+| `updateUnchangedInterval` | decimal | Thing   | Seconds before repeating an unchanged value. Set to `0` to post every successful poll. |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
 | `commandAddress`    | integer |         | Address for commands. Required when changing tables. See [Different Registers for State and Command](#different-registers-for-state-and-command). |
 | `commandType`       | text    | auto    | Write table. Use `holding` or `coil` to override the table inferred from `inputType`. |
@@ -143,6 +145,43 @@ All channel types except `timestamp` share these parameters:
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
 | `verifyDelay`       | decimal | 0.5     | Seconds to wait after a successful write before reading back the state when verify is enabled. |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
+
+### Expiring a Slow-Changing Reading
+
+Each register channel inherits both settings independently.
+The Thing defaults to `errorPolicy: undef` and `updateUnchangedInterval: 600` seconds.
+Channels in the same read block can use different settings.
+
+For example, a tank level may stay constant all day.
+On an existing TCP bridge named `plant`, poll every five seconds and allow a minute without updates before the level becomes UNDEF.
+The pump speed uses the Thing defaults.
+
+```yaml
+version: 1
+things:
+  modbus:generic:plant:tank:
+    bridge: modbus:tcp:plant
+    config: { scanInterval: 5 }
+    channels:
+      level:
+        itemType: Number
+        config: { address: 100, errorPolicy: keepLast, updateUnchangedInterval: 0 }
+      speed:
+        itemType: Number
+        config: { address: 101 }
+items:
+  TankLevel:
+    type: Number
+    channel: modbus:generic:plant:tank:level
+    metadata:
+      expire: { value: "1m" }
+```
+
+Every successful poll updates `TankLevel`, even when the value is unchanged.
+With the default 600-second repeat interval, a steady level could expire while the device is still responding.
+With `keepLast`, a failed read leaves the Item alone even if the Thing goes OFFLINE.
+Choose an expiry longer than the expected time between updates, including retries.
+Expire runs on the Item, so updates from other sources and, by default, commands can also restart the timer.
 
 ### Keeping Reads Away from a Command Register
 

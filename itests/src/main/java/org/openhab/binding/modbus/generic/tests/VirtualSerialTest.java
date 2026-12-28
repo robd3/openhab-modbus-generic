@@ -98,6 +98,74 @@ public class VirtualSerialTest extends GenericWireFixture {
         expectSpeeds(32, 65);
     }
 
+    @Test
+    public void unchangedReadsRenewItemExpiryUntilTheUnitStopsAnswering() throws Exception {
+        checkExpiry("", "", ", errorPolicy: keepLast, updateUnchangedInterval: 0", ", errorPolicy: keepLast");
+    }
+
+    @Test
+    public void inheritsNonDefaultThingSettingsUnlessOverridden() throws Exception {
+        checkExpiry(", errorPolicy: keepLast, updateUnchangedInterval: 0", ", errorPolicy: undef", "",
+                ", updateUnchangedInterval: 600");
+    }
+
+    private void checkExpiry(String defaults, String speedConfig, String monitored, String control) throws Exception {
+        load("""
+                version: 1
+                things:
+                  modbus:generic:generic-test:device:
+                    bridge: modbus:serial:generic-test
+                    config: { slave: 7, scanInterval: 0.25, maxTries: 1%s }
+                    channels:
+                      speed:
+                        itemType: Number
+                        config: { address: 100%s }
+                      monitored:
+                        itemType: Number
+                        config: { address: 100%s }
+                      control:
+                        itemType: Number
+                        config: { address: 100%s }
+                items:
+                  Speed:
+                    type: Number
+                    channel: modbus:generic:generic-test:device:speed
+                  MonitoredSpeed:
+                    type: Number
+                    channel: modbus:generic:generic-test:device:monitored
+                    metadata:
+                      expire: { value: "3s" }
+                  ControlSpeed:
+                    type: Number
+                    channel: modbus:generic:generic-test:device:control
+                    metadata:
+                      expire: { value: "3s" }
+                """.formatted(defaults, speedConfig, monitored, control));
+        DecimalType speed = new DecimalType(50);
+        waitForAssert(() -> {
+            assertEquals(speed, requireNonNull(items.get("Speed")).getState());
+            assertEquals(speed, requireNonNull(items.get("MonitoredSpeed")).getState());
+            assertEquals(speed, requireNonNull(items.get("ControlSpeed")).getState());
+        });
+        // The 600 s repeat interval lets the control Item expire even while reads succeed.
+        waitForAssert(() -> assertEquals(UnDefType.UNDEF, requireNonNull(items.get("ControlSpeed")).getState()));
+        assertEquals(speed, requireNonNull(items.get("MonitoredSpeed")).getState());
+
+        bus.silenceSecondUnit();
+        waitForAssert(() -> {
+            assertEquals(ThingStatus.OFFLINE, requireNonNull(things.get(DEVICE)).getStatus());
+            assertEquals(UnDefType.UNDEF, requireNonNull(items.get("Speed")).getState());
+            assertEquals(speed, requireNonNull(items.get("MonitoredSpeed")).getState());
+        });
+        waitForAssert(() -> assertEquals(UnDefType.UNDEF, requireNonNull(items.get("MonitoredSpeed")).getState()));
+        bus.restoreSecondUnit(50);
+        waitForAssert(() -> {
+            assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(DEVICE)).getStatus());
+            assertEquals(speed, requireNonNull(items.get("MonitoredSpeed")).getState());
+            assertEquals(speed, requireNonNull(items.get("Speed")).getState());
+        });
+    }
+
     private void expectOutage(ThingUID second, int firstSpeed) {
         waitForAssert(() -> {
             assertEquals(ThingStatus.OFFLINE, requireNonNull(things.get(second)).getStatus());
