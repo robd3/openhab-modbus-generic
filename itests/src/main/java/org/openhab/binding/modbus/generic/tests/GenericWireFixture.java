@@ -54,7 +54,7 @@ import org.openhab.core.thing.binding.builder.BridgeBuilder;
 import org.openhab.core.thing.link.ItemChannelLinkRegistry;
 
 /**
- * Native YAML, real Item links and a loopback Modbus TCP peer.
+ * Native YAML, real Item links and a simulated Modbus peer.
  *
  * @author Sami Salonen - Modbus TCP test fixture
  */
@@ -86,16 +86,23 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
         yaml = (WatchService.WatchEventListener) requireNonNull(getService(YamlModelRepository.class));
         Path directory = requireNonNull(getService(WatchService.class)).getWatchPath().resolve("things");
         file = Files.createTempFile(Files.createDirectories(directory), "generic-test-", ".yaml");
+        setUpBridge();
+    }
+
+    protected void setUpBridge() throws IOException {
         peer = new Peer();
         addTcpBridge(ENDPOINT, 1);
     }
 
     protected void addTcpBridge(ThingUID uid, int unit) {
+        addBridge("tcp", uid,
+                Map.of("host", "127.0.0.1", "port", peer.server.getLocalPort(), "id", unit, "reconnectAfterMillis", 0));
+    }
+
+    protected void addBridge(String type, ThingUID uid, Map<String, Object> config) {
         endpoints.add(uid);
-        managed.add(BridgeBuilder
-                .create(new ThingTypeUID("modbus", "tcp"), uid).withConfiguration(new Configuration(Map.of("host",
-                        "127.0.0.1", "port", peer.server.getLocalPort(), "id", unit, "reconnectAfterMillis", 0)))
-                .build());
+        managed.add(BridgeBuilder.create(new ThingTypeUID("modbus", type), uid)
+                .withConfiguration(new Configuration(config)).build());
         waitForAssert(() -> {
             assertNotNull(things.get(uid));
             assertEquals(ThingStatus.ONLINE, requireNonNull(things.get(uid)).getStatus());
