@@ -115,7 +115,7 @@ All channel types except `timestamp` share these parameters:
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
 | `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
 | `address`           | text    |         | Register address or a comma-separated list for `hex`, interpreted according to `addressing`. |
-| `readTransform`     | text    |         | Transformation chain for a read-only `hex` record. Separate steps with `  ∩  `.                                                              |
+| `readTransform`     | text    |         | Transformation chain for a read-only `hex` record. Separate steps with `∩`.                                                              |
 | `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`, `hex`.             |
 | `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
 | `scale`             | decimal | 1       | Factor applied to the raw value.                                                                                                 |
