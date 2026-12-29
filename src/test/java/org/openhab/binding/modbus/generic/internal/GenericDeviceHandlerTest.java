@@ -1075,10 +1075,12 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of("errorPolicy", "keepLast"), sparseRecord());
         ChannelUID uid = new ChannelUID(THING_UID, "record");
         Poll first = h.polls.getFirst();
-        first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));
+        first.callback().handle(registers(first.request(), 6, 7, 8, 9, 10));
         Poll late = h.oneTimePolls.getLast();
         first.callback().handle(registers(first.request(), 6, 7, 8, 9, 10));
         Poll current = h.oneTimePolls.getLast();
+        late.callback().handle(registers(late.request(), 1));
+        verify(callback, never()).stateUpdated(eq(uid), any());
         current.callback().handle(registers(current.request(), 0));
         late.callback().handle(registers(late.request(), 1));
         first.callback().handle(registers(first.request(), 1, 2, 3, 4, 5));

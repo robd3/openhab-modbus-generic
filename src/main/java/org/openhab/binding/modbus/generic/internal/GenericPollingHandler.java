@@ -331,7 +331,8 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 next.length(), config.maxTries);
         submitOneTimePoll(request, result -> {
             synchronized (planLock) {
-                if (isCurrent(p) && p.pending.get(ci.uid()) == record) {
+                // Each sample has its own byte array. Equal readings must still identify different samples.
+                if (isCurrent(p) && Objects.equals(p.pending.get(ci.uid()), record)) {
                     append(p, ci, result, record, pos + size, index + 1, success, failure);
                 }
             }
