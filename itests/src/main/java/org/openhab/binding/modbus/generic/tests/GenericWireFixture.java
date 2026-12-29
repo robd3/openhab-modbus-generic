@@ -143,6 +143,7 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
     }
 
     protected final Map<Integer, Integer> registers = new ConcurrentHashMap<>();
+    protected final Set<Integer> invalidWriteAddresses = ConcurrentHashMap.newKeySet();
     private final BlockingQueue<String> writes = new LinkedBlockingQueue<>();
 
     protected Map<Integer, Integer> registersFor(int unit) {
@@ -212,13 +213,18 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             assertEquals(6 + bytes, length);
             byte[] payload = socket.getInputStream().readNBytes(bytes);
             assertEquals(bytes, payload.length);
+            HexFormat hex = HexFormat.of();
+            writes.add(hex.formatHex(request, 7, 12) + hex.formatHex(payload));
+            if (invalidWriteAddresses.contains(address)) {
+                socket.getOutputStream().write(
+                        new byte[] { request[0], request[1], 0, 0, 0, 3, request[6], (byte) (function | 0x80), 2 });
+                return;
+            }
             if (function == 6) {
                 values.put(address, data);
             }
             request[5] = 6;
             socket.getOutputStream().write(request);
-            HexFormat hex = HexFormat.of();
-            writes.add(hex.formatHex(request, 7, 12) + hex.formatHex(payload));
         }
 
         private static int word(byte[] data, int index) {

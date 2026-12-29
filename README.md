@@ -307,36 +307,83 @@ A successful raw write does not trigger a read or post channel states or timesta
 Linked readable channels update on their next scheduled poll or when their Items receive a `REFRESH` command.
 With `scanInterval: 0`, use `REFRESH` after the device has applied the change.
 
-#### Set a lighting schedule with one request
+#### Wait for the response before sending another write
 
-Suppose a lighting controller accepts the start and end of its daily lighting period only as a pair.
-Holding registers 100 and 101 store minutes since midnight.
+Each action returns a Java `CompletableFuture<AsyncModbusWriteResult>`.
+If you previously checked a boolean return value, update the rule before upgrading.
+Even a failed future is truthy in JavaScript.
+Invalid addresses, lengths and register values still throw `IllegalArgumentException` immediately.
+
+On success, `result.getRequest().getReference()` gives the address and `result.getResponse().getFunctionCode()` gives the response function.
+The response confirms the protocol operation.
+Read the device separately if the next step requires a physical state change.
+
+An unavailable Thing or a discarded request completes the future exceptionally with `IllegalStateException`.
+A transport failure preserves the original cause after the configured attempts.
+For a Modbus exception response, use `getExceptionCode()` on the cause.
+A timeout or disconnect can leave the outcome unknown.
+Cancelling or timing out the returned future does not withdraw the write.
+
+#### Set a lighting schedule and enable it
+
+Suppose a lighting controller stores the start and end of its daily lighting period in holding registers 100 and 101 as minutes since midnight.
 For 07:30 to 19:00, send 450 and 1140 in one FC16 request.
-Use the UID of the Generic Thing in your JavaScript Scripting rule and check the addresses against your device manual.
+Enable the schedule on coil 8 only after the controller acknowledges the pair.
+Use your Generic Thing UID and check the addresses against your device manual.
+
+In openHAB 5.3 JS Scripting, awaiting a Java future directly continues before the response arrives.
+Use a script timer to check completion without blocking a rule thread or calling JavaScript from a Java completion thread.
+This helper checks local memory every 25 ms and sends no extra Modbus requests.
 
 ```javascript
-const lights = actions.get('modbus', 'modbus:generic:plant:lights');
-const schedule = Java.to([7 * 60 + 30, 19 * 60], 'int[]');
-if (!lights || !lights.writeHoldingRegisters(100, schedule)) {
-  console.warn('Could not queue the lighting schedule');
+function toPromise(future) {
+  const TimeUnit = Java.type('java.util.concurrent.TimeUnit');
+  future.orTimeout(10, TimeUnit.SECONDS);
+  return new Promise((resolve, reject) => {
+    function check() {
+      if (!future.isDone()) {
+        setTimeout(check, 25);
+        return;
+      }
+      try {
+        resolve(future.getNow(null));
+      } catch (error) {
+        reject(error.getCause?.() ?? error);
+      }
+    }
+    check();
+  });
 }
+
+async function enableSchedule() {
+  const lights = actions.get('modbus', 'modbus:generic:plant:lights');
+  if (!lights) throw new Error('Lighting controller unavailable');
+  const schedule = Java.to([7 * 60 + 30, 19 * 60], 'int[]');
+  await toPromise(lights.writeHoldingRegisters(100, schedule));
+  await toPromise(lights.writeCoil(8, true));
+}
+
+enableSchedule().catch(error => {
+  const code = error.getExceptionCode?.();
+  console.warn(code === undefined ? String(error) : 'Modbus exception ' + code);
+});
 ```
+
+The example allows ten seconds per write including queueing and retries.
+Adjust this for your device.
+The rule returns while the sequence is pending.
+Other commands and later invocations can interleave with these two writes.
 
 #### Select the required function code
 
-Suppose the controller also has an indicator on coil 8 and stores brightness from 0 to 100 in holding register 110.
+Suppose the controller also has an indicator on coil 9 and stores brightness from 0 to 100 in holding register 110.
 With the same `lights` object, choose the call specified by the device manual for each operation.
 Each row is an independent example.
 
 | Operation | Single write | Multiple write with one value |
 |---|---|---|
-| Turn on the indicator | `lights.writeCoil(8, true)` (FC05) | `lights.writeCoils(8, Java.to([true], 'boolean[]'))` (FC15) |
+| Turn on the indicator | `lights.writeCoil(9, true)` (FC05) | `lights.writeCoils(9, Java.to([true], 'boolean[]'))` (FC15) |
 | Set brightness to 60% | `lights.writeHoldingRegister(110, 60)` (FC06) | `lights.writeHoldingRegisters(110, Java.to([60], 'int[]'))` (FC16) |
-
-A return value of `true` means the request was queued for asynchronous execution.
-Check the device separately to confirm the result.
-The action returns `false` if the Thing is unavailable or immediate submission fails.
-Invalid addresses, lengths and register values throw `IllegalArgumentException`.
 
 #### Route roller shutter commands to two registers
 
@@ -368,7 +415,7 @@ In `conf/items/rollershutter.items`, disable automatic updates so the Item shows
 Rollershutter LivingRoomShutter "Living room shutter [%d %%]" { channel="modbus:generic:shutters:livingroom:position", autoupdate="false" }
 ```
 
-Save the rule in `conf/automation/js/rollershutter.js`.
+Save the `toPromise` helper above and this rule in `conf/automation/js/rollershutter.js`.
 Each recognized command queues one FC06 write.
 The action takes unsigned words, so `DOWN` sends `0xffff` (65535) for the signed 16-bit value −1.
 Percentage commands and other unrecognized commands cause no write.
@@ -391,9 +438,12 @@ rules.JSRule({
 
     const [address, value] = target;
     const shutter = actions.get('modbus', 'modbus:generic:shutters:livingroom');
-    if (!shutter || !shutter.writeHoldingRegister(address, value)) {
-      console.warn('Could not queue shutter command ' + command);
+    if (!shutter) {
+      console.warn('Shutter actions unavailable');
+      return;
     }
+    toPromise(shutter.writeHoldingRegister(address, value))
+      .catch(error => console.warn('Shutter command ' + command + ' failed: ' + error));
   }
 });
 ```

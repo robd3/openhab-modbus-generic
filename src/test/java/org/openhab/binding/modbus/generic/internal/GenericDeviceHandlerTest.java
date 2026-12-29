@@ -24,7 +24,9 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -1203,21 +1205,21 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
-    void rawActionsSelectFunctionByMethodAndUseProtocolAddresses() {
+    void rawActionsSelectFunctionByMethodAndUseProtocolAddresses() throws Exception {
         RecordingHandler h = start(
                 Map.of("slave", 7, "addressing", 1, "swap", "byte", "writeMultiple", true, "writeMaxTries", 2));
         GenericActions actions = actions(h);
 
-        assertTrue(actions.writeCoil(0, true));
-        assertTrue(actions.writeHoldingRegister(65535, 0xFE12));
-        assertTrue(actions.writeCoils(2, new boolean[] { false }));
-        assertTrue(actions.writeHoldingRegisters(3, new int[] { 0 }));
+        var results = List.of(actions.writeCoil(0, true), actions.writeHoldingRegister(65535, 0xFE12),
+                actions.writeCoils(2, new boolean[] { false }), actions.writeHoldingRegisters(3, new int[] { 0 }));
         for (int i = 0; i < 4; i++) {
             assertEquals(i + 1, h.writes.size());
             Write write = h.writes.get(i);
             assertEquals(7, write.request().getUnitID());
             assertEquals(2, write.request().getMaxTries());
+            assertFalse(results.get(i).isDone());
             write.succeed();
+            assertSame(write.request(), results.get(i).get(5, TimeUnit.SECONDS).getRequest());
         }
         assertEquals(List.of(0, 65535, 2, 3), h.writes.stream().map(Write::address).toList());
         assertEquals(
@@ -1239,8 +1241,8 @@ class GenericDeviceHandlerTest {
         command(h, "bit", "ON");
         int[] words = { 0xFFFF, 42 };
         boolean[] bits = { true, false };
-        assertTrue(actions.writeHoldingRegisters(10, words));
-        assertTrue(actions.writeCoils(4, bits));
+        var failed = actions.writeHoldingRegisters(10, words);
+        assertFalse(actions.writeCoils(4, bits).isDone());
         words[0] = 0;
         bits[0] = false;
         command(h, "bit", "OFF");
@@ -1253,6 +1255,7 @@ class GenericDeviceHandlerTest {
         assertEquals(0xFFFF, registers.register(0));
         assertEquals(42, registers.register(1));
         registers.failure().handle(new AsyncModbusFailure<>(registers.request(), new ModbusSlaveIOException()));
+        assertInstanceOf(ModbusSlaveIOException.class, failureOf(failed));
         Write coils = h.writes.get(2);
         BitArray written = ((ModbusWriteCoilRequestBlueprint) coils.request()).getCoils();
         assertTrue(written.getBit(0));
@@ -1260,6 +1263,59 @@ class GenericDeviceHandlerTest {
         assertEquals(1, h.oneTimePolls.size());
         coils.succeed();
         assertEquals(2, h.oneTimePolls.size());
+    }
+
+    private static Throwable failureOf(CompletableFuture<?> result) {
+        return Objects.requireNonNull(
+                assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS)).getCause());
+    }
+
+    @Test
+    void rawWriteExceptionStopsDependentWriteAndPreservesDeviceCode() throws Exception {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        var sequence = actions.writeHoldingRegister(10, 42).thenCompose(r -> actions.writeCoil(11, true));
+        var independent = actions.writeCoil(12, true);
+        Write write = h.writes.getFirst();
+        ModbusSlaveErrorResponseException error = mock(ModbusSlaveErrorResponseException.class);
+        when(error.getExceptionCode()).thenReturn(ModbusSlaveErrorResponseException.ILLEGAL_DATA_ACCESS);
+        write.failure().handle(new AsyncModbusFailure<>(write.request(), error));
+        assertSame(error, failureOf(sequence));
+        assertEquals(List.of(10, 12), h.writes.stream().map(Write::address).toList());
+        h.writes.getLast().succeed();
+        assertEquals(12, independent.get(5, TimeUnit.SECONDS).getRequest().getReference());
+    }
+
+    @Test
+    void rawWriteChainWaitsForBothResponses() throws Exception {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        var sequence = actions.writeHoldingRegister(10, 42).thenCompose(r -> {
+            assertEquals(10, r.getRequest().getReference());
+            var second = actions.writeCoil(11, true);
+            h.writes.getLast().succeed();
+            return second;
+        });
+        assertEquals(1, h.writes.size());
+        h.writes.getFirst().succeed();
+        assertEquals(11, sequence.get(5, TimeUnit.SECONDS).getRequest().getReference());
+        assertEquals(List.of(10, 11), h.writes.stream().map(Write::address).toList());
+    }
+
+    @Test
+    void cancellingCallerFutureDoesNotAdvanceTheWireQueue() throws Exception {
+        RecordingHandler h = start(Map.of());
+        GenericActions actions = actions(h);
+        var first = actions.writeHoldingRegister(10, 42);
+        assertTrue(first.cancel(false));
+        var second = actions.writeCoil(11, true);
+        assertEquals(1, h.writes.size());
+        h.writes.getFirst().succeed();
+        assertTrue(first.isCancelled());
+        assertEquals(2, h.writes.size());
+        assertFalse(second.isDone());
+        h.writes.getLast().succeed();
+        assertEquals(11, second.get(5, TimeUnit.SECONDS).getRequest().getReference());
     }
 
     @Test
@@ -1276,9 +1332,9 @@ class GenericDeviceHandlerTest {
         assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegisters(0, new int[0]));
         assertThrows(IllegalArgumentException.class, () -> actions.writeHoldingRegisters(0, new int[124]));
         assertTrue(h.writes.isEmpty());
-        assertTrue(actions.writeCoils(65536 - 1968, new boolean[1968]));
+        assertFalse(actions.writeCoils(65536 - 1968, new boolean[1968]).isDone());
         h.writes.getFirst().succeed();
-        assertTrue(actions.writeHoldingRegisters(65536 - 123, new int[123]));
+        assertFalse(actions.writeHoldingRegisters(65536 - 123, new int[123]).isDone());
         assertEquals(2, h.writes.size());
     }
 
@@ -1286,33 +1342,35 @@ class GenericDeviceHandlerTest {
     void rawActionsRejectUnavailableHandlerAndDropPendingWritesOnDispose() {
         RecordingHandler h = start(Map.of());
         GenericActions actions = actions(h);
-        assertTrue(actions.writeCoil(1, true));
-        assertTrue(actions.writeCoil(2, true));
+        var running = actions.writeCoil(1, true);
+        var waiting = actions.writeCoil(2, true);
         h.dispose();
-        assertFalse(actions.writeCoil(3, true));
+        assertInstanceOf(IllegalStateException.class, failureOf(running));
+        assertInstanceOf(IllegalStateException.class, failureOf(waiting));
+        assertInstanceOf(IllegalStateException.class, failureOf(actions.writeCoil(3, true)));
         h.modbusInitialize();
-        assertTrue(actions.writeCoil(4, true));
-        assertTrue(actions.writeCoil(5, true));
+        assertFalse(actions.writeCoil(4, true).isDone());
+        assertFalse(actions.writeCoil(5, true).isDone());
         h.writes.getFirst().succeed();
         assertEquals(List.of(1, 4), h.writes.stream().map(Write::address).toList());
         h.writes.get(1).succeed();
         assertEquals(5, h.writes.getLast().address());
 
         actions.setThingHandler(null);
-        assertFalse(actions.writeHoldingRegister(6, 1));
+        assertInstanceOf(IllegalStateException.class, failureOf(actions.writeHoldingRegister(6, 1)));
     }
 
     @Test
     void rawActionsCheckAvailabilityAgainWhenDequeued() {
         RecordingHandler h = start(Map.of());
         GenericActions actions = actions(h);
-        assertTrue(actions.writeCoil(1, true));
-        assertTrue(actions.writeCoil(2, true));
+        assertFalse(actions.writeCoil(1, true).isDone());
+        assertFalse(actions.writeCoil(2, true).isDone());
 
         ThingStatusInfo offline = mock(ThingStatusInfo.class);
         when(offline.getStatus()).thenReturn(ThingStatus.OFFLINE);
         h.bridgeStatusChanged(offline);
-        assertFalse(actions.writeCoil(3, true));
+        assertInstanceOf(IllegalStateException.class, failureOf(actions.writeCoil(3, true)));
         h.writes.getFirst().succeed();
         assertEquals(1, h.writes.size());
     }
@@ -1335,8 +1393,8 @@ class GenericDeviceHandlerTest {
         handler = h;
         connect(h);
         GenericActions actions = actions(h);
-        assertFalse(actions.writeHoldingRegister(1, 123));
-        assertTrue(actions.writeHoldingRegister(2, 42));
+        assertInstanceOf(IllegalStateException.class, failureOf(actions.writeHoldingRegister(1, 123)));
+        assertFalse(actions.writeHoldingRegister(2, 42).isDone());
         assertEquals(2, h.writes.getFirst().address());
     }
 

@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.NoSuchElementException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
@@ -28,6 +29,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.modbus.generic.internal.ChannelInfo.WriteMode;
 import org.openhab.binding.modbus.generic.internal.ValueCodec.BitField;
 import org.openhab.core.io.transport.modbus.AsyncModbusReadResult;
+import org.openhab.core.io.transport.modbus.AsyncModbusWriteResult;
 import org.openhab.core.io.transport.modbus.ModbusReadRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusRegisterArray;
 import org.openhab.core.io.transport.modbus.ModbusWriteCoilRequestBlueprint;
@@ -58,14 +60,33 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
     }
 
     /** Capture the payload before returning to the script and serialize it with channel read-modify-write cycles. */
-    boolean enqueueRawWrite(BiFunction<Integer, Integer, ModbusWriteRequestBlueprint> create) {
+    CompletableFuture<AsyncModbusWriteResult> enqueueRawWrite(
+            BiFunction<Integer, Integer, ModbusWriteRequestBlueprint> create) {
         synchronized (planLock) {
             WriteQueue queue = writeQueue;
             if (!canWriteRaw(queue)) {
-                return false;
+                return GenericActions.unavailable();
             }
             ModbusWriteRequestBlueprint write = create.apply(slaveId, writeTries());
-            return queue.add(() -> submitRawWrite(queue, write));
+            CompletableFuture<AsyncModbusWriteResult> result = new CompletableFuture<>();
+            queue.add(new WriteQueue.Step() {
+                @Override
+                public @Nullable Future<?> submit() {
+                    return submitRawWrite(queue, write, result);
+                }
+
+                @Override
+                public void discard() {
+                    result.completeExceptionally(new IllegalStateException("Write interrupted before a response"));
+                }
+            });
+            // Deliver to callers off the transport thread and outside the queue and plan locks.
+            return result.whenCompleteAsync((response, error) -> {
+                if (error != null) {
+                    logger.debug("{}: raw write at {} failed: {}", thing.getUID(), write.getReference(),
+                            error.getMessage());
+                }
+            }, scheduler);
         }
     }
 
@@ -77,23 +98,26 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
     }
 
     @Nullable
-    Future<?> submitRawWrite(WriteQueue queue, ModbusWriteRequestBlueprint write) {
+    private Future<?> submitRawWrite(WriteQueue queue, ModbusWriteRequestBlueprint write,
+            CompletableFuture<AsyncModbusWriteResult> result) {
         if (!canWriteRaw(queue)) {
             writeErrors.incrementAndGet();
+            result.completeExceptionally(new IllegalStateException("Generic Thing unavailable"));
             return null;
         }
         try {
-            return submitOneTimeWrite(write, r -> finishWrite(queue, null, writes::incrementAndGet),
-                    f -> finishWrite(queue, null, () -> rawWriteFailed(write, f.getCause())));
-        } catch (IllegalStateException e) {
-            rawWriteFailed(write, e);
+            return submitOneTimeWrite(write, r -> finishWrite(queue, null, () -> {
+                writes.incrementAndGet();
+                result.complete(r);
+            }), f -> finishWrite(queue, null, () -> {
+                writeErrors.incrementAndGet();
+                result.completeExceptionally(f.getCause());
+            }));
+        } catch (RuntimeException e) {
+            writeErrors.incrementAndGet();
+            result.completeExceptionally(e);
             return null;
         }
-    }
-
-    void rawWriteFailed(ModbusWriteRequestBlueprint write, Exception cause) {
-        writeErrors.incrementAndGet();
-        logger.debug("{}: raw write at {} failed: {}", thing.getUID(), write.getReference(), cause.getMessage());
     }
 
     @Override
