@@ -12,8 +12,11 @@
  */
 package org.openhab.binding.modbus.generic.internal;
 
+import java.util.concurrent.CompletableFuture;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.core.io.transport.modbus.AsyncModbusWriteResult;
 import org.openhab.core.io.transport.modbus.BitArray;
 import org.openhab.core.io.transport.modbus.ModbusRegisterArray;
 import org.openhab.core.io.transport.modbus.ModbusWriteCoilRequestBlueprint;
@@ -26,7 +29,7 @@ import org.osgi.service.component.annotations.ServiceScope;
 
 /**
  * Raw writes from scripts to zero-based protocol addresses, independent of channel configuration.
- * The return value reports acceptance for asynchronous execution.
+ * The future completes with the protocol response or fails with the cause of the write failure.
  *
  * @author Sami Salonen - Initial contribution
  */
@@ -50,33 +53,35 @@ public class GenericActions implements ThingActions {
     }
 
     /** Writes a single coil with FC05. */
-    public boolean writeCoil(int address, boolean value) {
+    public CompletableFuture<AsyncModbusWriteResult> writeCoil(int address, boolean value) {
         return writeCoils(address, new boolean[] { value }, false);
     }
 
     /** Writes consecutive coils with FC15, even for one element. */
-    public boolean writeCoils(int address, boolean[] values) {
+    public CompletableFuture<AsyncModbusWriteResult> writeCoils(int address, boolean[] values) {
         return writeCoils(address, values, true);
     }
 
-    private boolean writeCoils(int address, boolean[] values, boolean multiple) {
+    private CompletableFuture<AsyncModbusWriteResult> writeCoils(int address, boolean[] values, boolean multiple) {
         checkRange(address, values.length, MAX_COILS);
         GenericDeviceHandler device = handler;
-        return device != null && device.enqueueRawWrite((slave, tries) -> new ModbusWriteCoilRequestBlueprint(slave,
-                address, new BitArray(values), multiple, tries));
+        return device == null ? unavailable()
+                : device.enqueueRawWrite((slave, tries) -> new ModbusWriteCoilRequestBlueprint(slave, address,
+                        new BitArray(values), multiple, tries));
     }
 
     /** Writes a single unsigned word with FC06. */
-    public boolean writeHoldingRegister(int address, int value) {
+    public CompletableFuture<AsyncModbusWriteResult> writeHoldingRegister(int address, int value) {
         return writeHoldingRegisters(address, new int[] { value }, false);
     }
 
     /** Writes consecutive unsigned words with FC16, even for one element. */
-    public boolean writeHoldingRegisters(int address, int[] values) {
+    public CompletableFuture<AsyncModbusWriteResult> writeHoldingRegisters(int address, int[] values) {
         return writeHoldingRegisters(address, values, true);
     }
 
-    private boolean writeHoldingRegisters(int address, int[] values, boolean multiple) {
+    private CompletableFuture<AsyncModbusWriteResult> writeHoldingRegisters(int address, int[] values,
+            boolean multiple) {
         checkRange(address, values.length, MAX_REGISTERS);
         for (int value : values) {
             if (value < 0 || value > 65535) {
@@ -84,8 +89,13 @@ public class GenericActions implements ThingActions {
             }
         }
         GenericDeviceHandler device = handler;
-        return device != null && device.enqueueRawWrite((slave, tries) -> new ModbusWriteRegisterRequestBlueprint(slave,
-                address, new ModbusRegisterArray(values), multiple, tries));
+        return device == null ? unavailable()
+                : device.enqueueRawWrite((slave, tries) -> new ModbusWriteRegisterRequestBlueprint(slave, address,
+                        new ModbusRegisterArray(values), multiple, tries));
+    }
+
+    static CompletableFuture<AsyncModbusWriteResult> unavailable() {
+        return CompletableFuture.failedFuture(new IllegalStateException("Generic Thing unavailable"));
     }
 
     private static void checkRange(int address, int length, int maxLength) {

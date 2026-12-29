@@ -32,24 +32,37 @@ final class WriteQueue {
     interface Step {
         @Nullable
         Future<?> submit();
+
+        /** The queue closed or the transport stopped without delivering a callback. */
+        default void discard() {
+        }
     }
 
     private final Deque<Step> waiting = new ArrayDeque<>();
     private @Nullable Future<?> running;
+    private @Nullable Step current;
     private boolean closed;
 
-    /** Returns true if the step was submitted or queued behind earlier writes. */
-    synchronized boolean add(Step step) {
+    synchronized void add(Step step) {
         if (closed) {
-            return false;
+            step.discard();
+            return;
         }
         waiting.addLast(step);
         Future<?> request = running;
-        // the Future is done after the callback, so this is only true for a request that ended without one
+        // The Future is done after the callback, unless the request ended without one.
         if (request == null || request.isDone()) {
+            discardCurrent();
             next();
         }
-        return running != null;
+    }
+
+    private void discardCurrent() {
+        Step step = current;
+        current = null;
+        if (step != null) {
+            step.discard();
+        }
     }
 
     /** Continues the running write with another request. */
@@ -61,14 +74,21 @@ final class WriteQueue {
     /** Starts the next write; to be called when the running one has succeeded or failed. */
     synchronized void next() {
         running = null;
+        current = null;
         while (running == null && !closed && !waiting.isEmpty()) {
-            running = waiting.removeFirst().submit();
+            Step step = waiting.removeFirst();
+            running = step.submit();
+            if (running != null) {
+                current = step;
+            }
         }
     }
 
     /** Drops all waiting writes; requests that are already submitted no longer start another one. */
     synchronized void close() {
         closed = true;
+        discardCurrent();
+        waiting.forEach(Step::discard);
         waiting.clear();
     }
 }
