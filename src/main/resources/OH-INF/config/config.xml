@@ -275,6 +275,12 @@
 			<description>Read the value back after a successful write.</description>
 			<default>false</default>
 		</parameter>
+		<parameter name="verifyDelay" type="decimal" min="0" unit="s" step="0.001">
+			<advanced>true</advanced>
+			<label>Verification Delay</label>
+			<description>Seconds to wait after a successful write before reading back the state when verify is enabled.</description>
+			<default>0.5</default>
+		</parameter>
 		<parameter name="block" type="text">
 			<advanced>true</advanced>
 			<label>Block</label>

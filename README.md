@@ -141,6 +141,7 @@ All channel types except `timestamp` share these parameters:
 | `step`              | decimal |         | Commands are rounded to a multiple of `step`, counted from `min` or 0, in the same units. If empty, no rounding. |
 | `options`           | text    |         | Values with a meaning, e.g. `1=Standby,3=Comfort`, after `scale` and `offset`, see [Options](#options). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
+| `verifyDelay`       | decimal | 0.5     | Seconds to wait after a successful write before reading back the state when verify is enabled. |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
 
 ### Keeping Reads Away from a Command Register
@@ -253,6 +254,32 @@ A change that the device or another Modbus client makes between that read and th
 When a Thing is reinitialized, pending commands are discarded and late responses cannot update the new channels.
 A command already sent to the device can still take effect.
 Relinking an Item keeps in-flight commands for unchanged channels.
+
+### Delayed readback
+
+Use delayed readback when a controller [takes several seconds to update a setpoint](https://community.openhab.org/t/165073) and the channel has no periodic poll.
+This example under `channels` assumes the controller needs up to eight seconds to apply a power limit.
+Replace address 100 with the register for your device.
+
+```yaml
+power-limit:
+  itemType: Number
+  config: { address: 100, scanInterval: 0, write: always, verify: true, verifyDelay: 8 }
+```
+
+The binding reads the linked channel at startup.
+After a successful write response, it waits eight seconds and requests one fresh reading.
+For example, if the previous limit was 50 and the controller applies 80 after six seconds, the default half-second read would still return 50.
+With periodic polling disabled, that old reading could remain visible until a REFRESH or another write.
+The eight-second read returns 80 in this example.
+If the controller still reports 50, the binding publishes 50 without comparing values or retrying.
+
+The delay leaves the write queue free.
+If periodic polling is enabled, earlier polls can still publish the previous value.
+When frequent polls already give timely feedback, leave `verify` disabled to avoid an extra request.
+The default is 0.5 seconds.
+Use 0 for immediate readback or a fractional number of seconds in millisecond steps.
+No verification read is made for a skipped or failed write, a write-only channel or a raw action.
 
 ### Raw Writes from Scripts
 

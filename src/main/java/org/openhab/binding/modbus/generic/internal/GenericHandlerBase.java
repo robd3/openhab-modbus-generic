@@ -51,7 +51,6 @@ abstract class GenericHandlerBase extends BaseModbusThingHandler {
     static final int FAILURES_BEFORE_PROBE = 3;
     /** Collects several link changes, e.g. while a file is loaded, into one re-plan. */
     static final long REPLAN_DELAY_MS = 2000;
-    static final long VERIFY_DELAY_MS = 500;
     /** Spreads the first requests of the blocks a little. */
     static final long POLL_OFFSET_MS = 50;
 
