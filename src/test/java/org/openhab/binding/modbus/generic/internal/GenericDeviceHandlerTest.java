@@ -307,6 +307,34 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void rejectsReadsPastTheLastRegister() {
+        RecordingHandler h = start(Map.of(), channel("last", "number", Map.of("address", 65535)),
+                channel("wide", "number", Map.of("address", 65535, "dataType", "int32")),
+                channel("text", "string", Map.of("address", 65534, "dataType", "string", "count", 3)));
+
+        assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        assertEquals(65535, poll.request().getReference());
+        assertEquals(1, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 42));
+        assertEquals(ThingStatus.ONLINE, h.getThing().getStatus());
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("wide: read extends beyond address 65535"), description);
+        assertTrue(description.contains("text: read extends beyond address 65535"), description);
+    }
+
+    @Test
+    void allowsOneBasedReadEndingAtTheLastRegister() {
+        RecordingHandler h = start(Map.of("addressing", 1),
+                channel("wide", "number", Map.of("address", 65535, "dataType", "int32")));
+
+        assertEquals(1, h.polls.size());
+        Poll poll = h.polls.getFirst();
+        assertEquals(65534, poll.request().getReference());
+        assertEquals(2, poll.request().getDataLength());
+    }
+
+    @Test
     void wrongOptionsAreReportedByName() {
         RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 1, "dataType", "int17")),
                 channel("b", "string", Map.of("address", 1, "dataType", "string", "count", 126)));
