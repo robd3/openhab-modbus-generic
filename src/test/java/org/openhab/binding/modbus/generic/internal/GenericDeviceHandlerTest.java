@@ -34,6 +34,8 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.config.core.validation.ConfigValidationException;
 import org.openhab.core.io.transport.modbus.AsyncModbusFailure;
@@ -1195,6 +1197,39 @@ class GenericDeviceHandlerTest {
         assertEquals(1, third.request().getDataLength());
         third.callback().handle(registers(third.request(), 4));
         verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "record")), eq(new StringType("0004000100020003")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "none,      false, 0x11223344",
+            "byte,      false, 0x22114433",
+            "word,      false, 0x33441122",
+            "word_byte, false, 0x44332211",
+            "none,      true,  0x11223344",
+            "byte,      true,  0x22114433",
+            "word,      true,  0x33441122",
+            "word_byte, true,  0x44332211"
+    })
+    void selectedInt32AppliesSwapAfterRestoringListOrder(String swap, boolean skipGaps, int expected) {
+        RecordingHandler h = start(Map.of(), channel("value", "number",
+                Map.of("address", "105,100", "dataType", "int32", "swap", swap, "skipGaps", skipGaps)));
+        ChannelUID uid = new ChannelUID(THING_UID, "value");
+        Poll first = h.polls.getFirst();
+        assertEquals(100, first.request().getReference());
+        if (skipGaps) {
+            assertEquals(1, first.request().getDataLength());
+            first.callback().handle(registers(first.request(), 0x3344));
+            verify(callback, never()).stateUpdated(eq(uid), any());
+            Poll second = h.oneTimePolls.getFirst();
+            assertEquals(105, second.request().getReference());
+            assertEquals(1, second.request().getDataLength());
+            second.callback().handle(registers(second.request(), 0x1122));
+        } else {
+            assertEquals(6, first.request().getDataLength());
+            first.callback().handle(registers(first.request(), 0x3344, 1, 2, 3, 4, 0x1122));
+            assertTrue(h.oneTimePolls.isEmpty());
+        }
+        verify(callback).stateUpdated(eq(uid), eq(new DecimalType(expected)));
     }
 
     @Test
