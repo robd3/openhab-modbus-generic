@@ -119,7 +119,8 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             // A poll can overtake a queued write. Bound this guard separately from the response timer.
             boolean waiting = pending.expiry != null || System.nanoTime() - pending.queuedAt < TimeUnit.MILLISECONDS
                     .toNanos(ChannelInfo.millis(ci.cfg().writeSettleTime));
-            if (waiting && state != UnDefType.UNDEF && state.equals(pending.previous) && !pending.matches.test(result)) {
+            if (waiting && state != UnDefType.UNDEF && state.equals(pending.previous)
+                    && !pending.matches.test(result)) {
                 return;
             }
             cancelSettlement(id);

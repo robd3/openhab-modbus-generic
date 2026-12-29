@@ -163,8 +163,9 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
                 BigInteger content = ci.commandBits() != null || ci.bits() != null ? ValueCodec.encodeBits(raw, part)
                         : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
                 matches = ci.separateCommand() || ci.commandBits() != null ? read -> holdsCommand(ci, read, command)
-                        : read -> ValueCodec.decodeBits(ChannelValues.valueBytes(ci, read.getRequest().getReference(), read),
-                                part).equals(content);
+                        : read -> ValueCodec
+                                .decodeBits(ChannelValues.valueBytes(ci, read.getRequest().getReference(), read), part)
+                                .equals(content);
                 pending = beginSettlement(ci, matches);
                 next = fieldWrite(ci, queue, part, content, command, pending);
                 if (!ci.separateCommand()) {
