@@ -25,8 +25,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -59,6 +61,55 @@ import org.openhab.core.types.UnDefType;
  */
 @NonNullByDefault
 abstract class GenericPollingHandler extends GenericHandlerBase {
+
+    // Access only under planLock. A queued command owns its slot before it receives a write response.
+    static final class PendingWrite {
+        @Nullable
+        Predicate<AsyncModbusReadResult> matches;
+        @Nullable
+        ScheduledFuture<?> expiry;
+    }
+
+    final Map<String, PendingWrite> pendingWrites = new HashMap<>();
+
+    void cancelSettlement(String id) {
+        PendingWrite previous = pendingWrites.remove(id);
+        if (previous != null) {
+            cancel(previous.expiry);
+        }
+    }
+
+    void settle(ChannelInfo ci, @Nullable PendingWrite pending, Predicate<AsyncModbusReadResult> matches) {
+        String id = ci.uid().getId();
+        if (pending == null || pendingWrites.get(id) != pending) {
+            return;
+        }
+        pending.matches = matches;
+        pending.expiry = scheduler.schedule(() -> {
+            synchronized (planLock) {
+                if (pendingWrites.remove(id, pending)) {
+                    refresh(ci);
+                }
+            }
+        }, ChannelInfo.millis(ci.cfg().writeSettleTime), TimeUnit.MILLISECONDS);
+    }
+
+    /** Ignore only valid, conflicting values while this channel is settling. */
+    void acceptRead(ChannelInfo ci, int start, AsyncModbusReadResult result) {
+        State state = decodeOrUndef(ci, start, result);
+        String id = ci.uid().getId();
+        PendingWrite pending = pendingWrites.get(id);
+        Predicate<AsyncModbusReadResult> matches = pending == null ? null : pending.matches;
+        if (matches != null) {
+            if (state != UnDefType.UNDEF && !matches.test(result)) {
+                return;
+            }
+            cancelSettlement(id);
+            lastStateTime.remove(id);
+        }
+        publish(ci, state);
+        checkExpected(ci, state);
+    }
 
     GenericPollingHandler(Thing thing, GenericStateDescriptionProvider stateDescriptions) {
         super(thing, stateDescriptions);
@@ -133,6 +184,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             if (old != null) {
                 old.channels.forEach((id, previous) -> {
                     if (!previous.equals(channels.get(id))) {
+                        cancelSettlement(id);
                         lastState.remove(id);
                         lastStateTime.remove(id);
                         unexpected.remove(id);
@@ -221,9 +273,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         for (Spec s : b.specs()) {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
-                State state = decodeOrUndef(ci, b.start(), result);
-                publish(ci, state);
-                checkExpected(ci, state);
+                acceptRead(ci, b.start(), result);
                 stamp(ci, Event.READ_SUCCESS);
             }
         }
@@ -513,9 +563,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 reads.incrementAndGet();
                 deviceAnswered();
                 lastStateTime.remove(ci.uid().getId());
-                State state = decodeOrUndef(ci, ci.start(), r);
-                publish(ci, state);
-                checkExpected(ci, state);
+                acceptRead(ci, ci.start(), r);
                 stamp(ci, Event.READ_SUCCESS);
                 updateOverallStatus(p);
             }), f -> withCurrentChannel(ci, p -> {

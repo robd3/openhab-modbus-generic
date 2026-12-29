@@ -73,6 +73,8 @@ public class RegisterConfig {
     public @Nullable BigDecimal updateUnchangedInterval;
     /** never, always, on-change or only. */
     public String write = "never";
+    /** Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling. */
+    public BigDecimal writeSettleTime = BigDecimal.ZERO;
     /**
      * Values that a fitting device shows, separated by commas, after {@link #scale} and {@link #offset} and in
      * {@link #unit}; another value is reported in the Thing status. Null means any value.

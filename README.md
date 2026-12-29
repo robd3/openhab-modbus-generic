@@ -132,6 +132,7 @@ All channel types except `timestamp` share these parameters:
 | `errorPolicy`       | text    | Thing   | Override the Thing's read error policy with `undef` or `keepLast`. |
 | `updateUnchangedInterval` | decimal | Thing   | Seconds before repeating an unchanged value. Set to `0` to post every successful poll. |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
+| `writeSettleTime`   | decimal | 0       | Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling. |
 | `commandAddress`    | integer |         | Address for commands. Required when changing tables. See [Different Registers for State and Command](#different-registers-for-state-and-command). |
 | `commandType`       | text    | auto    | Write table. Use `holding` or `coil` to override the table inferred from `inputType`. |
 | `commandBit`        | integer |         | Lowest bit to write in a holding register. Bit 0 is the least significant bit. |
@@ -528,6 +529,31 @@ slots:
     - component: oh-button
       config: { text: Move, action: command, actionItem: LivingRoomShutter, actionCommand: MOVE }
 ```
+
+### Waiting for a slow device to apply a command
+
+Some [inverters](https://community.openhab.org/t/165073) return the previous setpoint for several seconds after acknowledging a write.
+The example uses a placeholder address for a controller polled every two seconds.
+
+```yaml
+power-limit:
+  itemType: Number
+  config: { address: 100, scanInterval: 2, write: on-change, writeSettleTime: 10 }
+```
+
+After a successful write of 80, readings of 50 are withheld for up to ten seconds.
+The first matching read publishes 80 immediately and ends the wait.
+If no read matches, the binding requests a fresh reading at the deadline, even with `scanInterval: 0`.
+It never retries the command as part of settling.
+Polling, read timestamps and other channels continue normally.
+The binding does not predict the new state, so what you see while waiting depends on Item autoupdate.
+
+This opt-in setting applies to periodic reads, verification and REFRESH.
+Invalid readings and communication errors still follow the normal error handling.
+A new command supersedes the previous wait.
+Skipped writes, raw actions and write-only channels do not start a wait.
+Leave the default of 0 on channels where a real change by another controller must be visible immediately.
+Use fractional seconds in millisecond steps if needed.
 
 ### Options
 

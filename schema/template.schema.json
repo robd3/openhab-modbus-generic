@@ -340,6 +340,13 @@
                               ],
                               "default": "never"
                             },
+                            "writeSettleTime": {
+                              "type": "number",
+                              "minimum": 0,
+                              "multipleOf": 0.001,
+                              "default": 0,
+                              "description": "Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling."
+                            },
                             "commandAddress": {
                               "type": "integer",
                               "minimum": 0,

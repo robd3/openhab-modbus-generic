@@ -296,6 +296,119 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void rejectsInvalidWriteSettleTime() {
+        RecordingHandler h = start(Map.of(), channel("negative", "number", Map.of("address", 1, "writeSettleTime", -1)),
+                channel("fraction", "number", Map.of("address", 2, "writeSettleTime", new BigDecimal("0.0001"))),
+                channel("overflow", "number", Map.of("address", 3, "writeSettleTime", Long.MAX_VALUE)));
+        assertTrue(h.polls.isEmpty());
+        assertTrue(h.getThing().getStatusInfo().toString().contains("writeSettleTime"));
+    }
+
+    @Test
+    void settlingFiltersOnlyTheWrittenChannelUntilTheEncodedValueMatches() {
+        RecordingHandler h = start(Map.of(), channel("neighbor", "number", Map.of("address", 10)), channel("limit",
+                "number", Map.of("address", 11, "scale", 2, "write", "always", "writeSettleTime", 60)));
+        Poll poll = h.polls.getFirst();
+        command(h, "limit", "81");
+        poll.callback().handle(registers(poll.request(), 1, 25));
+        verifyPosted("limit", 50, 1);
+        h.writes.getFirst().succeed();
+        poll.callback().handle(registers(poll.request(), 2, 26));
+        verifyPosted("neighbor", 2, 1);
+        verifyPosted("limit", 52, 0);
+        h.handleCommand(new ChannelUID(THING_UID, "limit"), RefreshType.REFRESH);
+        answerRead(h, 0, 27);
+        verifyPosted("limit", 54, 0);
+        poll.callback().handle(registers(poll.request(), 3, 41));
+        verifyPosted("limit", 82, 1);
+        poll.callback().handle(registers(poll.request(), 4, 26));
+        verifyPosted("limit", 52, 1);
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void settlementExpiresWithOneReadEvenWithoutPeriodicPolling() {
+        RecordingHandler h = start(Map.of(), channel("limit", "number", Map.of("address", 10, "scanInterval", 0,
+                "write", "always", "writeSettleTime", new BigDecimal("0.05"))));
+        answerRead(h, 0, 5);
+        command(h, "limit", "10");
+        h.writes.getFirst().succeed();
+        waitFor(() -> h.oneTimePolls.size() == 2);
+        answerRead(h, 1, 5);
+        verifyPosted("limit", 5, 2);
+        assertEquals(1, h.writes.size());
+    }
+
+    @Test
+    void newerCommandSupersedesAnOutstandingWriteAndItsTimer() {
+        RecordingHandler h = start(Map.of(),
+                channel("a", "number", Map.of("address", 10, "write", "always", "writeSettleTime", 60)));
+        Poll poll = h.polls.getFirst();
+        command(h, "a", "1");
+        command(h, "a", "2");
+        h.writes.getFirst().succeed();
+        poll.callback().handle(registers(poll.request(), 3));
+        verifyPosted("a", 3, 1);
+        h.writes.get(1).succeed();
+        poll.callback().handle(registers(poll.request(), 1));
+        verifyPosted("a", 1, 0);
+        command(h, "a", "4");
+        Write write = h.writes.get(2);
+        write.failure().handle(new AsyncModbusFailure<>(write.request(), new ModbusSlaveIOException()));
+        poll.callback().handle(registers(poll.request(), 1));
+        verifyPosted("a", 1, 1);
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void settlingIgnoresUnrelatedBitsAndNeverHidesInvalidValues() {
+        RecordingHandler h = start(Map.of(), channel("mode", "number", Map.of("address", 10, "write", "always", "bit",
+                4, "bitLength", 2, "writeSettleTime", 60, "nanValue", "3")));
+        Poll poll = h.polls.getFirst();
+        command(h, "mode", "2");
+        answerRead(h, 0, 0);
+        h.writes.getFirst().succeed();
+        poll.callback().handle(registers(poll.request(), 0x11));
+        verifyPosted("mode", 1, 0);
+        poll.callback().handle(registers(poll.request(), 0x21));
+        verifyPosted("mode", 2, 1);
+        command(h, "mode", "1");
+        answerRead(h, 1, 0x21);
+        h.writes.get(1).succeed();
+        poll.callback().handle(registers(poll.request(), 0x31));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "mode")), eq(UnDefType.UNDEF));
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void skippedWritesAndDisposalLeaveNoSettlement() {
+        RecordingHandler h = start(Map.of(),
+                channel("a", "number", Map.of("address", 10, "write", "on-change", "writeSettleTime", 60)));
+        command(h, "a", "5");
+        answerRead(h, 0, 5);
+        assertTrue(h.pendingWrites.isEmpty());
+        assertTrue(h.writes.isEmpty());
+        command(h, "a", "8");
+        answerRead(h, 1, 5);
+        h.writes.getFirst().succeed();
+        Future<?> expiry = Objects.requireNonNull(h.pendingWrites.get("a").expiry);
+        h.dispose();
+        assertTrue(expiry.isCancelled());
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void settleTimeDefaultsToZero() {
+        RecordingHandler h = start(Map.of(), channel("a", "number", Map.of("address", 10, "write", "always")));
+        command(h, "a", "7");
+        h.writes.getFirst().succeed();
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 2));
+        verifyPosted("a", 2, 1);
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
     void invalidChannelIsReportedAndOthersArePolled() {
         RecordingHandler h = start(Map.of(), channel("good", "number", Map.of("address", 1)),
                 channel("bad", "number", Map.of("dataType", "int16")));
