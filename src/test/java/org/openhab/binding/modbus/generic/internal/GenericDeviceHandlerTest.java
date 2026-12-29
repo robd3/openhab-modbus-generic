@@ -311,7 +311,7 @@ class GenericDeviceHandlerTest {
         Poll poll = h.polls.getFirst();
         command(h, "limit", "81");
         poll.callback().handle(registers(poll.request(), 1, 25));
-        verifyPosted("limit", 50, 1);
+        verifyPosted("limit", 50, 0);
         h.writes.getFirst().succeed();
         poll.callback().handle(registers(poll.request(), 2, 26));
         verifyPosted("neighbor", 2, 1);
@@ -348,7 +348,7 @@ class GenericDeviceHandlerTest {
         command(h, "a", "2");
         h.writes.getFirst().succeed();
         poll.callback().handle(registers(poll.request(), 3));
-        verifyPosted("a", 3, 1);
+        verifyPosted("a", 3, 0);
         h.writes.get(1).succeed();
         poll.callback().handle(registers(poll.request(), 1));
         verifyPosted("a", 1, 0);
@@ -358,6 +358,23 @@ class GenericDeviceHandlerTest {
         poll.callback().handle(registers(poll.request(), 1));
         verifyPosted("a", 1, 1);
         assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void pollCannotUndoACommandQueuedBehindAnotherChannel() {
+        RecordingHandler h = start(Map.of(), channel("first", "number", Map.of("address", 1, "write", "always")),
+                channel("second", "number", Map.of("address", 2, "write", "always", "writeSettleTime", 5)));
+        Poll poll = h.polls.getFirst();
+        command(h, "first", "10");
+        command(h, "second", "80");
+        assertEquals(1, h.writes.size());
+        poll.callback().handle(registers(poll.request(), 10, 42));
+        verifyPosted("first", 10, 1);
+        verifyPosted("second", 42, 0);
+        h.writes.getFirst().succeed();
+        h.writes.get(1).succeed();
+        poll.callback().handle(registers(poll.request(), 10, 80));
+        verifyPosted("second", 80, 1);
     }
 
     @Test
@@ -386,6 +403,7 @@ class GenericDeviceHandlerTest {
                 channel("a", "number", Map.of("address", 10, "write", "on-change", "writeSettleTime", 60)));
         command(h, "a", "5");
         answerRead(h, 0, 5);
+        verifyPosted("a", 5, 1);
         assertTrue(h.pendingWrites.isEmpty());
         assertTrue(h.writes.isEmpty());
         command(h, "a", "8");

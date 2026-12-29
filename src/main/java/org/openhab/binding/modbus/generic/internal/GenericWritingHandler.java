@@ -249,7 +249,10 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
                     return null;
                 }
                 if (next == null) {
-                    pendingWrites.remove(ci.uid().getId(), pending);
+                    if (pending != null && pendingWrites.remove(ci.uid().getId(), pending)) {
+                        // This comparison read already contains the requested state.
+                        acceptRead(ci, ci.start(), r);
+                    }
                     writesSkipped.incrementAndGet();
                     logger.debug("{}: device already holds the value, write skipped", ci.uid());
                 }

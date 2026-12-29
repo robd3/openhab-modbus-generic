@@ -64,6 +64,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
 
     // Access only under planLock. A queued command owns its slot before it receives a write response.
     static final class PendingWrite {
+        final long queuedAt = System.nanoTime();
         @Nullable
         Predicate<AsyncModbusReadResult> matches;
         @Nullable
@@ -100,6 +101,12 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         String id = ci.uid().getId();
         PendingWrite pending = pendingWrites.get(id);
         Predicate<AsyncModbusReadResult> matches = pending == null ? null : pending.matches;
+        // A poll can overtake a command queued behind another write. Bound this guard independently
+        // so a stalled transport cannot hide valid readings indefinitely.
+        if (pending != null && matches == null && state != UnDefType.UNDEF && System.nanoTime()
+                - pending.queuedAt < TimeUnit.MILLISECONDS.toNanos(ChannelInfo.millis(ci.cfg().writeSettleTime))) {
+            return;
+        }
         if (matches != null) {
             if (state != UnDefType.UNDEF && !matches.test(result)) {
                 return;

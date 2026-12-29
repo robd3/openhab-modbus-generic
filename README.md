@@ -541,7 +541,9 @@ power-limit:
   config: { address: 100, scanInterval: 2, write: on-change, writeSettleTime: 10 }
 ```
 
-After a successful write of 80, readings of 50 are withheld for up to ten seconds.
+While the command is queued or in flight, the channel holds back valid readings for at most ten seconds.
+This prevents a poll from undoing an Item prediction while another channel is writing.
+After a successful write of 80, a fresh ten-second window starts for conflicting readings such as 50.
 The first matching read publishes 80 immediately and ends the wait.
 If no read matches, the binding requests a fresh reading at the deadline, even with `scanInterval: 0`.
 It never retries the command as part of settling.
