@@ -58,9 +58,9 @@ import org.openhab.core.types.util.UnitUtils;
 @NonNullByDefault
 record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, RegisterConfig cfg, String inputType,
         int start, int length, List<Integer> offsets, @Nullable ChannelTransformation transform, DataType type,
-        Swap swap, @Nullable BitField bits, long intervalMs, ErrorPolicy errorPolicy,
-        long updateUnchangedIntervalMs, @Nullable Unit<?> unit, WriteMode writeMode,
-        Map<BigDecimal, String> options, String commandType, int commandStart, @Nullable BitField commandBits) {
+        Swap swap, @Nullable BitField bits, long intervalMs, ErrorPolicy errorPolicy, long updateUnchangedIntervalMs,
+        @Nullable Unit<?> unit, WriteMode writeMode, Map<BigDecimal, String> options, String commandType,
+        int commandStart, @Nullable BitField commandBits) {
 
     private static final long MIN_INTERVAL_MS = 10;
 
