@@ -255,6 +255,27 @@ When a Thing is reinitialized, pending commands are discarded and late responses
 A command already sent to the device can still take effect.
 Relinking an Item keeps in-flight commands for unchanged channels.
 
+#### Dimmer with a range of 0 to 255
+
+A lamp stores its brightness in holding register 4700, from 0 (off) to 255 (full brightness).
+Add this channel under `channels` on the Generic Thing and link it to a Dimmer Item.
+
+```yaml
+brightness:
+  itemType: Dimmer
+  config:
+    address: 4700
+    dataType: uint16
+    scale: 0.39215686  # 100 / 255 converts 0–255 to 0–100%
+    precision: 0
+    write: always
+```
+
+On read, `scale` converts the register value to a percentage (100 divided by 255) and `precision: 0` rounds it to a whole percent.
+For example, 128 reads as 50%.
+On write, the binding divides the percentage by the same scale and rounds to the nearest integer.
+A command of 50% writes 128, `ON` writes 255 and `OFF` writes 0.
+
 ### Delayed readback
 
 Use delayed readback when a controller [takes several seconds to update a setpoint](https://community.openhab.org/t/165073) and the channel has no periodic poll.
