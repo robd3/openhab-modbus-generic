@@ -1200,16 +1200,9 @@ class GenericDeviceHandlerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "none,      false, 0x11223344",
-            "byte,      false, 0x22114433",
-            "word,      false, 0x33441122",
-            "word_byte, false, 0x44332211",
-            "none,      true,  0x11223344",
-            "byte,      true,  0x22114433",
-            "word,      true,  0x33441122",
-            "word_byte, true,  0x44332211"
-    })
+    @CsvSource({ "none,      false, 0x11223344", "byte,      false, 0x22114433", "word,      false, 0x33441122",
+            "word_byte, false, 0x44332211", "none,      true,  0x11223344", "byte,      true,  0x22114433",
+            "word,      true,  0x33441122", "word_byte, true,  0x44332211" })
     void selectedInt32AppliesSwapAfterRestoringListOrder(String swap, boolean skipGaps, int expected) {
         RecordingHandler h = start(Map.of(), channel("value", "number",
                 Map.of("address", "105,100", "dataType", "int32", "swap", swap, "skipGaps", skipGaps)));
@@ -1248,8 +1241,8 @@ class GenericDeviceHandlerTest {
 
     @Test
     void selectedFloat64UsesListOrderAcrossRequests() {
-        RecordingHandler h = start(Map.of(), channel("value", "number",
-                Map.of("address", "301,2,300,3", "dataType", "float64", "skipGaps", true)));
+        RecordingHandler h = start(Map.of(),
+                channel("value", "number", Map.of("address", "301,2,300,3", "dataType", "float64", "skipGaps", true)));
         Poll first = h.polls.getFirst();
         assertEquals(2, first.request().getReference());
         first.callback().handle(registers(first.request(), 0, 0));
