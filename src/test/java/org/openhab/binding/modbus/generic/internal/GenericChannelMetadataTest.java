@@ -44,6 +44,20 @@ class GenericChannelMetadataTest {
     }
 
     @Test
+    void onlyTheThingSuppliesReadPolicyDefaults() throws Exception {
+        var config = read("/OH-INF/config/config.xml");
+        var xpath = XPathFactory.newInstance().newXPath();
+        for (var entry : Map.of("errorPolicy", "undef", "updateUnchangedInterval", "1").entrySet()) {
+            String parameter = "/parameter[@name='" + entry.getKey() + "']";
+            String thing = "/*/config-description[@uri='thing-type:modbus:generic']" + parameter;
+            String channel = "/*/config-description[@uri='channel-type:modbus:generic-register']" + parameter;
+            assertEquals(entry.getValue(), xpath.evaluate(thing + "/default", config));
+            assertEquals(xpath.evaluate(thing + "/@type", config), xpath.evaluate(channel + "/@type", config));
+            assertEquals("0", xpath.evaluate("count(" + channel + "/default)", config));
+        }
+    }
+
+    @Test
     void allExtensibleChannelsHaveAnItemTypeAndResolvableConfiguration() throws Exception {
         var types = read("/OH-INF/thing/thing-types.xml");
         var config = read("/OH-INF/config/config.xml");

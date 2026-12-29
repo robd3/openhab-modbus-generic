@@ -222,7 +222,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             ChannelInfo ci = p.channels.get(s.id());
             if (ci != null) {
                 State state = decodeOrUndef(ci, b.start(), result);
-                publish(ci.uid(), state);
+                publish(ci, state);
                 checkExpected(ci, state);
                 stamp(ci, Event.READ_SUCCESS);
             }
@@ -236,7 +236,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
      * only while
      * the device answers: split points are kept, and a device that is switched off would otherwise end up with one
      * request per channel. A block with a single channel cannot be split; its channel becomes UNDEF instead, unless
-     * {@link DeviceConfig#errorPolicy} keeps the last value.
+     * {@link ChannelInfo#errorPolicy()} keeps the last value.
      */
     void onFailure(BlockState bs, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
         synchronized (planLock) {
@@ -277,15 +277,19 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 return;
             }
         }
-        if (failing && errorPolicy == ErrorPolicy.UNDEF) {
-            for (Spec s : b.specs()) {
-                ChannelInfo ci = p.channels.get(s.id());
-                if (ci != null) {
-                    publish(ci.uid(), UnDefType.UNDEF);
-                }
-            }
+        if (failing) {
+            clearFailedChannels(p, b);
         }
         updateOverallStatus(p);
+    }
+
+    private void clearFailedChannels(Plan p, Block block) {
+        for (Spec s : block.specs()) {
+            ChannelInfo ci = p.channels.get(s.id());
+            if (ci != null && ci.errorPolicy() == ErrorPolicy.UNDEF) {
+                publish(ci, UnDefType.UNDEF);
+            }
+        }
     }
 
     /** A gateway answers with these codes in place of a device that it cannot reach. */
@@ -416,20 +420,13 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
     }
 
     /**
-     * The device stopped answering: with {@code errorPolicy: undef} all polled channels become UNDEF, also those of
+     * The device stopped answering: all polled channels with {@code errorPolicy: undef} become UNDEF, also those of
      * blocks that are read rarely and have not failed yet.
      */
     void deviceLost(Plan p) {
         for (BlockState bs : p.blocks.values()) {
             bs.markStale();
-            if (errorPolicy == ErrorPolicy.UNDEF) {
-                for (Spec s : bs.block.specs()) {
-                    ChannelInfo ci = p.channels.get(s.id());
-                    if (ci != null) {
-                        publish(ci.uid(), UnDefType.UNDEF);
-                    }
-                }
-            }
+            clearFailedChannels(p, bs.block);
         }
     }
 
@@ -517,7 +514,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 deviceAnswered();
                 lastStateTime.remove(ci.uid().getId());
                 State state = decodeOrUndef(ci, ci.start(), r);
-                publish(ci.uid(), state);
+                publish(ci, state);
                 checkExpected(ci, state);
                 stamp(ci, Event.READ_SUCCESS);
                 updateOverallStatus(p);
@@ -526,8 +523,8 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 readErrors.incrementAndGet();
                 stamp(ci, Event.READ_ERROR);
                 // the polls decide this for all other channels
-                if (ci.intervalMs() == 0 && errorPolicy == ErrorPolicy.UNDEF) {
-                    publish(ci.uid(), UnDefType.UNDEF);
+                if (ci.intervalMs() == 0 && ci.errorPolicy() == ErrorPolicy.UNDEF) {
+                    publish(ci, UnDefType.UNDEF);
                 }
             }));
         }

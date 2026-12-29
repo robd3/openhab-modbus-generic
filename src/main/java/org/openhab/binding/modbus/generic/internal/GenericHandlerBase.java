@@ -95,7 +95,6 @@ abstract class GenericHandlerBase extends BaseModbusThingHandler {
     volatile DeviceConfig config = new DeviceConfig();
     volatile int slaveId;
     volatile BlockPlanner.Mode blockMode = BlockPlanner.Mode.AUTO;
-    volatile ErrorPolicy errorPolicy = ErrorPolicy.UNDEF;
     @Nullable
     ScheduledFuture<?> replanJob;
     @Nullable
@@ -146,12 +145,12 @@ abstract class GenericHandlerBase extends BaseModbusThingHandler {
     }
 
     /** Posts a state unless it equals the last one and was posted a short time ago. */
-    void publish(ChannelUID uid, State state) {
+    void publish(ChannelInfo ci, State state) {
+        ChannelUID uid = ci.uid();
         String id = uid.getId();
         long now = System.currentTimeMillis();
         Long time = lastStateTime.get(id);
-        if (state.equals(lastState.get(id)) && time != null
-                && now - time < ChannelInfo.millis(config.updateUnchangedInterval)) {
+        if (state.equals(lastState.get(id)) && time != null && now - time < ci.updateUnchangedIntervalMs()) {
             return;
         }
         lastState.put(id, state);

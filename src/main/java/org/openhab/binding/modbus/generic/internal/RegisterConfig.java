@@ -69,6 +69,8 @@ public class RegisterConfig {
     public @Nullable BigDecimal stateOn;
     /** Poll interval in seconds, 0 polls only on a refresh command; null means the Thing default. */
     public @Nullable BigDecimal scanInterval;
+    public @Nullable String errorPolicy;
+    public @Nullable BigDecimal updateUnchangedInterval;
     /** never, always, on-change or only. */
     public String write = "never";
     /**

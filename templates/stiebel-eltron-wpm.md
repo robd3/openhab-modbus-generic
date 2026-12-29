@@ -36,7 +36,7 @@ Older controllers (WPM 2, WPMi) use other registers; use a template for them ins
 | `sg-ready-input-lines` (read)         | The rule shows -1 (no lines), 0 (SG Ready off) or 1..4 from `sg-ready-on-off-switch` and the two lines. |
 | `sg-ready-input-lines` (command 1..4) | The rule writes the two lines 4001/4002. Other values are refused.                                   |
 
-The rules also calculate once when they are loaded, because unchanged values are posted again only every 10 minutes.
+The rules also calculate once when they are loaded so they can use the current Item states before the next poll.
 
 The energy totals need no rule: the device splits each one into a kWh part (0..999) and an MWh part in neighbouring registers, and `registerFactor: 1000` reads both as one value in kWh.
 

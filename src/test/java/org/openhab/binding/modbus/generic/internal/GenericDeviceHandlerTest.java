@@ -1150,7 +1150,84 @@ class GenericDeviceHandlerTest {
         poll = h.polls.getFirst();
         poll.callback().handle(registers(poll.request(), 1));
         poll.callback().handle(registers(poll.request(), 1));
-        verify(callback, times(1)).stateUpdated(eq(new ChannelUID(THING_UID, "b")), eq(new DecimalType(1)));
+        verifyPosted("b", 1, 1);
+        h.lastStateTime.put("b", System.currentTimeMillis() - 1000);
+        poll.callback().handle(registers(poll.request(), 1));
+        verifyPosted("b", 1, 2);
+    }
+
+    @Test
+    void channelsInOneBlockOverrideTheRepeatIntervalIndependently() {
+        RecordingHandler h = start(Map.of("updateUnchangedInterval", 0),
+                channel("every", "number", Map.of("address", 1)),
+                channel("limited", "number", Map.of("address", 2, "updateUnchangedInterval", new BigDecimal("30.5"))));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1, 2));
+        poll.callback().handle(registers(poll.request(), 1, 2));
+        verifyPosted("every", 1, 2);
+        verifyPosted("limited", 2, 1);
+
+        h.lastStateTime.put("limited", System.currentTimeMillis() - 31000);
+        poll.callback().handle(registers(poll.request(), 1, 2));
+        verifyPosted("limited", 2, 2);
+        poll.callback().handle(registers(poll.request(), 1, 3));
+        verifyPosted("limited", 3, 1);
+    }
+
+    @Test
+    void failedBlockAppliesEachPolicyWhileOtherBlocksAnswer() {
+        RecordingHandler h = start(Map.of("adaptive", false, "errorPolicy", "keepLast"),
+                channel("held", "number", Map.of("address", 1)),
+                channel("cleared", "number", Map.of("address", 2, "errorPolicy", "undef")),
+                channel("other", "number", Map.of("address", 100)));
+        Poll block = pollAt(h, 1);
+        Poll other = pollAt(h, 100);
+        block.callback().handle(registers(block.request(), 1, 2));
+        for (int i = 0; i < 3; i++) {
+            fail(block, new ModbusSlaveIOException());
+            other.callback().handle(registers(other.request(), 3));
+        }
+        verify(callback, never()).stateUpdated(new ChannelUID(THING_UID, "held"), UnDefType.UNDEF);
+        verify(callback).stateUpdated(new ChannelUID(THING_UID, "cleared"), UnDefType.UNDEF);
+        block.callback().handle(registers(block.request(), 1, 2));
+        verifyPosted("held", 1, 1);
+        verifyPosted("cleared", 2, 2);
+    }
+
+    @Test
+    void bridgeOutageRespectsChannelOverrides() {
+        RecordingHandler h = start(Map.of(), channel("cleared", "number", Map.of("address", 1)),
+                channel("held", "number", Map.of("address", 2, "errorPolicy", "keepLast")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 1, 2));
+        ThingStatusInfo offline = mock(ThingStatusInfo.class);
+        when(offline.getStatus()).thenReturn(ThingStatus.OFFLINE);
+        h.bridgeStatusChanged(offline);
+        verify(callback).stateUpdated(new ChannelUID(THING_UID, "cleared"), UnDefType.UNDEF);
+        verify(callback, never()).stateUpdated(new ChannelUID(THING_UID, "held"), UnDefType.UNDEF);
+    }
+
+    @Test
+    void onDemandReadFailureRespectsChannelOverride() {
+        RecordingHandler h = start(Map.of("scanInterval", 0),
+                channel("held", "number", Map.of("address", 1, "errorPolicy", "keepLast")));
+        answerRead(h, 0, 5);
+        h.handleCommand(new ChannelUID(THING_UID, "held"), RefreshType.REFRESH);
+        fail(h.oneTimePolls.get(1), new ModbusSlaveIOException());
+        verifyPosted("held", 5, 1);
+        verify(callback, never()).stateUpdated(new ChannelUID(THING_UID, "held"), UnDefType.UNDEF);
+    }
+
+    @Test
+    void invalidOverridesSkipOnlyTheAffectedChannels() {
+        RecordingHandler h = start(Map.of(), channel("good", "number", Map.of("address", 1)),
+                channel("badPolicy", "number", Map.of("address", 2, "errorPolicy", "ignore")),
+                channel("badInterval", "number", Map.of("address", 3, "updateUnchangedInterval", -1)));
+        assertEquals(1, h.polls.size());
+        assertEquals(1, pollAt(h, 1).request().getDataLength());
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("errorPolicy"), description);
+        assertTrue(description.contains("updateUnchangedInterval"), description);
     }
 
     private void verifyPosted(String id, int value, int times) {

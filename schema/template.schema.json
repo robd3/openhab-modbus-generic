@@ -108,7 +108,7 @@
                 "updateUnchangedInterval": {
                   "type": "number",
                   "minimum": 0,
-                  "default": 600
+                  "default": 1
                 }
               },
               "additionalProperties": false
@@ -318,6 +318,18 @@
                               "type": "number",
                               "minimum": 0,
                               "description": "Poll interval in seconds, overrides the Thing's value. 0: only at start and on REFRESH."
+                            },
+                            "errorPolicy": {
+                              "enum": [
+                                "undef",
+                                "keepLast"
+                              ],
+                              "description": "Read error policy. Inherits the Thing setting when omitted."
+                            },
+                            "updateUnchangedInterval": {
+                              "type": "number",
+                              "minimum": 0,
+                              "description": "Seconds between unchanged updates. Inherits the Thing setting when omitted. 0 posts every successful read."
                             },
                             "write": {
                               "enum": [

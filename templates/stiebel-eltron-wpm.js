@@ -43,5 +43,5 @@ rules.JSRule({
   id: 'stiebel-generic-sg-ready-command'
 });
 
-// The binding posts unchanged values only every few minutes, so calculate once at start.
+// Calculate once at startup using the current Item states before the next poll.
 items.getItem(P + 'sg_ready_input_lines').postUpdate(inputLines());
