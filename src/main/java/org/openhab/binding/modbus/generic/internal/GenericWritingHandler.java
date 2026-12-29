@@ -286,7 +286,8 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
 
     void scheduleVerify(ChannelInfo ci) {
         verifyJobs.removeIf(Future::isDone);
-        verifyJobs.add(scheduler.schedule(() -> refresh(ci), VERIFY_DELAY_MS, TimeUnit.MILLISECONDS));
+        verifyJobs.add(
+                scheduler.schedule(() -> refresh(ci), ChannelInfo.millis(ci.cfg().verifyDelay), TimeUnit.MILLISECONDS));
     }
 
     /** Uses function 6 for one register and 16 for several. */

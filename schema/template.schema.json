@@ -388,6 +388,13 @@
                               "default": false,
                               "description": "Read the value back after a write."
                             },
+                            "verifyDelay": {
+                              "type": "number",
+                              "minimum": 0,
+                              "multipleOf": 0.001,
+                              "default": 0.5,
+                              "description": "Seconds to wait after a successful write before reading back the state when verify is enabled."
+                            },
                             "block": {
                               "type": "string",
                               "description": "Name of a read block; channels with the same name are read together, none reads the channel alone."

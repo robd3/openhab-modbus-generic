@@ -140,6 +140,10 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         if (intervalMs < MIN_INTERVAL_MS && (interval != null ? interval : cfg.scanInterval).signum() != 0) {
             throw new IllegalArgumentException("scanInterval must be 0 or at least 0.01");
         }
+        if (rc.verifyDelay.signum() < 0 || rc.verifyDelay.compareTo(BigDecimal.valueOf(Long.MAX_VALUE, 3)) > 0
+                || rc.verifyDelay.stripTrailingZeros().scale() > 3) {
+            throw new IllegalArgumentException("verifyDelay must be non-negative with millisecond precision");
+        }
         WriteMode writeMode = WriteMode.parse(rc.write);
         Unit<?> unit = null;
         String unitText = rc.unit;

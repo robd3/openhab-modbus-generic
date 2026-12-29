@@ -141,6 +141,7 @@ All channel types except `timestamp` share these parameters:
 | `step`              | decimal |         | Commands are rounded to a multiple of `step`, counted from `min` or 0, in the same units. If empty, no rounding. |
 | `options`           | text    |         | Values with a meaning, e.g. `1=Standby,3=Comfort`, after `scale` and `offset`, see [Options](#options). |
 | `verify`            | boolean | false   | Read the register again after a write.                                                                                           |
+| `verifyDelay`       | decimal | 0.5     | Seconds to wait after a successful write before reading back the state when verify is enabled. |
 | `block`             | text    |         | Name of a read block. Channels with the same name are read together, `none` reads the channel alone. Channels with another `scanInterval` get a request of their own under the same name. |
 
 ### Keeping Reads Away from a Command Register
@@ -253,6 +254,24 @@ A change that the device or another Modbus client makes between that read and th
 When a Thing is reinitialized, pending commands are discarded and late responses cannot update the new channels.
 A command already sent to the device can still take effect.
 Relinking an Item keeps in-flight commands for unchanged channels.
+
+### Delayed readback
+
+Some devices [take several seconds to update a register](https://community.openhab.org/t/165073).
+For a controller that takes up to eight seconds, use the following example under `channels` with the correct address for your device.
+
+```yaml
+power-limit:
+  itemType: Number
+  config: { address: 100, write: on-change, verify: true, verifyDelay: 8 }
+```
+
+The delay starts when the write succeeds.
+It does not block the write queue or change periodic polling, so earlier polls may still show the old value.
+Verification requests a fresh state without comparing it to the command or retrying the write.
+The default is 0.5 seconds.
+Use 0 for immediate readback or a fractional number of seconds in millisecond steps.
+No verification read is made for a skipped or failed write, a write-only channel or a raw action.
 
 ### Raw Writes from Scripts
 

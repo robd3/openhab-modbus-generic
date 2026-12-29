@@ -1408,6 +1408,43 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void rejectsInvalidVerifyDelay() {
+        RecordingHandler h = start(Map.of(), channel("negative", "number", Map.of("address", 1, "verifyDelay", -1)),
+                channel("fraction", "number", Map.of("address", 2, "verifyDelay", new BigDecimal("0.0001"))),
+                channel("overflow", "number", Map.of("address", 3, "verifyDelay", Long.MAX_VALUE)));
+        assertTrue(h.polls.isEmpty());
+        assertTrue(h.getThing().getStatusInfo().toString().contains("verifyDelay"));
+    }
+
+    @Test
+    void verificationDelayStartsOnSuccessAndDoesNotHoldTheQueue() {
+        RecordingHandler h = start(Map.of(),
+                channel("slow", "number", Map.of("address", 10, "write", "always", "verify", true, "verifyDelay", 60)),
+                channel("fast", "number", Map.of("address", 20, "write", "always", "verify", true, "verifyDelay", 0)),
+                channel("off", "number", Map.of("address", 30, "write", "always", "verifyDelay", 0)));
+        command(h, "slow", "1");
+        command(h, "fast", "2");
+        command(h, "off", "3");
+        assertTrue(h.verifyJobs.isEmpty());
+        h.writes.getFirst().succeed();
+        assertTrue(h.verifyJobs.iterator().next().getDelay(java.util.concurrent.TimeUnit.SECONDS) > 50);
+        h.writes.get(1).succeed();
+        h.writes.get(2).succeed();
+        waitFor(() -> !h.oneTimePolls.isEmpty());
+        assertEquals(20, h.oneTimePolls.getFirst().request().getReference());
+        assertEquals(2, h.verifyJobs.size());
+    }
+
+    @Test
+    void verificationDelayDefaultsToHalfASecondAndAcceptsMilliseconds() {
+        RecordingHandler h = start(Map.of(), channel("default", "number", Map.of("address", 1)),
+                channel("custom", "number", Map.of("address", 2, "verifyDelay", new BigDecimal("1.125"))));
+        Plan plan = Objects.requireNonNull(h.plan);
+        assertEquals(500, ChannelInfo.millis(plan.channels.get("default").cfg().verifyDelay));
+        assertEquals(1125, ChannelInfo.millis(plan.channels.get("custom").cfg().verifyDelay));
+    }
+
+    @Test
     void relinkingPreservesBothRefreshAndDelayedVerification() {
         Channel a = channel("a", "number", Map.of("address", 10, "write", "always", "verify", true));
         RecordingHandler h = start(Map.of(), a, timestamp("ack", "a", "write-success"));
