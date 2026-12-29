@@ -1145,9 +1145,10 @@ class GenericDeviceHandlerTest {
             when(chain.apply("00000DAC0001000004B0")).thenReturn(Optional.of("2300"));
             when(chain.apply("00000DAC0000000004B0")).thenReturn(Optional.of("UNDEF"));
         })) {
-            RecordingHandler h = start(Map.of(), untyped("house-power", "Number:Power", Map.of("inputType", "holding",
-                    "address", "32080,32081,37100,37113,37114", "skipGaps", true, "dataType", "hex", "swap", "none",
-                    "readTransform", expression, "unit", "W")));
+            RecordingHandler h = start(Map.of(),
+                    untyped("house-power", "Number:Power",
+                            Map.of("inputType", "holding", "address", "32080,32081,37100,37113,37114", "skipGaps", true,
+                                    "dataType", "hex", "swap", "none", "readTransform", expression, "unit", "W")));
             assertEquals(1, h.polls.size());
             Poll inverter = h.polls.getFirst();
             assertEquals(ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, inverter.request().getFunctionCode());
