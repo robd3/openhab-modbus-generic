@@ -266,7 +266,7 @@ brightness:
   config:
     address: 4700
     dataType: uint16
-    scale: 0.39215686
+    scale: 0.39215686  # 100 / 255 converts 0–255 to 0–100%
     precision: 0
     write: always
 ```
