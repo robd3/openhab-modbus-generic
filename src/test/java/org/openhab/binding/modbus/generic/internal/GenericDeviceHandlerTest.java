@@ -801,6 +801,53 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void hexTransformReturnsTypedStatesAndRejectsInvalidOutput() {
+        try (var chains = mockConstruction(ChannelTransformation.class, (chain, context) -> {
+            when(chain.apply("0001")).thenReturn(Optional.of(" ON "));
+            when(chain.apply("0002")).thenReturn(Optional.of("CLOSED"));
+            when(chain.apply("0003")).thenReturn(Optional.of("12.5"));
+            when(chain.apply("0004")).thenReturn(Optional.of("100"));
+            when(chain.apply("0005")).thenReturn(Optional.of("-1"));
+            when(chain.apply("0006")).thenReturn(Optional.of("101"));
+        })) {
+            RecordingHandler h = start(Map.of(), transformedHex("alarm", "switch", 1),
+                    transformedHex("door", "contact", 2), transformedHex("light", "dimmer", 3),
+                    transformedHex("blind", "rollershutter", 4));
+            assertEquals(4, chains.constructed().size());
+            Poll poll = h.polls.getFirst();
+            poll.callback().handle(registers(poll.request(), 1, 2, 3, 4));
+            verify(callback).stateUpdated(new ChannelUID(THING_UID, "alarm"), OnOffType.ON);
+            verify(callback).stateUpdated(new ChannelUID(THING_UID, "door"), OpenClosedType.CLOSED);
+            verify(callback).stateUpdated(new ChannelUID(THING_UID, "light"), new PercentType(new BigDecimal("12.5")));
+            verify(callback).stateUpdated(new ChannelUID(THING_UID, "blind"), new PercentType(100));
+
+            // Swapped binary states and percentages outside 0..100 are invalid.
+            poll.callback().handle(registers(poll.request(), 2, 1, 5, 6));
+            for (String id : List.of("alarm", "door", "light", "blind")) {
+                verify(callback).stateUpdated(new ChannelUID(THING_UID, id), UnDefType.UNDEF);
+            }
+        }
+    }
+
+    private static Channel transformedHex(String id, String type, int address) {
+        return channel(id, type,
+                Map.of("address", address, "dataType", "hex", "count", 1, "readTransform", "JS:|input"));
+    }
+
+    @Test
+    void typedHexNeedsATransformationAndRemainsReadOnly() {
+        RecordingHandler h = start(Map.of(),
+                channel("alarm", "switch", Map.of("address", 1, "dataType", "hex", "count", 1)),
+                channel("door", "contact", Map.of("address", 2, "dataType", "hex", "count", 1)),
+                channel("light", "dimmer", Map.of("address", 3, "dataType", "hex", "count", 1)),
+                channel("blind", "rollershutter", Map.of("address", 4, "dataType", "hex", "count", 1)),
+                channel("writer", "switch", Map.of("address", 5, "dataType", "hex", "count", 1, "readTransform",
+                        "JS:|input", "write", "always")));
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, h.getThing().getStatusInfo().getStatusDetail());
+        assertTrue(h.polls.isEmpty());
+    }
+
+    @Test
     void hexSelectionKeepsDeclaredOrderAndUsesOneBasedAddresses() {
         RecordingHandler h = start(Map.of("addressing", 1),
                 channel("record", "string", Map.of("address", "13, 11", "dataType", "hex")));

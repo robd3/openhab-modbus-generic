@@ -638,9 +638,52 @@ If the destination read fails, nothing is written.
 Scaling, units and values for `ON` and `OFF` are parameters of the channel.
 A [transformation profile](https://www.openhab.org/docs/configuration/transformations.html) can process the value on an individual Item link.
 For a calculation shared by all links, use `readTransform` on a read-only `hex` channel.
-The chain receives uppercase hex and must return text for a String channel or a bare number for a Number channel.
-The binding applies numeric scaling and attaches `unit` after the transformation.
-An empty transformation result or an invalid number produces `UNDEF`.
+The chain receives uppercase hex. Only a String channel can omit the chain and publish the hex directly.
+
+| Item type | Result to return |
+|---|---|
+| String | Text |
+| Number | A bare number. The binding applies scaling and attaches the configured unit. |
+| Switch | `ON` or `OFF` |
+| Contact | `OPEN` or `CLOSED` |
+| Dimmer, Rollershutter | A bare number that gives 0 to 100 after scaling. Omit the percent sign. |
+
+Return `UNDEF` when the record is unusable.
+A missing result, an invalid state or an out-of-range percentage also produces `UNDEF`.
+
+#### Tank getting full
+
+A tank controller reports the current volume in holding register 300 and the capacity in 301.
+Both are signed 16-bit integers in litres.
+Turn on a warning at 90% capacity using both values from the same read.
+This example assumes an existing TCP bridge named `plant` and the Binary to JSON and JavaScript Scripting add-ons.
+
+```yaml
+version: 1
+things:
+  modbus:generic:plant:tank:
+    bridge: modbus:tcp:plant
+    channels:
+      nearlyFull:
+        itemType: Switch
+        config:
+          address: 300
+          dataType: hex
+          count: 2
+          swap: none
+          readTransform: >-
+            BIN2JSON:short volume; short capacity;  ∩  JS:|((v) =>
+            v.capacity <= 0 || v.volume < 0 || v.volume > v.capacity ? 'UNDEF' :
+            v.volume >= 0.9 * v.capacity ? 'ON' : 'OFF')(JSON.parse(input))
+items:
+  TankNearlyFull:
+    type: Switch
+    channel: modbus:generic:plant:tank:nearlyFull
+```
+
+For a 1,000 litre tank, the Switch reads `OFF` at 899 litres and `ON` at 900 litres.
+A missing or invalid capacity must not clear the warning as if the tank were empty.
+The script returns `UNDEF` for a nonpositive capacity or a volume outside the tank's range.
 
 #### SunSpec phase A power
 

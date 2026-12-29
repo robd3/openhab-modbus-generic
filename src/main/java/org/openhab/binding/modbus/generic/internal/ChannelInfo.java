@@ -197,12 +197,9 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         }
         if (type == DataType.HEX) {
             if (BlockPlanner.isBitType(inputType) || writeMode != WriteMode.NEVER
-                    || !(kind == Kind.STRING || (kind == Kind.NUMBER && transform != null))) {
+                    || (kind != Kind.STRING && transform == null)) {
                 throw new IllegalArgumentException(
-                        "hex needs read-only registers and a String channel or a Number channel with readTransform");
-            }
-            if (start > 65536 - length) {
-                throw new IllegalArgumentException("hex extends beyond the register table");
+                        "hex needs read-only registers and readTransform for non-String channels");
             }
         }
         Unit<?> unit = null;

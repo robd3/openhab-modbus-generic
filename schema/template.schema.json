@@ -208,6 +208,19 @@
                       }
                     },
                     "else": {
+                      "if": {
+                        "properties": {
+                          "type": { "not": { "const": "string" } },
+                          "itemType": { "not": { "const": "String" } },
+                          "config": {
+                            "required": ["dataType"],
+                            "properties": { "dataType": { "const": "hex" } }
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": { "config": { "required": ["readTransform"] } }
+                      },
                       "properties": {
                         "config": {
                           "type": "object",

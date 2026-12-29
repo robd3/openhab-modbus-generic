@@ -81,10 +81,16 @@ final class ChannelValues {
                 if (output == null || "UNDEF".equals(output)) {
                     return UnDefType.UNDEF;
                 }
-                if (ci.kind() == ChannelInfo.Kind.STRING) {
-                    return new StringType(output);
+                switch (ci.kind()) {
+                    case STRING:
+                        return new StringType(output);
+                    case SWITCH:
+                        return OnOffType.valueOf(output.trim());
+                    case CONTACT:
+                        return OpenClosedType.valueOf(output.trim());
+                    default:
+                        rawValue = new BigDecimal(output.trim());
                 }
-                rawValue = new BigDecimal(output.trim());
             } else if (ci.type() == DataType.STRING) {
                 return new StringType(ValueCodec.decodeString(b));
             } else {

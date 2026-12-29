@@ -110,7 +110,7 @@
 		</parameter>
 		<parameter name="readTransform" type="text">
 			<label>Read Transformation</label>
-			<description>Transform a read-only hex record into text or a number. Separate steps with ∩.</description>
+			<description>Transform a read-only hex record into a state for this channel. Separate steps with ∩.</description>
 		</parameter>
 		<parameter name="dataType" type="text">
 			<label>Data Type</label>
