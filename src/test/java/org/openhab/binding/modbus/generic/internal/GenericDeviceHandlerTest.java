@@ -1198,6 +1198,56 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
+    void selectedInt32UsesListOrderAndChecksTheAssembledValue() {
+        RecordingHandler h = start(Map.of(), channel("value", "number",
+                Map.of("address", "105,100", "dataType", "int32", "skipGaps", false, "nanValue", "0x00010002")));
+        Poll poll = h.polls.getFirst();
+        assertEquals(100, poll.request().getReference());
+        assertEquals(6, poll.request().getDataLength());
+        poll.callback().handle(registers(poll.request(), 2, 0, 0, 0, 0, 0xFFFF));
+        ChannelUID uid = new ChannelUID(THING_UID, "value");
+        verify(callback).stateUpdated(eq(uid), eq(new DecimalType(-65534)));
+        poll.callback().handle(registers(poll.request(), 2, 0, 0, 0, 0, 1));
+        verify(callback).stateUpdated(eq(uid), eq(UnDefType.UNDEF));
+    }
+
+    @Test
+    void selectedFloat64UsesListOrderAcrossRequests() {
+        RecordingHandler h = start(Map.of(), channel("value", "number",
+                Map.of("address", "301,2,300,3", "dataType", "float64", "skipGaps", true)));
+        Poll first = h.polls.getFirst();
+        assertEquals(2, first.request().getReference());
+        first.callback().handle(registers(first.request(), 0, 0));
+        Poll second = h.oneTimePolls.getFirst();
+        assertEquals(300, second.request().getReference());
+        second.callback().handle(registers(second.request(), 0, 0x3FF8));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "value")), eq(new DecimalType("1.5")));
+    }
+
+    @Test
+    void selectedStringUsesListOrderWithoutCount() {
+        RecordingHandler h = start(Map.of(), channel("text", "string", Map.of("address", "3,1", "dataType", "string")));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x4344, 0, 0x4142));
+        verify(callback).stateUpdated(eq(new ChannelUID(THING_UID, "text")), eq(new StringType("ABCD")));
+    }
+
+    @Test
+    void rejectsAddressListsWithWrongWidthsOrWrites() {
+        RecordingHandler h = start(Map.of(),
+                channel("wide", "number", Map.of("address", "0,1,2", "dataType", "uint32")),
+                channel("short", "number", Map.of("address", "0,1", "dataType", "int64")),
+                channel("bits", "number", Map.of("address", "0,1", "dataType", "int32", "inputType", "coil")),
+                channel("writer", "number", Map.of("address", "0,2", "dataType", "int32", "write", "always")));
+        String description = String.valueOf(h.getThing().getStatusInfo().getDescription());
+        assertTrue(description.contains("wide: uint32 requires exactly 2 addresses"));
+        assertTrue(description.contains("short: int64 requires exactly 4 addresses"));
+        assertTrue(description.contains("bits: address lists require holding or input registers"));
+        assertTrue(description.contains("writer: address lists are read-only; set write to never"));
+        assertTrue(h.polls.isEmpty());
+    }
+
+    @Test
     void invalidSelectionsAreNeverPolled() {
         RecordingHandler h = start(Map.of(), channel("gap", "string", Map.of("address", "0,125", "dataType", "hex")),
                 channel("empty", "string", Map.of("address", "0,", "dataType", "hex")),

@@ -457,25 +457,46 @@
                                 "block": { "const": "none" }
                               }
                             }
+                          }, {
+                            "if": { "properties": { "address": { "type": "string", "pattern": "," } } },
+                            "then": {
+                              "required": ["dataType"],
+                              "not": { "required": ["count"] },
+                              "properties": {
+                                "inputType": { "enum": ["holding", "input"] },
+                                "write": { "const": "never" }
+                              },
+                              "oneOf": [
+                                { "properties": {
+                                  "dataType": { "enum": ["int32", "uint32", "float32"] },
+                                  "address": { "pattern": "^[^,]+,[^,]+$" }
+                                } },
+                                { "properties": {
+                                  "dataType": { "enum": ["int64", "uint64", "float64"] },
+                                  "address": { "pattern": "^[^,]+(,[^,]+){3}$" }
+                                } },
+                                { "properties": {
+                                  "dataType": { "enum": ["string", "hex"] },
+                                  "address": { "pattern": "^[^,]+(,[^,]+){1,124}$" }
+                                } }
+                              ]
+                            },
+                            "else": {
+                              "if": { "required": ["dataType"], "properties": { "dataType": { "enum": ["string", "hex"] } } },
+                              "then": { "required": ["count"] }
+                            }
                           }],
                           "if": {
                             "required": ["dataType"],
                             "properties": { "dataType": { "const": "hex" } }
                           },
                           "then": {
-                            "oneOf": [
-                              { "required": ["count"], "properties": { "address": { "not": { "type": "string", "pattern": "," } } } },
-                              { "not": { "required": ["count"] }, "properties": { "address": { "type": "string", "pattern": "," } } }
-                            ],
                             "properties": {
                               "inputType": { "enum": ["holding", "input"] },
                               "write": { "const": "never" }
                             }
                           },
-                          "else": {
-                            "not": { "required": ["readTransform"] },
-                            "properties": { "address": { "not": { "type": "string", "pattern": "," } } }
-                          },
+                          "else": { "not": { "required": ["readTransform"] } },
                           "dependentRequired": {
                             "bitLength": [
                               "bit"

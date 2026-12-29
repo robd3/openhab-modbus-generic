@@ -176,11 +176,24 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
                 || (rc.block != null && !rc.block.isBlank() && !"none".equalsIgnoreCase(rc.block)))) {
             throw new IllegalArgumentException("skipGaps needs an address list without a named block");
         }
+        WriteMode writeMode = WriteMode.parse(rc.write);
         List<Integer> offsets = List.of();
         int length;
         if (addresses.size() > 1) {
-            if (type != DataType.HEX || rc.count != null) {
-                throw new IllegalArgumentException("an address list needs dataType hex without count");
+            if (writeMode != WriteMode.NEVER) {
+                throw new IllegalArgumentException("address lists are read-only; set write to never");
+            }
+            if (BlockPlanner.isBitType(inputType)) {
+                throw new IllegalArgumentException("address lists require holding or input registers");
+            }
+            if (rc.count != null) {
+                throw new IllegalArgumentException("an address list replaces count");
+            }
+            if (type.registers == 1) {
+                throw new IllegalArgumentException(rc.dataType + " requires a single address");
+            }
+            if (type.registers > 1 && addresses.size() != type.registers) {
+                throw new IllegalArgumentException(rc.dataType + " requires exactly " + type.registers + " addresses");
             }
             length = last - first + 1;
             if (addresses.size() > MAX_REGISTERS_READ_COUNT) {
@@ -220,7 +233,6 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         if (repeat != null && repeat.signum() < 0) {
             throw new IllegalArgumentException("updateUnchangedInterval must be at least 0");
         }
-        WriteMode writeMode = WriteMode.parse(rc.write);
         String expression = rc.readTransform;
         ChannelTransformation transform = null;
         if (expression != null && !expression.isBlank()) {

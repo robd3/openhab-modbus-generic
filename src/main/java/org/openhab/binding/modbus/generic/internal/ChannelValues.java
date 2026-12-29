@@ -121,9 +121,9 @@ final class ChannelValues {
         return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;
     }
 
-    /** Each word in an explicit selection can carry its own unavailable marker. */
+    /** Each word in a hex selection can carry its own unavailable marker. */
     private static boolean hasMissingValue(ChannelInfo ci, byte[] bytes, String[] nans) {
-        if (ci.offsets().isEmpty()) {
+        if (ci.type() != DataType.HEX || ci.offsets().isEmpty()) {
             return isNan(bytes, ci.ownBits(), nans);
         }
         for (int i = 0; i < bytes.length; i += 2) {

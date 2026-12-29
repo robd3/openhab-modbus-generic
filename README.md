@@ -114,8 +114,8 @@ All channel types except `timestamp` share these parameters:
 | Parameter           | Type    | Default | Description                                                                                                                      |
 |---------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------|
 | `inputType`         | text    | holding | Register table: `holding`, `input`, `coil`, `discrete_input`.                                                                    |
-| `address`           | text    |         | Register address or a comma-separated list for `hex`, interpreted according to `addressing`. |
-| `skipGaps`          | boolean | false   | Read the contiguous ranges of a hex address list separately. |
+| `address`           | text    |         | Register address or a read-only comma-separated list in value order, interpreted according to `addressing`. |
+| `skipGaps`          | boolean | false   | Read the contiguous ranges of an address list separately. |
 | `readTransform`     | text    |         | Transformation chain for a read-only `hex` record. Separate steps with `∩`.                                                              |
 | `dataType`          | text    | int16   | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `float32`, `float64`, `string`, `hex`.             |
 | `swap`              | text    |         | Overrides the Thing's `swap`.                                                                                                    |
@@ -239,6 +239,31 @@ Named blocks ignore `maxGap`, `maxBlockRegisters` and adaptive splitting, even w
 Keep every other group on one side of the gap too.
 Check the Thing's `blocks` property after changing links.
 Adaptive splitting learns from failed requests, so it cannot prevent the first read of a forbidden range.
+
+### Reading a value from selected registers
+
+Suppose register 105 holds the high word of a signed 32-bit value and register 100 holds the low word.
+List the high word first.
+
+```yaml
+split-value:
+  itemType: Number
+  config:
+    address: "105,100"
+    dataType: int32
+    swap: none
+    skipGaps: true
+```
+
+With `skipGaps: true`, the binding reads 100 and 105 separately.
+The value can change between requests.
+With `skipGaps: false` (the default), it reads 100 through 105 in one request and ignores the four middle words.
+In both cases the binding assembles the words in the listed order before applying `swap` and decoding the value.
+
+Use exactly two addresses for `int32`, `uint32` or `float32` and four for `int64`, `uint64` or `float64`.
+For `string` and `hex`, the list replaces `count` and can contain up to 125 words.
+Address lists require holding or input registers and `write: never`, even with a separate command address.
+For numeric types, `nanValue` applies to the assembled value or selected bit field.
 
 ### Binary records as hexadecimal strings
 

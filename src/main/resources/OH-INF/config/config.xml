@@ -106,7 +106,7 @@
 		</parameter>
 		<parameter name="address" type="text" required="true">
 			<label>Address</label>
-			<description>Register address or comma-separated addresses for a hex record.</description>
+			<description>Register address or a read-only list of comma-separated addresses in value order.</description>
 		</parameter>
 		<parameter name="skipGaps" type="boolean">
 			<label>Skip Register Gaps</label>
