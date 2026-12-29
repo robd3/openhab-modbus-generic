@@ -132,7 +132,7 @@ All channel types except `timestamp` share these parameters:
 | `errorPolicy`       | text    | Thing   | Override the Thing's read error policy with `undef` or `keepLast`. |
 | `updateUnchangedInterval` | decimal | Thing   | Seconds before repeating an unchanged value. Set to `0` to post every successful poll. |
 | `write`             | text    | never   | `never`, `always`, `on-change`, `only` (see [Writing](#writing)).                                                                |
-| `writeSettleTime`   | decimal | 0       | Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling. |
+| `writeSettleTime`   | decimal | 0       | Seconds to suppress repeats of the previous state while a write is pending and again after success. Zero disables settling. |
 | `commandAddress`    | integer |         | Address for commands. Required when changing tables. See [Different Registers for State and Command](#different-registers-for-state-and-command). |
 | `commandType`       | text    | auto    | Write table. Use `holding` or `coil` to override the table inferred from `inputType`. |
 | `commandBit`        | integer |         | Lowest bit to write in a holding register. Bit 0 is the least significant bit. |
@@ -541,20 +541,41 @@ power-limit:
   config: { address: 100, scanInterval: 2, write: on-change, writeSettleTime: 10 }
 ```
 
-While the command is queued or in flight, the channel holds back valid readings for at most ten seconds.
-This prevents a poll from undoing an Item prediction while another channel is writing.
-After a successful write of 80, a fresh ten-second window starts for conflicting readings such as 50.
-The first matching read publishes 80 immediately and ends the wait.
-If no read matches, the binding requests a fresh reading at the deadline, even with `scanInterval: 0`.
+Suppose the device last reported 50 and you command 80.
+Repeated readings of 50 could undo the Item’s predicted state while the device is still applying the change.
+The binding holds those readings back.
+If the device reports 60, the binding publishes 60 immediately and ends the wait, even though the target was 80.
+Subsequent readings, including a return to 50, follow normal polling rules.
+
+The comparison uses the last decoded channel value before the command.
+Changes to unrelated bits in a shared register do not count as a change.
+
+```text
+On a read while settling:
+    If the previous state is unknown or the reading is invalid:
+        Publish the reading and stop settling
+    If the reading matches the command:
+        Publish the reading and stop settling
+    If the reading differs from the previous state:
+        Publish the reading and stop settling
+    If the settling time has expired:
+        Publish the reading and stop settling
+    Otherwise:
+        Suppress the repeated reading
+```
+
+A poll can overtake a queued write, so the same check applies for up to ten seconds while the command is queued or in flight.
+If the wait is still active when the write succeeds, a fresh ten-second window starts.
+At expiry the binding requests a fresh reading, even with `scanInterval: 0`.
 It never retries the command as part of settling.
+Periodic reads, verification and REFRESH all use this check.
 Polling, read timestamps and other channels continue normally.
 The binding does not predict the new state, so what you see while waiting depends on Item autoupdate.
 
-This opt-in setting applies to periodic reads, verification and REFRESH.
-Invalid readings and communication errors still follow the normal error handling.
 A new command supersedes the previous wait.
-Skipped writes, raw actions and write-only channels do not start a wait.
-Leave the default of 0 on channels where a real change by another controller must be visible immediately.
+A failed or skipped write ends its wait.
+Raw actions and write-only channels do not start a wait.
+The default is 0 (disabled).
 Use fractional seconds in millisecond steps if needed.
 
 ### Options

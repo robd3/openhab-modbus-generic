@@ -73,7 +73,7 @@ public class RegisterConfig {
     public @Nullable BigDecimal updateUnchangedInterval;
     /** never, always, on-change or only. */
     public String write = "never";
-    /** Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling. */
+    /** Seconds to suppress repeats of the previous state while a write is pending and again after success. Zero disables settling. */
     public BigDecimal writeSettleTime = BigDecimal.ZERO;
     /**
      * Values that a fitting device shows, separated by commas, after {@link #scale} and {@link #offset} and in

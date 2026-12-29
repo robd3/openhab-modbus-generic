@@ -305,24 +305,64 @@ class GenericDeviceHandlerTest {
     }
 
     @Test
-    void settlingFiltersOnlyTheWrittenChannelUntilTheEncodedValueMatches() {
+    void settlingEndsOnTheFirstChangedValueEvenWhenItDoesNotMatchTheCommand() {
         RecordingHandler h = start(Map.of(), channel("neighbor", "number", Map.of("address", 10)), channel("limit",
                 "number", Map.of("address", 11, "scale", 2, "write", "always", "writeSettleTime", 60)));
         Poll poll = h.polls.getFirst();
-        command(h, "limit", "81");
+        poll.callback().handle(registers(poll.request(), 0, 25));
+        command(h, "limit", "80");
         poll.callback().handle(registers(poll.request(), 1, 25));
-        verifyPosted("limit", 50, 0);
         h.writes.getFirst().succeed();
-        poll.callback().handle(registers(poll.request(), 2, 26));
+        Future<?> expiry = Objects.requireNonNull(h.pendingWrites.get("limit").expiry);
+        poll.callback().handle(registers(poll.request(), 2, 25));
         verifyPosted("neighbor", 2, 1);
-        verifyPosted("limit", 52, 0);
+        verifyPosted("limit", 50, 1);
         h.handleCommand(new ChannelUID(THING_UID, "limit"), RefreshType.REFRESH);
-        answerRead(h, 0, 27);
-        verifyPosted("limit", 54, 0);
-        poll.callback().handle(registers(poll.request(), 3, 41));
-        verifyPosted("limit", 82, 1);
-        poll.callback().handle(registers(poll.request(), 4, 26));
-        verifyPosted("limit", 52, 1);
+        answerRead(h, 0, 30);
+        verifyPosted("limit", 60, 1);
+        assertTrue(expiry.isCancelled());
+        assertTrue(h.pendingWrites.isEmpty());
+        poll.callback().handle(registers(poll.request(), 3, 25));
+        verifyPosted("limit", 50, 2);
+    }
+
+    @Test
+    void firstReadingWithoutAPreviousValueIsPublished() {
+        RecordingHandler h = start(Map.of(),
+                channel("a", "number", Map.of("address", 10, "write", "always", "writeSettleTime", 60)));
+        Poll poll = h.polls.getFirst();
+        command(h, "a", "80");
+        h.writes.getFirst().succeed();
+        poll.callback().handle(registers(poll.request(), 50));
+        verifyPosted("a", 50, 1);
+        assertTrue(h.pendingWrites.isEmpty());
+    }
+
+    @Test
+    void changedReadingWhileQueuedEndsTheWaitBeforeAcknowledgement() {
+        RecordingHandler h = start(Map.of(),
+                channel("a", "number", Map.of("address", 10, "write", "always", "writeSettleTime", 60)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 50));
+        command(h, "a", "80");
+        poll.callback().handle(registers(poll.request(), 60));
+        verifyPosted("a", 60, 1);
+        h.writes.getFirst().succeed();
+        assertTrue(h.pendingWrites.isEmpty());
+        poll.callback().handle(registers(poll.request(), 50));
+        verifyPosted("a", 50, 2);
+    }
+
+    @Test
+    void matchingEncodedCommandEndsTheWaitEvenWhenTheReadingIsUnchanged() {
+        RecordingHandler h = start(Map.of(), channel("limit", "number",
+                Map.of("address", 10, "scale", 2, "write", "always", "writeSettleTime", 60)));
+        Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 41));
+        command(h, "limit", "81");
+        h.writes.getFirst().succeed();
+        poll.callback().handle(registers(poll.request(), 41));
+        verifyPosted("limit", 82, 2);
         assertTrue(h.pendingWrites.isEmpty());
     }
 
@@ -344,14 +384,15 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of(),
                 channel("a", "number", Map.of("address", 10, "write", "always", "writeSettleTime", 60)));
         Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 3));
         command(h, "a", "1");
         command(h, "a", "2");
         h.writes.getFirst().succeed();
         poll.callback().handle(registers(poll.request(), 3));
-        verifyPosted("a", 3, 0);
+        verifyPosted("a", 3, 1);
         h.writes.get(1).succeed();
-        poll.callback().handle(registers(poll.request(), 1));
-        verifyPosted("a", 1, 0);
+        poll.callback().handle(registers(poll.request(), 3));
+        verifyPosted("a", 3, 1);
         command(h, "a", "4");
         Write write = h.writes.get(2);
         write.failure().handle(new AsyncModbusFailure<>(write.request(), new ModbusSlaveIOException()));
@@ -365,12 +406,13 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of(), channel("first", "number", Map.of("address", 1, "write", "always")),
                 channel("second", "number", Map.of("address", 2, "write", "always", "writeSettleTime", 5)));
         Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0, 42));
         command(h, "first", "10");
         command(h, "second", "80");
         assertEquals(1, h.writes.size());
         poll.callback().handle(registers(poll.request(), 10, 42));
         verifyPosted("first", 10, 1);
-        verifyPosted("second", 42, 0);
+        verifyPosted("second", 42, 1);
         h.writes.getFirst().succeed();
         h.writes.get(1).succeed();
         poll.callback().handle(registers(poll.request(), 10, 80));
@@ -382,11 +424,13 @@ class GenericDeviceHandlerTest {
         RecordingHandler h = start(Map.of(), channel("mode", "number", Map.of("address", 10, "write", "always", "bit",
                 4, "bitLength", 2, "writeSettleTime", 60, "nanValue", "3")));
         Poll poll = h.polls.getFirst();
+        poll.callback().handle(registers(poll.request(), 0x10));
         command(h, "mode", "2");
         answerRead(h, 0, 0);
         h.writes.getFirst().succeed();
         poll.callback().handle(registers(poll.request(), 0x11));
-        verifyPosted("mode", 1, 0);
+        verifyPosted("mode", 1, 1);
+        assertFalse(h.pendingWrites.isEmpty());
         poll.callback().handle(registers(poll.request(), 0x21));
         verifyPosted("mode", 2, 1);
         command(h, "mode", "1");

@@ -222,7 +222,7 @@
 		<parameter name="writeSettleTime" type="decimal" min="0" unit="s" step="0.001">
 			<advanced>true</advanced>
 			<label>Write Settling Time</label>
-			<description>Seconds to suppress conflicting readbacks after a successful channel write. Zero disables settling.</description>
+			<description>Seconds to suppress repeats of the previous state while a write is pending and again after success. Zero disables settling.</description>
 			<default>0</default>
 		</parameter>
 		<parameter name="commandAddress" type="integer" min="0" max="65535">

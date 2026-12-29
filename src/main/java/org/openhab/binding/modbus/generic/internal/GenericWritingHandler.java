@@ -155,30 +155,31 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
         boolean onChange = ci.writeMode() == WriteMode.ON_CHANGE;
         try {
             BigDecimal raw = ChannelValues.toRaw(ci, command);
-            PendingWrite pending = ci.cfg().writeSettleTime.signum() > 0 && ci.writeMode() != WriteMode.ONLY
-                    ? new PendingWrite()
-                    : null;
-            if (pending != null) {
-                pendingWrites.put(channelUID.getId(), pending);
-            }
+            PendingWrite pending;
             BitField part = ci.writeBits();
             WriteQueue.Step next;
             Predicate<AsyncModbusReadResult> matches;
             if (part != null) {
-                next = fieldWrite(ci, queue, part, raw, command, pending);
+                BigInteger content = ci.commandBits() != null || ci.bits() != null ? ValueCodec.encodeBits(raw, part)
+                        : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
+                matches = ci.separateCommand() || ci.commandBits() != null ? read -> holdsCommand(ci, read, command)
+                        : read -> ValueCodec.decodeBits(ChannelValues.valueBytes(ci, read.getRequest().getReference(), read),
+                                part).equals(content);
+                pending = beginSettlement(ci, matches);
+                next = fieldWrite(ci, queue, part, content, command, pending);
                 if (!ci.separateCommand()) {
                     // One read for both the comparison and the read-modify-write.
                     queue.add(next);
                     return;
                 }
-                matches = r -> holdsCommand(ci, r, command);
             } else if ("coil".equals(ci.commandType())) {
                 boolean value = raw.signum() != 0;
                 ModbusWriteRequestBlueprint write = new ModbusWriteCoilRequestBlueprint(slaveId, ci.commandStart(),
                         value, config.writeMultiple, writeTries());
                 matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
                         : r -> r.getBits().orElseThrow().getBit(ci.start() - r.getRequest().getReference()) == value;
-                next = () -> submitWrite(ci, queue, write, pending, matches);
+                pending = beginSettlement(ci, matches);
+                next = () -> submitWrite(ci, queue, write, pending);
             } else {
                 Integer factor = ci.cfg().registerFactor;
                 byte[] value = factor != null ? ValueCodec.encodeWithFactor(raw, factor, ci.type().registers)
@@ -186,7 +187,8 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
                 ModbusWriteRequestBlueprint write = registerWrite(ci, value);
                 matches = ci.separateCommand() ? r -> holdsCommand(ci, r, command)
                         : r -> Arrays.equals(ChannelValues.valueBytes(ci, r.getRequest().getReference(), r), value);
-                next = () -> submitWrite(ci, queue, write, pending, matches);
+                pending = beginSettlement(ci, matches);
+                next = () -> submitWrite(ci, queue, write, pending);
             }
             queue.add(onChange
                     ? () -> readThenWrite(ci, queue, pending, readRequest(ci), r -> matches.test(r) ? null : next, next)
@@ -199,10 +201,8 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
     }
 
     /** Reads the destination registers just before updating the selected bits, even for write-only channels. */
-    WriteQueue.Step fieldWrite(ChannelInfo ci, WriteQueue queue, BitField part, BigDecimal raw, Command command,
+    WriteQueue.Step fieldWrite(ChannelInfo ci, WriteQueue queue, BitField part, BigInteger content, Command command,
             @Nullable PendingWrite pending) {
-        BigInteger content = ci.commandBits() != null || ci.bits() != null ? ValueCodec.encodeBits(raw, part)
-                : ValueCodec.rawUnsigned(ValueCodec.encodeRaw(raw, ci.type()));
         ModbusReadRequestBlueprint target = new ModbusReadRequestBlueprint(slaveId,
                 ChannelInfo.functionCode(ci.commandType()), ci.commandStart(), ci.type().registers, config.maxTries);
         return () -> readThenWrite(ci, queue, pending, target, r -> {
@@ -217,12 +217,7 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
                 return null;
             }
             ModbusWriteRequestBlueprint write = registerWrite(ci, updated);
-            Predicate<AsyncModbusReadResult> matches = ci.separateCommand() || ci.commandBits() != null
-                    ? read -> holdsCommand(ci, read, command)
-                    : read -> ValueCodec
-                            .decodeBits(ChannelValues.valueBytes(ci, read.getRequest().getReference(), read), part)
-                            .equals(content);
-            return () -> submitWrite(ci, queue, write, pending, matches);
+            return () -> submitWrite(ci, queue, write, pending);
         }, null);
     }
 
@@ -271,14 +266,14 @@ abstract class GenericWritingHandler extends GenericPollingHandler {
 
     @Nullable
     Future<?> submitWrite(ChannelInfo ci, WriteQueue queue, ModbusWriteRequestBlueprint write,
-            @Nullable PendingWrite pending, Predicate<AsyncModbusReadResult> matches) {
+            @Nullable PendingWrite pending) {
         if (planOf(ci) == null) {
             return null;
         }
         try {
             return submitOneTimeWrite(write, r -> finishWrite(queue, ci, () -> {
                 writes.incrementAndGet();
-                settle(ci, pending, matches);
+                settle(ci, pending);
                 stamp(ci, Event.WRITE_SUCCESS);
                 if (ci.cfg().verify) {
                     scheduleVerify(ci);

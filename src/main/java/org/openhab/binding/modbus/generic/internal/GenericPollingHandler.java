@@ -65,10 +65,15 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
     // Access only under planLock. A queued command owns its slot before it receives a write response.
     static final class PendingWrite {
         final long queuedAt = System.nanoTime();
-        @Nullable
-        Predicate<AsyncModbusReadResult> matches;
+        final @Nullable State previous;
+        final Predicate<AsyncModbusReadResult> matches;
         @Nullable
         ScheduledFuture<?> expiry;
+
+        PendingWrite(@Nullable State previous, Predicate<AsyncModbusReadResult> matches) {
+            this.previous = previous;
+            this.matches = matches;
+        }
     }
 
     final Map<String, PendingWrite> pendingWrites = new HashMap<>();
@@ -80,12 +85,22 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         }
     }
 
-    void settle(ChannelInfo ci, @Nullable PendingWrite pending, Predicate<AsyncModbusReadResult> matches) {
+    @Nullable
+    PendingWrite beginSettlement(ChannelInfo ci, Predicate<AsyncModbusReadResult> matches) {
+        if (ci.cfg().writeSettleTime.signum() == 0 || ci.writeMode() == WriteMode.ONLY) {
+            return null;
+        }
+        String id = ci.uid().getId();
+        PendingWrite pending = new PendingWrite(lastState.get(id), matches);
+        pendingWrites.put(id, pending);
+        return pending;
+    }
+
+    void settle(ChannelInfo ci, @Nullable PendingWrite pending) {
         String id = ci.uid().getId();
         if (pending == null || pendingWrites.get(id) != pending) {
             return;
         }
-        pending.matches = matches;
         pending.expiry = scheduler.schedule(() -> {
             synchronized (planLock) {
                 if (pendingWrites.remove(id, pending)) {
@@ -95,20 +110,16 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         }, ChannelInfo.millis(ci.cfg().writeSettleTime), TimeUnit.MILLISECONDS);
     }
 
-    /** Ignore only valid, conflicting values while this channel is settling. */
+    /** Suppress only repeats of the decoded state seen before the command. */
     void acceptRead(ChannelInfo ci, int start, AsyncModbusReadResult result) {
         State state = decodeOrUndef(ci, start, result);
         String id = ci.uid().getId();
         PendingWrite pending = pendingWrites.get(id);
-        Predicate<AsyncModbusReadResult> matches = pending == null ? null : pending.matches;
-        // A poll can overtake a command queued behind another write. Bound this guard independently
-        // so a stalled transport cannot hide valid readings indefinitely.
-        if (pending != null && matches == null && state != UnDefType.UNDEF && System.nanoTime()
-                - pending.queuedAt < TimeUnit.MILLISECONDS.toNanos(ChannelInfo.millis(ci.cfg().writeSettleTime))) {
-            return;
-        }
-        if (matches != null) {
-            if (state != UnDefType.UNDEF && !matches.test(result)) {
+        if (pending != null) {
+            // A poll can overtake a queued write. Bound this guard separately from the response timer.
+            boolean waiting = pending.expiry != null || System.nanoTime() - pending.queuedAt < TimeUnit.MILLISECONDS
+                    .toNanos(ChannelInfo.millis(ci.cfg().writeSettleTime));
+            if (waiting && state != UnDefType.UNDEF && state.equals(pending.previous) && !pending.matches.test(result)) {
                 return;
             }
             cancelSettlement(id);
