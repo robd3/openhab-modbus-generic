@@ -257,18 +257,26 @@ Relinking an Item keeps in-flight commands for unchanged channels.
 
 ### Delayed readback
 
-Some devices [take several seconds to update a register](https://community.openhab.org/t/165073).
-For a controller that takes up to eight seconds, use the following example under `channels` with the correct address for your device.
+Use delayed readback when a controller [takes several seconds to update a setpoint](https://community.openhab.org/t/165073) and the channel has no periodic poll.
+This example under `channels` assumes the controller needs up to eight seconds to apply a power limit.
+Replace address 100 with the register for your device.
 
 ```yaml
 power-limit:
   itemType: Number
-  config: { address: 100, write: on-change, verify: true, verifyDelay: 8 }
+  config: { address: 100, scanInterval: 0, write: always, verify: true, verifyDelay: 8 }
 ```
 
-The delay starts when the write succeeds.
-It does not block the write queue or change periodic polling, so earlier polls may still show the old value.
-Verification requests a fresh state without comparing it to the command or retrying the write.
+The binding reads the linked channel at startup.
+After a successful write response, it waits eight seconds and requests one fresh reading.
+For example, if the previous limit was 50 and the controller applies 80 after six seconds, the default half-second read would still return 50.
+With periodic polling disabled, that old reading could remain visible until a REFRESH or another write.
+The eight-second read returns 80 in this example.
+If the controller still reports 50, the binding publishes 50 without comparing values or retrying.
+
+The delay leaves the write queue free.
+If periodic polling is enabled, earlier polls can still publish the previous value.
+When frequent polls already give timely feedback, leave `verify` disabled to avoid an extra request.
 The default is 0.5 seconds.
 Use 0 for immediate readback or a fractional number of seconds in millisecond steps.
 No verification read is made for a skipped or failed write, a write-only channel or a raw action.
