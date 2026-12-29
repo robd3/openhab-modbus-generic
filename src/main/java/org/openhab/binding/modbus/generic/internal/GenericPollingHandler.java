@@ -98,7 +98,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
 
     void settle(ChannelInfo ci, @Nullable PendingWrite pending) {
         String id = ci.uid().getId();
-        if (pending == null || pendingWrites.get(id) != pending) {
+        if (pending == null || !pending.equals(pendingWrites.get(id))) {
             return;
         }
         pending.expiry = scheduler.schedule(() -> {
