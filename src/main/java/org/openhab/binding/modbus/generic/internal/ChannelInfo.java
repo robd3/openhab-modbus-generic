@@ -230,6 +230,10 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         }
         BitField bits = BlockPlanner.isBitType(inputType) ? null
                 : bitField(type, "bit", rc.bit, "bitLength", rc.bitLength);
+        if (rc.writeSettleTime.signum() < 0 || rc.writeSettleTime.compareTo(BigDecimal.valueOf(Long.MAX_VALUE, 3)) > 0
+                || rc.writeSettleTime.stripTrailingZeros().scale() > 3) {
+            throw new IllegalArgumentException("writeSettleTime must be non-negative with millisecond precision");
+        }
         Integer commandAddress = rc.commandAddress;
         String commandType = resolveCommandType(rc, inputType, writeMode);
         int commandStart = commandAddress == null ? start : commandAddress - cfg.addressing;

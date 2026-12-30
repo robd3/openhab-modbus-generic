@@ -212,6 +212,8 @@ public class GenericDeviceHandler extends GenericWritingHandler {
             statisticsJob = null;
             verifyJobs.forEach(f -> f.cancel(false));
             verifyJobs.clear();
+            pendingWrites.values().forEach(pending -> cancel(pending.expiry));
+            pendingWrites.clear();
             writeQueue.close();
             probing = null;
         }
