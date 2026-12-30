@@ -26,6 +26,41 @@ class TemplateSchemaTest(unittest.TestCase):
             with self.subTest(things=list(example["things"])):
                 self.validator.validate(example)
 
+    def test_typed_hex_requires_a_transform(self):
+        uid = "modbus:generic:plant:tank"
+        example = deepcopy(next(
+            doc for doc in self.examples if "nearlyFull" in doc["things"].get(uid, {}).get("channels", {})
+        ))
+        channel = example["things"][uid]["channels"]["nearlyFull"]
+        config = channel["config"]
+        expression = config.pop("readTransform")
+        self.assertIn("  ∩  ", expression)
+        for key in ("itemType", "type"):
+            for kind in ("Switch", "Contact", "Dimmer", "Rollershutter", "Number", "String"):
+                with self.subTest(key=key, kind=kind):
+                    channel.clear()
+                    channel[key] = kind if key == "itemType" else kind.lower()
+                    channel["config"] = config
+                    self.assertEqual(self.validator.is_valid(example), kind == "String")
+                    channel["config"] = {**config, "readTransform": expression}
+                    self.validator.validate(example)
+
+    def test_sunspec_read_transform(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        snippet = re.search(r"^```yaml\n(phase-a-power:.*?)^```$", readme, re.MULTILINE | re.DOTALL)
+        channel = yaml.safe_load(snippet.group(1))["phase-a-power"]
+        config = channel["config"]
+        self.assertIn("  ∩  ", config["readTransform"])
+        uid = "modbus:generic:battery:device"
+        example = deepcopy(next(doc for doc in self.examples if uid in doc["things"]))
+        example["things"][uid]["channels"]["power"] = channel
+        self.validator.validate(example)
+        for change in ({"count": 2}, {"write": "always"}, {"address": "1,"}, {"dataType": "int16"},
+                       {"address": 1}, {"inputType": "coil"}):
+            with self.subTest(change=change):
+                channel["config"] = {**config, **change}
+                self.assertFalse(self.validator.is_valid(example))
+
     def test_invalid_channel_parameter_in_both_uid_forms(self):
         # Keep the TCP bridge in the example. Only Generic Things use the channel schema.
         qualified = "modbus:generic:battery:device"

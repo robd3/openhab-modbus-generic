@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 
@@ -70,16 +71,34 @@ final class ChannelValues {
         } else {
             byte[] b = valueBytes(ci, blockStart, result);
             String nan = rc.nanValue;
-            if (nan != null && !nan.isBlank() && isNan(b, ci.ownBits(), nan.split(","))) {
+            if (nan != null && !nan.isBlank() && hasMissingValue(ci, b, nan.split(","))) {
                 return UnDefType.UNDEF;
             }
-            if (ci.type() == DataType.STRING) {
+            if (ci.type() == DataType.HEX) {
+                String hex = HexFormat.of().withUpperCase().formatHex(b);
+                var transform = ci.transform();
+                String output = transform == null ? hex : transform.apply(hex).orElse(null);
+                if (output == null || "UNDEF".equals(output)) {
+                    return UnDefType.UNDEF;
+                }
+                switch (ci.kind()) {
+                    case STRING:
+                        return new StringType(output);
+                    case SWITCH:
+                        return OnOffType.valueOf(output.trim());
+                    case CONTACT:
+                        return OpenClosedType.valueOf(output.trim());
+                    default:
+                        rawValue = new BigDecimal(output.trim());
+                }
+            } else if (ci.type() == DataType.STRING) {
                 return new StringType(ValueCodec.decodeString(b));
+            } else {
+                BitField bits = ci.bits();
+                Integer factor = rc.registerFactor;
+                rawValue = bits != null ? new BigDecimal(ValueCodec.decodeBits(b, bits))
+                        : factor != null ? ValueCodec.decodeWithFactor(b, factor) : ValueCodec.decodeRaw(b, ci.type());
             }
-            BitField bits = ci.bits();
-            Integer factor = rc.registerFactor;
-            rawValue = bits != null ? new BigDecimal(ValueCodec.decodeBits(b, bits))
-                    : factor != null ? ValueCodec.decodeWithFactor(b, factor) : ValueCodec.decodeRaw(b, ci.type());
         }
         BigDecimal value = ValueCodec.scale(rawValue, rc.scale, rc.offset, rc.precision);
         Unit<?> unit = ci.unit();
@@ -100,6 +119,19 @@ final class ChannelValues {
             on = Objects.requireNonNullElse(rc.commandOn, BigDecimal.ONE);
         }
         return on != null ? rawValue.compareTo(on) == 0 : rawValue.signum() != 0;
+    }
+
+    /** Each word in an explicit selection can carry its own unavailable marker. */
+    private static boolean hasMissingValue(ChannelInfo ci, byte[] bytes, String[] nans) {
+        if (ci.offsets().isEmpty()) {
+            return isNan(bytes, ci.ownBits(), nans);
+        }
+        for (int i = 0; i < bytes.length; i += 2) {
+            if (isNan(Arrays.copyOfRange(bytes, i, i + 2), null, nans)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -135,6 +167,15 @@ final class ChannelValues {
         byte[] bytes = regs.getBytes();
         // Arrays.copyOfRange would silently pad the end of a truncated value with zeroes.
         Objects.checkFromIndexSize(off, ci.length(), bytes.length / 2);
+        if (!ci.offsets().isEmpty()) {
+            byte[] selected = new byte[ci.offsets().size() * 2];
+            int pos = 0;
+            for (int offset : ci.offsets()) {
+                System.arraycopy(bytes, (off + offset) * 2, selected, pos, 2);
+                pos += 2;
+            }
+            return ValueCodec.applySwap(selected, ci.swap());
+        }
         return ValueCodec.applySwap(Arrays.copyOfRange(bytes, off * 2, (off + ci.length()) * 2), ci.swap());
     }
 

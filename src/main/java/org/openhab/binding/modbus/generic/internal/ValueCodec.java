@@ -50,7 +50,8 @@ final class ValueCodec {
         FLOAT16(1),
         FLOAT32(2),
         FLOAT64(4),
-        STRING(0);
+        STRING(0),
+        HEX(0);
 
         final int registers;
 
@@ -67,7 +68,7 @@ final class ValueCodec {
             return switch (this) {
                 case INT8, UINT8 -> 8;
                 case INT16, UINT16, INT32, UINT32, INT64, UINT64 -> registers * 16;
-                case FLOAT16, FLOAT32, FLOAT64, STRING -> 0;
+                case FLOAT16, FLOAT32, FLOAT64, STRING, HEX -> 0;
             };
         }
     }
@@ -107,13 +108,14 @@ final class ValueCodec {
     }
 
     /**
-     * @param count configured register count, only used for {@link DataType#STRING}
+     * @param count configured register count, used for ASCII and hexadecimal strings
      * @throws IllegalArgumentException if a string has no valid count
      */
     static int registerCount(DataType type, @Nullable Integer count) {
-        if (type == DataType.STRING) {
+        if (type == DataType.STRING || type == DataType.HEX) {
             if (count == null || count < 1) {
-                throw new IllegalArgumentException("dataType string needs count");
+                throw new IllegalArgumentException(
+                        "dataType " + (type == DataType.HEX ? "hex" : "string") + " needs count");
             }
             if (count > MAX_REGISTERS_READ_COUNT) {
                 throw new IllegalArgumentException("count is above " + MAX_REGISTERS_READ_COUNT);
@@ -186,7 +188,7 @@ final class ValueCodec {
             case FLOAT16 -> finite(Float.float16ToFloat(ByteBuffer.wrap(b).getShort()));
             case FLOAT32 -> finite(ModbusBitUtilities.extractFloat32(b, 0));
             case FLOAT64 -> finite(ByteBuffer.wrap(b).getDouble());
-            case STRING -> throw new IllegalArgumentException("string is not numeric");
+            case STRING, HEX -> throw new IllegalArgumentException("string is not numeric");
         };
     }
 
@@ -251,7 +253,7 @@ final class ValueCodec {
             case FLOAT16 -> bb.putShort(Float.floatToFloat16(raw.floatValue()));
             case FLOAT32 -> bb.putFloat(raw.floatValue());
             case FLOAT64 -> bb.putDouble(raw.doubleValue());
-            case STRING -> throw new IllegalArgumentException("writing strings is not supported");
+            case STRING, HEX -> throw new IllegalArgumentException("writing strings is not supported");
         }
         return bb.array();
     }

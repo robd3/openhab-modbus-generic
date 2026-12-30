@@ -208,6 +208,19 @@
                       }
                     },
                     "else": {
+                      "if": {
+                        "properties": {
+                          "type": { "not": { "const": "string" } },
+                          "itemType": { "not": { "const": "String" } },
+                          "config": {
+                            "required": ["dataType"],
+                            "properties": { "dataType": { "const": "hex" } }
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": { "config": { "required": ["readTransform"] } }
+                      },
                       "properties": {
                         "config": {
                           "type": "object",
@@ -223,9 +236,16 @@
                               "description": "Register table."
                             },
                             "address": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "description": "Register address, interpreted according to the Thing's addressing (0: protocol address, 1: register number)."
+                              "oneOf": [
+                                { "type": "integer", "minimum": 0, "maximum": 65535 },
+                                { "type": "string", "pattern": "^[0-9]+( *, *[0-9]+)*$" }
+                              ],
+                              "description": "One address or a comma-separated selection in one read."
+                            },
+                            "readTransform": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Transformation chain for a read-only hexadecimal record."
                             },
                             "dataType": {
                               "enum": [
@@ -240,7 +260,8 @@
                                 "float16",
                                 "float32",
                                 "float64",
-                                "string"
+                                "string",
+                                "hex"
                               ],
                               "default": "int16"
                             },
@@ -282,7 +303,7 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 125,
-                              "description": "Number of registers of a string."
+                              "description": "Number of registers for string or hex."
                             },
                             "bit": {
                               "type": "integer",
@@ -416,6 +437,24 @@
                             "address"
                           ],
                           "additionalProperties": false,
+                          "if": {
+                            "required": ["dataType"],
+                            "properties": { "dataType": { "const": "hex" } }
+                          },
+                          "then": {
+                            "oneOf": [
+                              { "required": ["count"], "properties": { "address": { "not": { "type": "string", "pattern": "," } } } },
+                              { "not": { "required": ["count"] }, "properties": { "address": { "type": "string", "pattern": "," } } }
+                            ],
+                            "properties": {
+                              "inputType": { "enum": ["holding", "input"] },
+                              "write": { "const": "never" }
+                            }
+                          },
+                          "else": {
+                            "not": { "required": ["readTransform"] },
+                            "properties": { "address": { "not": { "type": "string", "pattern": "," } } }
+                          },
                           "dependentRequired": {
                             "bitLength": [
                               "bit"
