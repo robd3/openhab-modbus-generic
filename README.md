@@ -348,10 +348,17 @@ No verification read is made for a skipped or failed write, a write-only channel
 ### Sending several commands from a rule
 
 If later commands can still run when an earlier write fails, the simplest approach is to call `sendCommand` on each linked Item in turn.
-The [NeoPool lighting rule](templates/sugar-valley-neopool.md#lighting-rule) and the [Stiebel Eltron SG Ready rule](templates/stiebel-eltron-wpm.js) use this approach.
+For example, this JS Scripting snippet requests a light mode and then tells the controller to apply it.
+Replace the example Item names with your own Number and Switch Items.
+
+```javascript
+items.getItem('LightMode').sendCommand(3);
+items.getItem('ApplyLightMode').sendCommand('ON');
+```
+
 The Thing processes writes one at a time, but `sendCommand` returns without waiting for a Modbus response.
-The NeoPool rule waits one second after sending the light mode command, but the timer cannot confirm that the write succeeded.
-The rule still sends `Pool_Exec` even if the controller rejected the light mode.
+The rule sends `ON` even if the controller rejects the light mode.
+Adding a delay between commands cannot confirm that the first write succeeded.
 
 If the next write depends on the previous one succeeding, use [raw write actions](#raw-writes-from-scripts) and check each response before continuing.
 The [lighting schedule example](#set-a-lighting-schedule-and-enable-it) logs the error and skips the enable command if the schedule write fails or times out.
