@@ -365,6 +365,24 @@ The default is 0.5 seconds.
 Use 0 for immediate readback or a fractional number of seconds in millisecond steps.
 No verification read is made for a skipped or failed write, a write-only channel or a raw action.
 
+### Sending several commands from a rule
+
+If later commands can still run when an earlier write fails, the simplest approach is to call `sendCommand` on each linked Item in turn.
+For example, this JS Scripting snippet requests a light mode and then tells the controller to apply it.
+Replace the example Item names with your own Number and Switch Items.
+
+```javascript
+items.getItem('LightMode').sendCommand(3);
+items.getItem('ApplyLightMode').sendCommand('ON');
+```
+
+The Thing processes writes one at a time, but `sendCommand` returns without waiting for a Modbus response.
+The rule sends `ON` even if the controller rejects the light mode.
+Adding a delay between commands cannot confirm that the first write succeeded.
+
+If the next write depends on the previous one succeeding, use [raw write actions](#raw-writes-from-scripts) and check each response before continuing.
+The [lighting schedule example](#set-a-lighting-schedule-and-enable-it) logs the error and skips the enable command if the schedule write fails or times out.
+
 ### Raw Writes from Scripts
 
 For devices that need a specific Modbus function or several values in one request, use the actions of the Generic Thing.
