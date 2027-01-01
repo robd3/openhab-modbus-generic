@@ -16,6 +16,7 @@ import static org.openhab.binding.modbus.generic.internal.GenericBindingConstant
 import static org.openhab.core.io.transport.modbus.ModbusConstants.MAX_REGISTERS_READ_COUNT;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +44,8 @@ import org.openhab.core.types.util.UnitUtils;
  *
  * @param properties snapshot of the channel configuration, used to retain unchanged channels during a re-plan
  * @param start protocol address, i.e. the configured address minus {@link DeviceConfig#addressing}
- * @param length number of registers, or bits for coils and discrete inputs
+ * @param length number of registers in the first request, or bits for coils and discrete inputs
+ * @param runs contiguous requests for a sparse record, empty for an ordinary read
  * @param offsets selected register offsets in output order, empty for a contiguous value
  * @param transform optional read transformation, parsed once at configuration time
  * @param bits the configured part of the value, or null for the whole value
@@ -57,10 +59,27 @@ import org.openhab.core.types.util.UnitUtils;
  */
 @NonNullByDefault
 record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, RegisterConfig cfg, String inputType,
-        int start, int length, List<Integer> offsets, @Nullable ChannelTransformation transform, DataType type,
-        Swap swap, @Nullable BitField bits, long intervalMs, ErrorPolicy errorPolicy, long updateUnchangedIntervalMs,
-        @Nullable Unit<?> unit, WriteMode writeMode, Map<BigDecimal, String> options, String commandType,
-        int commandStart, @Nullable BitField commandBits) {
+        int start, int length, List<Run> runs, List<Integer> offsets, @Nullable ChannelTransformation transform,
+        DataType type, Swap swap, @Nullable BitField bits, long intervalMs, ErrorPolicy errorPolicy,
+        long updateUnchangedIntervalMs, @Nullable Unit<?> unit, WriteMode writeMode, Map<BigDecimal, String> options,
+        String commandType, int commandStart, @Nullable BitField commandBits) {
+
+    record Run(int start, int length) {
+    }
+
+    private static List<Run> runs(List<Integer> sorted, int addressing, int limit) {
+        List<Run> result = new ArrayList<>();
+        for (int i = 0; i < sorted.size();) {
+            int first = sorted.get(i);
+            int length = 1;
+            while (length < limit && i + length < sorted.size() && sorted.get(i + length) == first + length) {
+                length++;
+            }
+            result.add(new Run(first - addressing, length));
+            i += length;
+        }
+        return List.copyOf(result);
+    }
 
     private static final long MIN_INTERVAL_MS = 10;
 
@@ -152,17 +171,45 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
             throw new IllegalArgumentException("address must be between " + cfg.addressing + " and 65535");
         }
         int start = first - cfg.addressing;
+        List<Run> runs = List.of();
+        if (rc.skipGaps && (addresses.size() < 2
+                || (rc.block != null && !rc.block.isBlank() && !"none".equalsIgnoreCase(rc.block)))) {
+            throw new IllegalArgumentException("skipGaps needs an address list without a named block");
+        }
+        WriteMode writeMode = WriteMode.parse(rc.write);
         List<Integer> offsets = List.of();
         int length;
         if (addresses.size() > 1) {
-            if (type != DataType.HEX || rc.count != null) {
-                throw new IllegalArgumentException("an address list needs dataType hex without count");
+            if (writeMode != WriteMode.NEVER) {
+                throw new IllegalArgumentException("address lists are read-only; set write to never");
+            }
+            if (BlockPlanner.isBitType(inputType)) {
+                throw new IllegalArgumentException("address lists require holding or input registers");
+            }
+            if (rc.count != null) {
+                throw new IllegalArgumentException("an address list replaces count");
+            }
+            if (type.registers == 1) {
+                throw new IllegalArgumentException(rc.dataType + " requires a single address");
+            }
+            if (type.registers > 1 && addresses.size() != type.registers) {
+                throw new IllegalArgumentException(rc.dataType + " requires exactly " + type.registers + " addresses");
             }
             length = last - first + 1;
-            if (length > MAX_REGISTERS_READ_COUNT || addresses.size() > MAX_REGISTERS_READ_COUNT) {
-                throw new IllegalArgumentException("address list must fit in one read of 125 registers");
+            if (addresses.size() > MAX_REGISTERS_READ_COUNT) {
+                throw new IllegalArgumentException("select at most 125 registers");
             }
-            offsets = addresses.stream().map(a -> a - first).toList();
+            if (rc.skipGaps) {
+                List<Integer> sorted = addresses.stream().distinct().sorted().toList();
+                runs = runs(sorted, cfg.addressing, Math.clamp(cfg.maxBlockRegisters, 1, MAX_REGISTERS_READ_COUNT));
+                length = runs.getFirst().length();
+                offsets = addresses.stream().map(sorted::indexOf).toList();
+            } else {
+                if (length > MAX_REGISTERS_READ_COUNT) {
+                    throw new IllegalArgumentException("address list must fit in one read of 125 registers");
+                }
+                offsets = addresses.stream().map(a -> a - first).toList();
+            }
         } else {
             length = BlockPlanner.isBitType(inputType) ? 1 : ValueCodec.registerCount(type, rc.count);
         }
@@ -186,7 +233,6 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         if (repeat != null && repeat.signum() < 0) {
             throw new IllegalArgumentException("updateUnchangedInterval must be at least 0");
         }
-        WriteMode writeMode = WriteMode.parse(rc.write);
         String expression = rc.readTransform;
         ChannelTransformation transform = null;
         if (expression != null && !expression.isBlank()) {
@@ -256,8 +302,8 @@ record ChannelInfo(ChannelUID uid, Kind kind, Map<String, Object> properties, Re
         }
         BitField commandBits = bitField(type, "commandBit", rc.commandBit, "commandBitLength",
                 commandLength == null ? 1 : commandLength);
-        return new ChannelInfo(ch.getUID(), kind, properties, rc, inputType, start, length, offsets, transform, type,
-                Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap), bits,
+        return new ChannelInfo(ch.getUID(), kind, properties, rc, inputType, start, length, runs, offsets, transform,
+                type, Swap.parse(swap != null && !swap.isBlank() ? swap : cfg.swap), bits,
                 writeMode == WriteMode.ONLY ? 0 : intervalMs, errorPolicy,
                 millis(repeat != null ? repeat : cfg.updateUnchangedInterval), unit, writeMode,
                 parseOptions(rc.options), commandType, commandStart, commandBits);

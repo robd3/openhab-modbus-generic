@@ -38,7 +38,10 @@ import org.openhab.binding.modbus.generic.internal.BlockPlanner.Spec;
 import org.openhab.binding.modbus.generic.internal.ChannelInfo.WriteMode;
 import org.openhab.core.io.transport.modbus.AsyncModbusFailure;
 import org.openhab.core.io.transport.modbus.AsyncModbusReadResult;
+import org.openhab.core.io.transport.modbus.ModbusFailureCallback;
+import org.openhab.core.io.transport.modbus.ModbusReadCallback;
 import org.openhab.core.io.transport.modbus.ModbusReadRequestBlueprint;
+import org.openhab.core.io.transport.modbus.ModbusRegisterArray;
 import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
 import org.openhab.core.library.types.DecimalType;
@@ -195,7 +198,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             List<Spec> specs = channels.values().stream()
                     .filter(ci -> ci.intervalMs() > 0 && wanted.contains(ci.uid().getId()))
                     .map(ci -> new Spec(ci.uid().getId(), ci.inputType(), ci.start(), ci.length(), ci.intervalMs(),
-                            ci.cfg().block))
+                            ci.runs().isEmpty() ? ci.cfg().block : "none"))
                     .toList();
             blocks = BlockPlanner.plan(specs, blockMode, cfg.maxBlockRegisters, cfg.maxGap,
                     cfg.adaptive ? Set.copyOf(splitPoints) : Set.of());
@@ -255,9 +258,17 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 refresh(ci);
             }
         }
-        updateProperty(PROPERTY_BLOCKS, blocks.stream().map(Block::toString).collect(Collectors.joining("; ")));
+        updateProperty(PROPERTY_BLOCKS, blocks.stream().map(b -> {
+            ChannelInfo ci = newPlan.channels.get(b.specs().getFirst().id());
+            return b + (ci == null ? ""
+                    : ci.runs().stream().skip(1).map(run -> " then " + run.start() + "+" + run.length())
+                            .collect(Collectors.joining()));
+        }).collect(Collectors.joining("; ")));
         updateProperty(PROPERTY_REQUESTS_PER_MINUTE,
-                String.format(Locale.ROOT, "%.1f", blocks.stream().mapToDouble(b -> 60_000.0 / b.intervalMs()).sum()));
+                String.format(Locale.ROOT, "%.1f", blocks.stream().mapToDouble(b -> {
+                    ChannelInfo ci = newPlan.channels.get(b.specs().getFirst().id());
+                    return 60_000.0 * (ci == null ? 1 : Math.max(1, ci.runs().size())) / b.intervalMs();
+                }).sum()));
         updateOverallStatus(newPlan);
     }
 
@@ -279,9 +290,59 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         synchronized (planLock) {
             Plan p = planOf(bs);
             if (p != null) {
-                onRead(p, bs, result);
+                ChannelInfo ci = p.channels.get(bs.block.specs().getFirst().id());
+                if (ci != null && ci.runs().size() > 1) {
+                    collect(p, ci, result, r -> onRead(p, bs, r), f -> onFailure(p, bs, f));
+                } else {
+                    onRead(p, bs, result);
+                }
             }
         }
+    }
+
+    /** Only the first run is scheduled. Each callback requests the next run of this same sample. */
+    private void collect(Plan p, ChannelInfo ci, AsyncModbusReadResult first, ModbusReadCallback success,
+            ModbusFailureCallback<ModbusReadRequestBlueprint> failure) {
+        byte[] record = new byte[2 * ci.runs().stream().mapToInt(ChannelInfo.Run::length).sum()];
+        p.pending.put(ci.uid(), record);
+        append(p, ci, first, record, 0, 0, success, failure);
+    }
+
+    private void append(Plan p, ChannelInfo ci, AsyncModbusReadResult part, byte[] record, int pos, int index,
+            ModbusReadCallback success, ModbusFailureCallback<ModbusReadRequestBlueprint> failure) {
+        var regs = part.getRegisters().orElse(null);
+        var run = ci.runs().get(index);
+        if (regs == null || regs.size() != run.length() || part.getRequest().getReference() != run.start()) {
+            p.pending.remove(ci.uid());
+            failure.handle(new AsyncModbusFailure<>(part.getRequest(),
+                    new IllegalArgumentException("incomplete register run at " + run.start())));
+            return;
+        }
+        int size = 2 * run.length();
+        System.arraycopy(regs.getBytes(), 0, record, pos, size);
+        if (index + 1 == ci.runs().size()) {
+            p.pending.remove(ci.uid());
+            success.handle(new AsyncModbusReadResult(part.getRequest(), new ModbusRegisterArray(record)));
+            return;
+        }
+        reads.incrementAndGet();
+        var next = ci.runs().get(index + 1);
+        var request = new ModbusReadRequestBlueprint(slaveId, ChannelInfo.functionCode(ci.inputType()), next.start(),
+                next.length(), config.maxTries);
+        submitOneTimePoll(request, result -> {
+            synchronized (planLock) {
+                // Each sample has its own byte array. Equal readings must still identify different samples.
+                if (isCurrent(p) && Objects.equals(p.pending.get(ci.uid()), record)) {
+                    append(p, ci, result, record, pos + size, index + 1, success, failure);
+                }
+            }
+        }, error -> {
+            synchronized (planLock) {
+                if (isCurrent(p) && p.pending.remove(ci.uid(), record)) {
+                    failure.handle(error);
+                }
+            }
+        });
     }
 
     void onRead(Plan p, BlockState bs, AsyncModbusReadResult result) {
@@ -319,6 +380,11 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
     void onFailure(Plan p, BlockState bs, AsyncModbusFailure<ModbusReadRequestBlueprint> failure) {
         Block b = bs.block;
         readErrors.incrementAndGet();
+        ChannelInfo first = p.channels.get(b.specs().getFirst().id());
+        boolean sparse = first != null && first.runs().size() > 1;
+        if (first != null && sparse) {
+            p.pending.remove(first.uid());
+        }
         Exception cause = failure.getCause();
         boolean errorResponse = answeredWithError(cause);
         boolean illegalAddress = cause instanceof ModbusSlaveErrorResponseException e
@@ -346,7 +412,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                 return;
             }
         }
-        if (failing) {
+        if (sparse || failing) {
             clearFailedChannels(p, b);
         }
         updateOverallStatus(p);
@@ -407,7 +473,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
         submitOneTimePoll(
                 new ModbusReadRequestBlueprint(slaveId, ChannelInfo.functionCode(b.inputType()), b.start(), b.length(),
                         config.maxTries),
-                r -> finishProbe(probe, current -> onRead(current, probe, r)), f -> finishProbe(probe, current -> {
+                r -> finishProbe(probe, current -> onRead(probe, r)), f -> finishProbe(probe, current -> {
                     readErrors.incrementAndGet();
                     if (answeredWithError(f.getCause())) {
                         deviceAnswered();
@@ -493,6 +559,7 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
      * blocks that are read rarely and have not failed yet.
      */
     void deviceLost(Plan p) {
+        p.pending.clear();
         for (BlockState bs : p.blocks.values()) {
             bs.markStale();
             clearFailedChannels(p, bs.block);
@@ -578,22 +645,30 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             if (ci.writeMode() == WriteMode.ONLY || planOf(ci) == null) {
                 return;
             }
-            submitOneTimePoll(readRequest(ci), r -> withCurrentChannel(ci, p -> {
+            ModbusReadCallback success = r -> withCurrentChannel(ci, p -> {
                 reads.incrementAndGet();
                 deviceAnswered();
                 lastStateTime.remove(ci.uid().getId());
                 acceptRead(ci, ci.start(), r);
                 stamp(ci, Event.READ_SUCCESS);
                 updateOverallStatus(p);
-            }), f -> withCurrentChannel(ci, p -> {
+            });
+            ModbusFailureCallback<ModbusReadRequestBlueprint> failure = f -> withCurrentChannel(ci, p -> {
+                p.pending.remove(ci.uid());
                 logger.debug("{}: refresh failed: {}", ci.uid(), f.getCause().getMessage());
                 readErrors.incrementAndGet();
                 stamp(ci, Event.READ_ERROR);
                 // the polls decide this for all other channels
-                if (ci.intervalMs() == 0 && ci.errorPolicy() == ErrorPolicy.UNDEF) {
+                if ((ci.intervalMs() == 0 || ci.runs().size() > 1) && ci.errorPolicy() == ErrorPolicy.UNDEF) {
                     publish(ci, UnDefType.UNDEF);
                 }
-            }));
+            });
+            if (ci.runs().size() > 1) {
+                submitOneTimePoll(readRequest(ci),
+                        r -> withCurrentChannel(ci, p -> collect(p, ci, r, success, failure)), failure);
+            } else {
+                submitOneTimePoll(readRequest(ci), success, failure);
+            }
         }
     }
 
