@@ -2776,7 +2776,7 @@ class GenericDeviceHandlerTest {
 
     /** Handler whose fixed-rate polls run on the real scheduler and record the requests they send. */
     private static class ScheduledPollHandler extends GenericDeviceHandler {
-        final List<CompletableFuture<Void>> sent = new CopyOnWriteArrayList<>();
+        final List<CompletableFuture<Boolean>> sent = new CopyOnWriteArrayList<>();
         volatile boolean answer;
 
         ScheduledPollHandler() {
@@ -2786,9 +2786,9 @@ class GenericDeviceHandlerTest {
         @Override
         public Future<?> submitOneTimePoll(ModbusReadRequestBlueprint request, ModbusReadCallback resultCallback,
                 ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
-            CompletableFuture<Void> future = new CompletableFuture<>();
+            CompletableFuture<Boolean> future = new CompletableFuture<>();
             if (answer) {
-                future.complete(null);
+                future.complete(true);
             }
             sent.add(future);
             return future;
@@ -2810,7 +2810,7 @@ class GenericDeviceHandlerTest {
             assertEquals(1, h.sent.size());
 
             h.answer = true;
-            h.sent.getFirst().complete(null);
+            h.sent.getFirst().complete(true);
             waitFor(() -> h.sent.size() >= 4);
         } finally {
             h.stopPoll(poll);
