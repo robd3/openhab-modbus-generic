@@ -222,8 +222,9 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             byte[] payload = socket.getInputStream().readNBytes(bytes);
             assertEquals(bytes, payload.length);
             HexFormat hex = HexFormat.of();
-            writes.add(hex.formatHex(request, 7, 12) + hex.formatHex(payload));
+            String write = hex.formatHex(request, 7, 12) + hex.formatHex(payload);
             if (invalidWriteAddresses.contains(address)) {
+                writes.add(write);
                 socket.getOutputStream().write(
                         new byte[] { request[0], request[1], 0, 0, 0, 3, request[6], (byte) (function | 0x80), 2 });
                 return;
@@ -231,6 +232,8 @@ public abstract class GenericWireFixture extends JavaOSGiTest {
             if (function == 6) {
                 values.put(address, data);
             }
+            // recorded after the register changed, so that a test can check the register once it sees the write
+            writes.add(write);
             request[5] = 6;
             socket.getOutputStream().write(request);
         }
