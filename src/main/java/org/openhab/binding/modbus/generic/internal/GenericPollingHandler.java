@@ -25,8 +25,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -42,7 +44,6 @@ import org.openhab.core.io.transport.modbus.ModbusFailureCallback;
 import org.openhab.core.io.transport.modbus.ModbusReadCallback;
 import org.openhab.core.io.transport.modbus.ModbusReadRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusRegisterArray;
-import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.QuantityType;
@@ -228,18 +229,15 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
             // results of the obsolete polls are ignored from here on, and those of the new ones find their block
             plan = newPlan;
             for (BlockState bs : obsolete.values()) {
-                PollTask task = bs.task;
-                if (task != null) {
-                    unregisterRegularPoll(task);
-                }
+                stopPoll(bs);
             }
-            // without a delay, core can run a poll before it is registered and then drops it
+            // the first polls are spread out a little instead of starting all at once
             long offset = POLL_OFFSET_MS;
             for (BlockState bs : added) {
                 Block b = bs.block;
                 ModbusReadRequestBlueprint req = new ModbusReadRequestBlueprint(slaveId,
                         ChannelInfo.functionCode(b.inputType()), b.start(), b.length(), cfg.maxTries);
-                bs.task = registerRegularPoll(req, b.intervalMs(), offset, r -> onRead(bs, r), f -> onFailure(bs, f));
+                bs.poll = startPoll(req, b.intervalMs(), offset, r -> onRead(bs, r), f -> onFailure(bs, f));
                 offset += POLL_OFFSET_MS;
             }
         }
@@ -270,6 +268,43 @@ abstract class GenericPollingHandler extends GenericHandlerBase {
                     return 60_000.0 * (ci == null ? 1 : Math.max(1, ci.runs().size())) / b.intervalMs();
                 }).sum()));
         updateOverallStatus(newPlan);
+    }
+
+    /**
+     * Polls a block at a fixed rate. Core schedules {@code registerRegularPoll} with a fixed delay, so the time of each
+     * transaction, retries included, would delay all following polls and the interval would drift. A cycle is skipped
+     * while the previous read of the block is still running, so that requests cannot pile up.
+     */
+    ScheduledFuture<?> startPoll(ModbusReadRequestBlueprint request, long periodMs, long delayMs,
+            ModbusReadCallback onRead, ModbusFailureCallback<ModbusReadRequestBlueprint> onFailure) {
+        AtomicReference<@Nullable Future<?>> running = new AtomicReference<>();
+        return scheduler.scheduleAtFixedRate(() -> {
+            Future<?> previous = running.get();
+            if (previous != null && !previous.isDone()) {
+                logger.debug("{}: skipping a poll of {}+{}, the previous one is still running", thing.getUID(),
+                        request.getReference(), request.getDataLength());
+                return;
+            }
+            try {
+                running.set(submitOneTimePoll(request, onRead, onFailure));
+            } catch (RuntimeException e) {
+                // an exception would end the schedule; the bridge can go away before the poll is stopped
+                logger.debug("{}: poll of {}+{} not sent: {}", thing.getUID(), request.getReference(),
+                        request.getDataLength(), e.getMessage());
+            }
+        }, delayMs, periodMs, TimeUnit.MILLISECONDS);
+    }
+
+    void stopPoll(ScheduledFuture<?> poll) {
+        poll.cancel(false);
+    }
+
+    void stopPoll(BlockState bs) {
+        ScheduledFuture<?> poll = bs.poll;
+        if (poll != null) {
+            stopPoll(poll);
+            bs.poll = null;
+        }
     }
 
     /** Whether the plan was not replaced since a callback captured it. */

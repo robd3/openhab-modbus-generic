@@ -14,10 +14,11 @@ package org.openhab.binding.modbus.generic.internal;
 
 import static org.openhab.binding.modbus.generic.internal.GenericBindingConstants.*;
 
+import java.util.concurrent.ScheduledFuture;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.modbus.generic.internal.BlockPlanner.Block;
-import org.openhab.core.io.transport.modbus.PollTask;
 
 /**
  * Poll statistics of a block; updated from Modbus callback threads.
@@ -31,8 +32,9 @@ final class BlockState {
 
     /** Replaced on replan only to reflect a different automatic name. */
     volatile Block block;
+    /** The fixed-rate schedule of this block's polls. */
     @Nullable
-    PollTask task;
+    ScheduledFuture<?> poll;
     int consecutiveFailures;
     /** The device answered the last request with "illegal data address". */
     boolean rejected;

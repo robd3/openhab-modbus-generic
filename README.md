@@ -100,7 +100,9 @@ With `expect`, a template checks after the start that it fits the connected devi
 The Thing and individual channels accept `scanInterval` in seconds with millisecond steps.
 For example, set the Thing to `5` and a fast power channel to `0.125` to poll that channel every 125 ms.
 The minimum positive interval is 10 ms.
-The device response time and other traffic on the bus can slow down polling.
+Polls follow the clock: with `scanInterval: 30` a block is read every 30 s, however long each request takes.
+While the previous read of a block is still running, for example during retries, that poll is skipped.
+The legacy `poller` Thing instead waits the interval after each request, so its polls drift.
 
 ## Channels
 

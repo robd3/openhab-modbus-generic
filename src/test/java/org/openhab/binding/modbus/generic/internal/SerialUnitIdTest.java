@@ -24,7 +24,6 @@ import org.openhab.binding.modbus.internal.handler.ModbusSerialThingHandler;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.io.transport.modbus.ModbusCommunicationInterface;
 import org.openhab.core.io.transport.modbus.ModbusManager;
-import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -54,8 +53,7 @@ class SerialUnitIdTest {
         var manager = mock(ModbusManager.class);
         var transport = mock(ModbusCommunicationInterface.class);
         when(manager.newModbusCommunicationInterface(any(), any())).thenReturn(transport);
-        when(transport.registerRegularPoll(any(), anyLong(), anyLong(), any(), any()))
-                .thenAnswer(i -> mock(PollTask.class));
+        when(transport.submitOneTimePoll(any(), any(), any())).thenAnswer(i -> new CompletableFuture<>());
         when(transport.submitOneTimeWrite(any(), any(), any())).thenAnswer(i -> new CompletableFuture<>());
         var callback = mock(ThingHandlerCallback.class);
         when(callback.getBridge(port)).thenReturn(bridge);
@@ -80,10 +78,12 @@ class SerialUnitIdTest {
             }
             var ordered = inOrder(transport);
             for (int unit : new int[] { 3, 7 }) {
-                ordered.verify(transport).registerRegularPoll(
-                        argThat(r -> r.getUnitID() == unit && r.getReference() == 100), anyLong(), anyLong(), any(),
-                        any());
                 ordered.verify(transport).submitOneTimeWrite(argThat(w -> w.getUnitID() == unit), any(), any());
+            }
+            // the polls start on the scheduler shortly after the initialization
+            for (int unit : new int[] { 3, 7 }) {
+                verify(transport, timeout(10_000)).submitOneTimePoll(
+                        argThat(r -> r.getUnitID() == unit && r.getReference() == 100), any(), any());
             }
         } finally {
             second.dispose();

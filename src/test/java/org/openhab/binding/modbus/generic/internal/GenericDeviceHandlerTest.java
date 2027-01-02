@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -53,7 +54,6 @@ import org.openhab.core.io.transport.modbus.ModbusWriteCoilRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusWriteFunctionCode;
 import org.openhab.core.io.transport.modbus.ModbusWriteRegisterRequestBlueprint;
 import org.openhab.core.io.transport.modbus.ModbusWriteRequestBlueprint;
-import org.openhab.core.io.transport.modbus.PollTask;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveErrorResponseException;
 import org.openhab.core.io.transport.modbus.exception.ModbusSlaveIOException;
 import org.openhab.core.library.types.DateTimeType;
@@ -124,7 +124,7 @@ class GenericDeviceHandlerTest {
         final List<Poll> unregistered = new CopyOnWriteArrayList<>();
         final List<Poll> oneTimePolls = new CopyOnWriteArrayList<>();
         final List<Write> writes = new CopyOnWriteArrayList<>();
-        final Map<PollTask, Poll> tasks = new ConcurrentHashMap<>();
+        final Map<ScheduledFuture<?>, Poll> tasks = new ConcurrentHashMap<>();
 
         RecordingHandler(Thing thing) {
             super(thing, new GenericStateDescriptionProvider());
@@ -136,27 +136,23 @@ class GenericDeviceHandlerTest {
         }
 
         @Override
-        public PollTask registerRegularPoll(ModbusReadRequestBlueprint request, long pollPeriodMillis,
-                long initialDelayMillis, ModbusReadCallback resultCallback,
-                ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
-            periods.put(request.getReference(), pollPeriodMillis);
-            assertTrue(initialDelayMillis > 0, "core can drop a poll that starts at once");
+        ScheduledFuture<?> startPoll(ModbusReadRequestBlueprint request, long periodMs, long delayMs,
+                ModbusReadCallback resultCallback, ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
+            periods.put(request.getReference(), periodMs);
             Poll poll = new Poll(request, resultCallback, failureCallback);
             polls.add(poll);
-            PollTask task = mock(PollTask.class);
+            ScheduledFuture<?> task = mock(ScheduledFuture.class);
             tasks.put(task, poll);
             return task;
         }
 
         @Override
-        public boolean unregisterRegularPoll(PollTask task) {
+        void stopPoll(ScheduledFuture<?> task) {
             Poll poll = tasks.remove(task);
-            if (poll == null) {
-                return false;
+            if (poll != null) {
+                polls.remove(poll);
+                unregistered.add(poll);
             }
-            polls.remove(poll);
-            unregistered.add(poll);
-            return true;
         }
 
         @Override
@@ -171,14 +167,6 @@ class GenericDeviceHandlerTest {
                 ModbusFailureCallback<ModbusWriteRequestBlueprint> failureCallback) {
             writes.add(new Write(request, resultCallback, failureCallback));
             return new CompletableFuture<>();
-        }
-
-        @Override
-        public void dispose() {
-            super.dispose();
-            // the base class unregisters the polls at the bridge, which does not exist here
-            unregistered.addAll(polls);
-            polls.clear();
         }
     }
 
@@ -2256,13 +2244,13 @@ class GenericDeviceHandlerTest {
                 timestamp("b-error", "b", "read-error"));
         RecordingHandler h = new RecordingHandler(thing) {
             @Override
-            public boolean unregisterRegularPoll(PollTask task) {
+            void stopPoll(ScheduledFuture<?> task) {
                 Poll poll = tasks.get(task);
                 // a request that is being sent is interrupted
                 if (poll != null) {
                     fail(poll, new ModbusSlaveIOException());
                 }
-                return super.unregisterRegularPoll(task);
+                super.stopPoll(task);
             }
         };
         handler = h;
@@ -2784,6 +2772,50 @@ class GenericDeviceHandlerTest {
 
     private static void fail(Poll poll, Exception cause) {
         poll.failure().handle(new AsyncModbusFailure<>(poll.request(), cause));
+    }
+
+    /** Handler whose fixed-rate polls run on the real scheduler and record the requests they send. */
+    private static class ScheduledPollHandler extends GenericDeviceHandler {
+        final List<CompletableFuture<Boolean>> sent = new CopyOnWriteArrayList<>();
+        volatile boolean answer;
+
+        ScheduledPollHandler() {
+            super(thing(Map.of()), new GenericStateDescriptionProvider());
+        }
+
+        @Override
+        public Future<?> submitOneTimePoll(ModbusReadRequestBlueprint request, ModbusReadCallback resultCallback,
+                ModbusFailureCallback<ModbusReadRequestBlueprint> failureCallback) {
+            CompletableFuture<Boolean> future = new CompletableFuture<>();
+            if (answer) {
+                future.complete(true);
+            }
+            sent.add(future);
+            return future;
+        }
+    }
+
+    @Test
+    void fixedRatePollSkipsCyclesWhileThePreviousReadIsRunning() throws InterruptedException {
+        ScheduledPollHandler h = new ScheduledPollHandler();
+        ModbusReadRequestBlueprint request = new ModbusReadRequestBlueprint(1,
+                ModbusReadFunctionCode.READ_MULTIPLE_REGISTERS, 0, 1, 1);
+        ScheduledFuture<?> poll = h.startPoll(request, 20, 0, r -> {
+        }, f -> {
+        });
+        try {
+            waitFor(() -> h.sent.size() == 1);
+            // many cycles pass while the first read is still running
+            Thread.sleep(200);
+            assertEquals(1, h.sent.size());
+
+            h.answer = true;
+            h.sent.getFirst().complete(true);
+            waitFor(() -> h.sent.size() >= 4);
+        } finally {
+            h.stopPoll(poll);
+        }
+        assertTrue(poll.isCancelled());
     }
 
     private static void waitFor(java.util.function.BooleanSupplier condition) {

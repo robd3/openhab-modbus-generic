@@ -205,6 +205,10 @@ public class GenericDeviceHandler extends GenericWritingHandler {
     public void dispose() {
         synchronized (planLock) {
             active = false;
+            Plan p = plan;
+            if (p != null) {
+                p.blocks.values().forEach(this::stopPoll);
+            }
             plan = null;
             cancel(replanJob);
             cancel(statisticsJob);
@@ -224,7 +228,7 @@ public class GenericDeviceHandler extends GenericWritingHandler {
         failuresInRow.set(0);
         unreachable = false;
         try {
-            // unregisters all polls registered through this handler
+            // cancels the one-time polls that are still queued
             super.dispose();
         } catch (IllegalStateException e) {
             logger.debug("{}: bridge already gone while disposing: {}", thing.getUID(), e.getMessage());
