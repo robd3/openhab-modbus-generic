@@ -31,6 +31,13 @@ See [Compare a legacy poller with a Generic Thing](docs/legacy-poller.md) for a 
 
 The Thing needs a `tcp` or `serial` bridge of the Modbus Binding, which holds the connection settings (host, port, baud rate, parity, ...).
 
+### Creating a Thing in Main UI
+
+1. Create the `tcp` or `serial` bridge of the Modbus Binding first, if you don't have one yet.
+1. Add a Thing (**+**), select **Modbus Binding** (not the Modbus Generic Binding entry of the Add-on Store) and choose **Modbus Generic Device**.
+1. Select the bridge and save.
+1. To start from a [device template](#device-templates), open the Thing's **Code** tab, paste the template's YAML, keep your Thing UID and bridge, and save.
+
 ### Two devices on one TCP gateway
 
 For example, two fans expose speed at holding register 100 on different unit IDs.
