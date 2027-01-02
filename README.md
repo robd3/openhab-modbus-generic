@@ -4,6 +4,9 @@ This extension adds a generic Modbus device to the [Modbus Binding](https://www.
 One Thing describes a complete device: every register is a channel with its address and data type.
 The binding merges neighbouring registers into as few read requests as possible and polls only channels that are linked to an item.
 
+Install it from the Add-on Store in Main UI (openHAB 5.3, Modbus Binding required).
+Release notes, questions and reports: [Modbus Generic Binding (BETA)](https://community.openhab.org/t/modbus-generic-binding-beta-5-3-0-6-0-0/171662) on the Add-on Marketplace.
+
 Highlights:
 
 - one Thing per device instead of pollers plus one data Thing per register
